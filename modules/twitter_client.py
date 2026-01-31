@@ -64,10 +64,16 @@ class TwitterClient:
         try:
             # Get authenticated user
             me = self.client.get_me(user_fields=['public_metrics'])
+            if not me.data:
+                logger.error("Could not get authenticated user info")
+                return []
+
             user_id = me.data.id
-            
+            logger.info(f"Fetching followers for user ID: {user_id}")
+
             followers = []
-            
+            min_followers = self.config.get('min_followers', 100)  # Default: 100 followers minimum
+
             # Fetch followers with pagination
             for response in tweepy.Paginator(
                 self.client.get_users_followers,
@@ -75,62 +81,74 @@ class TwitterClient:
                 max_results=100,
                 user_fields=['username', 'public_metrics', 'description']
             ).flatten(limit=max_results):
-                
+
                 # Filter by minimum followers
-                if response.public_metrics['followers_count'] >= self.config['min_followers']:
+                follower_count = response.public_metrics.get('followers_count', 0) if response.public_metrics else 0
+                if follower_count >= min_followers:
                     followers.append({
                         'id': response.id,
                         'username': response.username,
-                        'followers_count': response.public_metrics['followers_count'],
-                        'description': response.description
+                        'followers_count': follower_count,
+                        'description': response.description or ''
                     })
-            
-            logger.info(f"Retrieved {len(followers)} followers meeting criteria")
+
+            logger.info(f"Retrieved {len(followers)} followers with >= {min_followers} followers")
             return followers
-            
+
         except Exception as e:
             logger.error(f"Error fetching followers: {e}")
             return []
     
-    def get_user_tweets(self, user_id: str, days_back: int = 7) -> List[Dict]:
-        """Get recent tweets from a user"""
+    def get_user_posts(self, user_id: str, days_back: int = 7) -> List[Dict]:
+        """Get recent posts from a user"""
         try:
             # Calculate start time
             start_time = datetime.utcnow() - timedelta(days=days_back)
-            
-            # Fetch tweets
-            tweets = []
+
+            # Config with defaults
+            exclude_retweets = self.config.get('exclude_retweets', True)
+            allowed_languages = self.config.get('languages', ['en', 'de'])  # Default: English and German
+
+            # Fetch posts
+            posts = []
             response = self.client.get_users_tweets(
                 id=user_id,
                 max_results=100,
                 start_time=start_time,
                 tweet_fields=['created_at', 'public_metrics', 'lang', 'entities'],
-                exclude=['retweets'] if self.config['exclude_retweets'] else None
+                exclude=['retweets'] if exclude_retweets else None
             )
-            
+
             if response.data:
-                for tweet in response.data:
-                    # Filter by language
-                    if tweet.lang not in self.config['languages']:
+                for post in response.data:
+                    # Filter by language (skip if no language or not in allowed list)
+                    post_lang = getattr(post, 'lang', None)
+                    if post_lang and post_lang not in allowed_languages:
                         continue
-                    
-                    tweets.append({
-                        'id': tweet.id,
+
+                    metrics = post.public_metrics or {}
+                    posts.append({
+                        'id': post.id,
                         'author_id': user_id,
-                        'text': tweet.text,
-                        'created_at': tweet.created_at,
-                        'likes': tweet.public_metrics['like_count'],
-                        'retweets': tweet.public_metrics['retweet_count'],
-                        'replies': tweet.public_metrics['reply_count'],
-                        'lang': tweet.lang,
-                        'entities': tweet.entities if hasattr(tweet, 'entities') else None
+                        'text': post.text,
+                        'created_at': post.created_at,
+                        'likes': metrics.get('like_count', 0),
+                        'retweets': metrics.get('retweet_count', 0),
+                        'replies': metrics.get('reply_count', 0),
+                        'lang': post_lang,
+                        'entities': post.entities if hasattr(post, 'entities') else None
                     })
-            
-            return tweets
-            
+
+            return posts
+
         except Exception as e:
-            logger.error(f"Error fetching tweets for user {user_id}: {e}")
+            logger.error(f"Error fetching posts for user {user_id}: {e}")
             return []
+
+    # Alias for backwards compatibility
+    def get_user_tweets(self, user_id: str, days_back: int = 7) -> List[Dict]:
+        """Alias for get_user_posts"""
+        return self.get_user_posts(user_id, days_back)
     
     def get_tweet_details(self, tweet_id: str) -> Optional[Dict]:
         """Get detailed information about a specific tweet"""

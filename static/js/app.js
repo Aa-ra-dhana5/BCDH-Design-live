@@ -73,7 +73,7 @@ function renderContent() {
                 <div>
                     <div class="content-title">${escapeHtml(item.title || item.source)}</div>
                     <span class="content-badge badge-${item.type}">
-                        ${item.type === 'rss' ? '📰 RSS Feed' : item.type === 'twitter' ? '𝕏 Twitter' : '✍️ Manuell'}
+                        ${item.type === 'rss' ? '📰 RSS Feed' : item.type === 'twitter' ? '𝕏' : '✍️ Manuell'}
                     </span>
                 </div>
             </div>
@@ -506,7 +506,7 @@ function getDefaultScheduleTime() {
     return now.toISOString().slice(0, 16).replace('T', ' ');
 }
 
-// Post to X/Twitter
+// Post to X
 async function postToX() {
     const content = linkedinContent || (currentPreviewContent ? currentPreviewContent.text : null);
 
@@ -1144,16 +1144,16 @@ function updateStatusDot(elementId, isConnected) {
 }
 
 // =====================
-// Twitter Content Fetching
+// X Content Fetching
 // =====================
 
-async function fetchTwitterContent() {
-    const btn = document.getElementById('fetch-twitter-btn');
+async function fetchXContent() {
+    const btn = document.getElementById('fetch-x-btn');
     btn.disabled = true;
     btn.innerHTML = '⏳ Lade...';
 
     try {
-        const response = await fetch('/api/fetch-twitter', {
+        const response = await fetch('/api/fetch-x', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' }
         });
@@ -1161,7 +1161,7 @@ async function fetchTwitterContent() {
         const data = await response.json();
 
         if (data.success) {
-            showToast(`✅ ${data.count} Tweets geladen!`, 'success');
+            showToast(`✅ ${data.count} Posts geladen!`, 'success');
             loadContent();  // Refresh content list
         } else {
             showToast('❌ Fehler: ' + data.error, 'error');
@@ -1170,6 +1170,6 @@ async function fetchTwitterContent() {
         showToast('❌ Netzwerkfehler: ' + error.message, 'error');
     } finally {
         btn.disabled = false;
-        btn.innerHTML = '🔄 Twitter laden';
+        btn.innerHTML = '🔄 X laden';
     }
 }

@@ -158,9 +158,9 @@ class AutomationManager:
                         bearer_token=twitter_bearer,
                         config=twitter_config
                     )
-                    print("[OK] Twitter/X client initialized (posting enabled)")
+                    print("[OK] X client initialized (posting enabled)")
                 except Exception as e:
-                    print(f"[X] Twitter/X client failed: {e}")
+                    print(f"[!] X client failed: {e}")
                     self.twitter_client = None
             else:
                 self.twitter_client = None
@@ -169,7 +169,7 @@ class AutomationManager:
                 if not twitter_api_secret: missing.append('TWITTER_API_SECRET')
                 if not twitter_access_token: missing.append('TWITTER_ACCESS_TOKEN')
                 if not twitter_access_secret: missing.append('TWITTER_ACCESS_TOKEN_SECRET')
-                print(f"[!] Twitter/X credentials not configured. Missing: {', '.join(missing)}")
+                print(f"[!] X credentials not configured. Missing: {', '.join(missing)}")
 
             # Initialize Google Veo client for video generation
             google_api_key = os.getenv('GOOGLE_API_KEY') or os.getenv('GEMINI_API_KEY')
@@ -1061,18 +1061,18 @@ def api_status():
         return jsonify({'success': False, 'error': str(e)})
 
 
-@app.route('/api/fetch-twitter', methods=['POST'])
-def fetch_twitter_content():
-    """Fetch tweets from Twitter followers and add to content pool"""
+@app.route('/api/fetch-x', methods=['POST'])
+def fetch_x_content():
+    """Fetch posts from X followers and add to content pool"""
     try:
         if not automation.twitter_client:
             return jsonify({
                 'success': False,
-                'error': 'Twitter client not configured. Check your API credentials.'
+                'error': 'X client not configured. Check your API credentials.'
             })
 
         # Get followers
-        logger.info("Fetching Twitter followers...")
+        logger.info("Fetching X followers...")
         followers = automation.twitter_client.get_followers(max_results=100)
 
         if not followers:
@@ -1147,7 +1147,7 @@ def fetch_twitter_content():
         })
 
     except Exception as e:
-        logger.error(f"Error fetching Twitter content: {e}")
+        logger.error(f"Error fetching X content: {e}")
         return jsonify({'success': False, 'error': str(e)})
 
 

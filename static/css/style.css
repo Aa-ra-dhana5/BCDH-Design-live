@@ -1236,20 +1236,20 @@ textarea.input {
     50% { opacity: 0.5; }
 }
 
-/* Fetch Twitter Button */
-.btn-fetch-twitter {
+/* Fetch X Button */
+.btn-fetch-x {
     background: #000 !important;
     border-color: #333 !important;
     color: #fff !important;
     margin-left: auto;
 }
 
-.btn-fetch-twitter:hover {
+.btn-fetch-x:hover {
     background: #1a1a1a !important;
     border-color: #555 !important;
 }
 
-.btn-fetch-twitter:disabled {
+.btn-fetch-x:disabled {
     opacity: 0.6;
     cursor: not-allowed;
 }
