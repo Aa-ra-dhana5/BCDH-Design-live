@@ -13,6 +13,7 @@ let isEditMode = false;  // Track if user is editing the LinkedIn text
 document.addEventListener('DOMContentLoaded', function() {
     loadContent();
     loadConfig();
+    loadServiceStatus();
 
     // Setup event delegation for preview buttons
     document.getElementById('content-grid').addEventListener('click', function(e) {
@@ -72,7 +73,7 @@ function renderContent() {
                 <div>
                     <div class="content-title">${escapeHtml(item.title || item.source)}</div>
                     <span class="content-badge badge-${item.type}">
-                        ${item.type === 'rss' ? '📰 RSS Feed' : '✍️ Manuell'}
+                        ${item.type === 'rss' ? '📰 RSS Feed' : item.type === 'twitter' ? '𝕏 Twitter' : '✍️ Manuell'}
                     </span>
                 </div>
             </div>
@@ -1111,3 +1112,64 @@ document.addEventListener('click', function(e) {
         e.target.classList.remove('active');
     }
 });
+
+// =====================
+// Service Status
+// =====================
+
+async function loadServiceStatus() {
+    try {
+        const response = await fetch('/api/status');
+        const data = await response.json();
+
+        if (data.success) {
+            updateStatusDot('status-linkedin', data.linkedin);
+            updateStatusDot('status-twitter', data.twitter);
+            updateStatusDot('status-veo', data.veo);
+        }
+    } catch (error) {
+        console.error('Error loading service status:', error);
+    }
+}
+
+function updateStatusDot(elementId, isConnected) {
+    const element = document.getElementById(elementId);
+    if (element) {
+        const dot = element.querySelector('.status-dot');
+        if (dot) {
+            dot.classList.remove('loading', 'connected', 'disconnected');
+            dot.classList.add(isConnected ? 'connected' : 'disconnected');
+        }
+    }
+}
+
+// =====================
+// Twitter Content Fetching
+// =====================
+
+async function fetchTwitterContent() {
+    const btn = document.getElementById('fetch-twitter-btn');
+    btn.disabled = true;
+    btn.innerHTML = '⏳ Lade...';
+
+    try {
+        const response = await fetch('/api/fetch-twitter', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' }
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            showToast(`✅ ${data.count} Tweets geladen!`, 'success');
+            loadContent();  // Refresh content list
+        } else {
+            showToast('❌ Fehler: ' + data.error, 'error');
+        }
+    } catch (error) {
+        showToast('❌ Netzwerkfehler: ' + error.message, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '🔄 Twitter laden';
+    }
+}

@@ -1190,3 +1190,72 @@ textarea.input {
     color: white;
     border-color: var(--primary);
 }
+
+/* =====================
+   Service Status Indicators
+   ===================== */
+
+.service-status {
+    display: flex;
+    gap: 16px;
+    margin-top: 8px;
+    font-size: 14px;
+}
+
+.status-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--text-secondary);
+}
+
+.status-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--text-muted);
+}
+
+.status-dot.connected {
+    background: var(--success);
+    box-shadow: 0 0 6px var(--success);
+}
+
+.status-dot.disconnected {
+    background: var(--danger);
+}
+
+.status-dot.loading {
+    background: var(--warning);
+    animation: pulse 1s infinite;
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+
+/* Fetch Twitter Button */
+.btn-fetch-twitter {
+    background: #000 !important;
+    border-color: #333 !important;
+    color: #fff !important;
+    margin-left: auto;
+}
+
+.btn-fetch-twitter:hover {
+    background: #1a1a1a !important;
+    border-color: #555 !important;
+}
+
+.btn-fetch-twitter:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* Twitter content badge */
+.badge-twitter {
+    background: rgba(0, 0, 0, 0.8);
+    color: #fff;
+}

@@ -1047,15 +1047,107 @@ def api_status():
             os.getenv('TWITTER_ACCESS_TOKEN') and
             os.getenv('TWITTER_ACCESS_TOKEN_SECRET')
         )
+        veo_connected = bool(os.getenv('GOOGLE_API_KEY') or os.getenv('GEMINI_API_KEY'))
 
         return jsonify({
             'success': True,
             'openai': openai_connected,
             'anthropic': anthropic_connected,
             'linkedin': linkedin_connected,
-            'twitter': twitter_connected
+            'twitter': twitter_connected,
+            'veo': veo_connected
         })
     except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/fetch-twitter', methods=['POST'])
+def fetch_twitter_content():
+    """Fetch tweets from Twitter followers and add to content pool"""
+    try:
+        if not automation.twitter_client:
+            return jsonify({
+                'success': False,
+                'error': 'Twitter client not configured. Check your API credentials.'
+            })
+
+        # Get followers
+        logger.info("Fetching Twitter followers...")
+        followers = automation.twitter_client.get_followers(max_results=100)
+
+        if not followers:
+            return jsonify({
+                'success': False,
+                'error': 'Could not fetch followers. Check API permissions.'
+            })
+
+        logger.info(f"Found {len(followers)} followers matching criteria")
+
+        # Fetch recent tweets from top followers
+        all_tweets = []
+        for follower in followers[:20]:  # Limit to top 20 followers
+            tweets = automation.twitter_client.get_user_tweets(
+                user_id=follower['id'],
+                days_back=7
+            )
+            for tweet in tweets:
+                tweet['author_username'] = follower['username']
+                tweet['author_followers'] = follower['followers_count']
+            all_tweets.extend(tweets)
+
+        logger.info(f"Fetched {len(all_tweets)} tweets total")
+
+        # Score and filter tweets
+        scored_tweets = []
+        for tweet in all_tweets:
+            # Calculate engagement score
+            engagement = tweet.get('likes', 0) + tweet.get('retweets', 0) * 2 + tweet.get('replies', 0)
+            follower_count = tweet.get('author_followers', 1)
+            score = min(1.0, engagement / max(follower_count * 0.01, 1))
+
+            scored_tweets.append({
+                'id': f"twitter_{tweet['id']}",
+                'text': tweet['text'],
+                'source': f"@{tweet['author_username']}",
+                'url': f"https://x.com/{tweet['author_username']}/status/{tweet['id']}",
+                'score': score,
+                'type': 'twitter',
+                'created_at': tweet.get('created_at', datetime.now()).isoformat() if hasattr(tweet.get('created_at', ''), 'isoformat') else str(tweet.get('created_at', '')),
+                'metadata': {
+                    'likes': tweet.get('likes', 0),
+                    'retweets': tweet.get('retweets', 0),
+                    'author_followers': follower_count
+                }
+            })
+
+        # Sort by score and take top tweets
+        scored_tweets.sort(key=lambda x: x['score'], reverse=True)
+        top_tweets = scored_tweets[:50]
+
+        # Add to content database
+        added_count = 0
+        for tweet in top_tweets:
+            try:
+                automation.db.add_content(
+                    source=tweet['source'],
+                    content_type='twitter',
+                    text=tweet['text'],
+                    url=tweet['url'],
+                    score=tweet['score'],
+                    metadata=tweet.get('metadata', {})
+                )
+                added_count += 1
+            except Exception as e:
+                logger.warning(f"Could not add tweet: {e}")
+
+        return jsonify({
+            'success': True,
+            'count': added_count,
+            'message': f'{added_count} tweets added to content pool'
+        })
+
+    except Exception as e:
+        logger.error(f"Error fetching Twitter content: {e}")
         return jsonify({'success': False, 'error': str(e)})
 
 

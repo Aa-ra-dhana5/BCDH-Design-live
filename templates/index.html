@@ -16,6 +16,12 @@
             <div class="header-content">
                 <h1>🚀 LinkedIn Automation</h1>
                 <p>Content Management Dashboard</p>
+                <!-- Service Status Indicators -->
+                <div class="service-status" id="service-status">
+                    <span class="status-item" id="status-linkedin" title="LinkedIn">🔗 <span class="status-dot loading"></span></span>
+                    <span class="status-item" id="status-twitter" title="Twitter/X">𝕏 <span class="status-dot loading"></span></span>
+                    <span class="status-item" id="status-veo" title="Google Veo">🎬 <span class="status-dot loading"></span></span>
+                </div>
             </div>
             <div class="header-actions">
                 <a href="/calendar" class="btn btn-secondary">
@@ -72,7 +78,11 @@
         <div class="filters">
             <button class="filter-btn active" onclick="filterContent('all')">Alle</button>
             <button class="filter-btn" onclick="filterContent('rss')">📰 RSS Feeds</button>
+            <button class="filter-btn" onclick="filterContent('twitter')">𝕏 Twitter</button>
             <button class="filter-btn" onclick="filterContent('manual')">✍️ Manuell</button>
+            <button class="filter-btn btn-fetch-twitter" onclick="fetchTwitterContent()" id="fetch-twitter-btn" title="Neue Tweets von Followern laden">
+                🔄 Twitter laden
+            </button>
         </div>
 
         <!-- Content Grid -->
