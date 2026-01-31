@@ -1513,18 +1513,23 @@ function formatLinkedInContent(content) {
 // Image Suggestions from Web
 // ============================================
 
-async function loadSuggestedImages() {
+let suggestedImagesPage = 0;
+
+async function loadSuggestedImages(loadMore = false) {
     if (!currentPreviewContent) return;
 
     const grid = document.getElementById('suggested-images-grid');
     if (!grid) return; // Element doesn't exist yet
 
-    grid.innerHTML = `
-        <div class="loading-small">
-            <div class="spinner-small"></div>
-            <p>Loading suggestions...</p>
-        </div>
-    `;
+    if (!loadMore) {
+        suggestedImagesPage = 0;
+        grid.innerHTML = `
+            <div class="loading-small">
+                <div class="spinner-small"></div>
+                <p>Loading suggestions...</p>
+            </div>
+        `;
+    }
 
     try {
         // Extract keywords from content for image search
@@ -1533,25 +1538,43 @@ async function loadSuggestedImages() {
         const response = await fetch('/api/image-suggestions', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ keywords: keywords, count: 8 })
+            body: JSON.stringify({
+                keywords: keywords,
+                count: 8,
+                page: suggestedImagesPage
+            })
         });
 
         const data = await response.json();
 
         if (data.success && data.images && data.images.length > 0) {
-            suggestedImages = data.images;
-            renderImageGrid(grid, data.images);
-        } else {
-            grid.innerHTML = '<p class="no-content-text">No image suggestions found</p>';
+            if (loadMore) {
+                // Append new images to existing grid
+                suggestedImages = [...suggestedImages, ...data.images];
+                const newHtml = data.images.map((img, idx) => `
+                    <div class="image-selection-item" onclick="selectSuggestedImage('${escapeHtml(img.url)}')" title="${escapeHtml(img.title || '')}">
+                        <img src="${escapeHtml(img.thumb || img.url)}" alt="${escapeHtml(img.title || 'Suggested image')}" loading="lazy">
+                        <span class="select-badge">✓</span>
+                        <span class="image-source">${escapeHtml(img.source || '')}</span>
+                    </div>
+                `).join('');
+                grid.insertAdjacentHTML('beforeend', newHtml);
+            } else {
+                suggestedImages = data.images;
+                renderImageGrid(grid, data.images);
+            }
+            suggestedImagesPage++;
+        } else if (!loadMore) {
+            grid.innerHTML = '<p class="no-content-text">No image suggestions found. Configure UNSPLASH_ACCESS_KEY or PEXELS_API_KEY in .env for better results.</p>';
         }
     } catch (error) {
         console.error('Error loading suggested images:', error);
-        if (grid) grid.innerHTML = '<p class="no-content-text">Could not load suggestions</p>';
+        if (grid && !loadMore) grid.innerHTML = '<p class="no-content-text">Could not load suggestions</p>';
     }
 }
 
 function loadMoreSuggestedImages() {
-    loadSuggestedImages();
+    loadSuggestedImages(true);
 }
 
 function extractKeywords(text) {

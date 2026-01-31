@@ -888,6 +888,7 @@ def get_image_suggestions():
         data = request.json
         keywords = data.get('keywords', [])
         count = data.get('count', 8)
+        page = data.get('page', 0)  # Pagination support
 
         if not keywords:
             return jsonify({'success': False, 'error': 'No keywords provided'})
@@ -898,21 +899,22 @@ def get_image_suggestions():
         images = []
 
         if unsplash_key:
-            # Use Unsplash API
+            # Use Unsplash API with pagination
             query = ' '.join(keywords[:3])
             response = http_requests.get(
                 'https://api.unsplash.com/search/photos',
                 params={
                     'query': query,
                     'per_page': count,
+                    'page': page + 1,  # Unsplash pages start at 1
                     'orientation': 'landscape'
                 },
                 headers={'Authorization': f'Client-ID {unsplash_key}'}
             )
 
             if response.status_code == 200:
-                data = response.json()
-                for photo in data.get('results', []):
+                result = response.json()
+                for photo in result.get('results', []):
                     images.append({
                         'url': photo['urls']['regular'],
                         'thumb': photo['urls']['thumb'],
@@ -920,20 +922,25 @@ def get_image_suggestions():
                         'source': 'Unsplash',
                         'author': photo['user']['name']
                     })
-        else:
-            # Fallback: Use Pexels or return empty
+
+        # Fallback: Use Pexels
+        if not images:
             pexels_key = os.getenv('PEXELS_API_KEY')
             if pexels_key:
                 query = ' '.join(keywords[:3])
                 response = http_requests.get(
                     'https://api.pexels.com/v1/search',
-                    params={'query': query, 'per_page': count},
+                    params={
+                        'query': query,
+                        'per_page': count,
+                        'page': page + 1  # Pexels pages start at 1
+                    },
                     headers={'Authorization': pexels_key}
                 )
 
                 if response.status_code == 200:
-                    data = response.json()
-                    for photo in data.get('photos', []):
+                    result = response.json()
+                    for photo in result.get('photos', []):
                         images.append({
                             'url': photo['src']['large'],
                             'thumb': photo['src']['tiny'],
@@ -953,14 +960,15 @@ def get_image_suggestions():
                         'key': pixabay_key,
                         'q': query,
                         'per_page': count,
+                        'page': page + 1,  # Pixabay pages start at 1
                         'image_type': 'photo',
                         'safesearch': 'true'
                     }
                 )
 
                 if response.status_code == 200:
-                    data = response.json()
-                    for photo in data.get('hits', []):
+                    result = response.json()
+                    for photo in result.get('hits', []):
                         images.append({
                             'url': photo['largeImageURL'],
                             'thumb': photo['previewURL'],
@@ -969,18 +977,56 @@ def get_image_suggestions():
                             'author': photo['user']
                         })
 
+        # Fallback: Try Wikimedia Commons (free, no API key needed)
+        if not images:
+            query = ' '.join(keywords[:3])
+            try:
+                response = http_requests.get(
+                    'https://commons.wikimedia.org/w/api.php',
+                    params={
+                        'action': 'query',
+                        'format': 'json',
+                        'generator': 'search',
+                        'gsrsearch': f'filetype:bitmap {query}',
+                        'gsrlimit': count,
+                        'gsroffset': page * count,
+                        'prop': 'imageinfo',
+                        'iiprop': 'url|extmetadata',
+                        'iiurlwidth': 800
+                    },
+                    timeout=10
+                )
+                if response.status_code == 200:
+                    result = response.json()
+                    pages = result.get('query', {}).get('pages', {})
+                    for page_data in pages.values():
+                        imageinfo = page_data.get('imageinfo', [{}])[0]
+                        if imageinfo.get('thumburl'):
+                            meta = imageinfo.get('extmetadata', {})
+                            images.append({
+                                'url': imageinfo.get('url', imageinfo.get('thumburl')),
+                                'thumb': imageinfo.get('thumburl'),
+                                'title': meta.get('ObjectName', {}).get('value', page_data.get('title', '')),
+                                'source': 'Wikimedia',
+                                'author': meta.get('Artist', {}).get('value', 'Unknown')[:50]
+                            })
+            except Exception as e:
+                logger.warning(f"Wikimedia API failed: {e}")
+
         # Last resort: Generate placeholder images based on keywords
         if not images:
             logger.info("No image API configured, using placeholder images")
             # Use Lorem Picsum for placeholder images (no API key needed)
+            # Include page in seed to get different images on "Load More"
             query = '_'.join(keywords[:2]) if keywords else 'business'
+            base_offset = page * count
             for i in range(min(count, 6)):
-                # Generate unique seed for each image based on keywords
-                seed = hash(query + str(i)) % 1000
+                # Generate unique seed for each image based on keywords and page
+                seed = hash(query + str(base_offset + i)) % 10000
                 images.append({
                     'url': f'https://picsum.photos/seed/{seed}/800/600',
                     'thumb': f'https://picsum.photos/seed/{seed}/200/150',
-                    'title': f'Placeholder image {i+1}',
+                    'title': f'Stock image (configure API key for relevant images)',
                     'source': 'Placeholder',
                     'author': 'Lorem Picsum'
                 })
