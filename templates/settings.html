@@ -176,6 +176,45 @@
             </div>
         </section>
 
+        <!-- Default Prompts Section -->
+        <section class="settings-section">
+            <div class="section-header">
+                <h2>Default Prompts</h2>
+                <button class="btn btn-primary" onclick="saveDefaultPrompts()">
+                    Save Prompts
+                </button>
+            </div>
+
+            <p class="section-description">
+                Set default prompts for AI-generated images and videos. These will be pre-filled when generating content.
+            </p>
+
+            <div class="settings-form">
+                <div class="form-row">
+                    <label for="default-image-prompt">Default Image Prompt (DALL-E)</label>
+                    <textarea id="default-image-prompt" class="input prompt-textarea" rows="3"
+                        placeholder="Professional, modern, high quality image suitable for LinkedIn..."></textarea>
+                    <span class="form-hint">This prompt will be used as a starting point for AI image generation.</span>
+                </div>
+
+                <div class="form-row">
+                    <label for="default-video-prompt">Default Video Prompt (Veo)</label>
+                    <textarea id="default-video-prompt" class="input prompt-textarea" rows="3"
+                        placeholder="Cinematic footage with smooth camera movement, professional lighting..."></textarea>
+                    <span class="form-hint">This prompt will be used as a starting point for AI video generation.</span>
+                </div>
+
+                <div class="form-row">
+                    <label for="default-ai-model">Preferred AI Model for Text</label>
+                    <select id="default-ai-model" class="input">
+                        <option value="claude">Claude (Anthropic)</option>
+                        <option value="chatgpt">ChatGPT (OpenAI)</option>
+                    </select>
+                    <span class="form-hint">Choose the default AI model for rewriting content.</span>
+                </div>
+            </div>
+        </section>
+
         <!-- API Keys Status -->
         <section class="settings-section">
             <div class="section-header">

@@ -142,7 +142,7 @@
                     <!-- Original -->
                     <div class="preview-section">
                         <h3>📄 Original</h3>
-                        <div class="preview-box">
+                        <div class="preview-box preview-box-scrollable">
                             <div class="original-content" id="original-content"></div>
                             <div class="content-meta">
                                 <span id="original-source"></span>
@@ -154,59 +154,132 @@
                     <!-- LinkedIn Version -->
                     <div class="preview-section">
                         <h3>✨ LinkedIn Version</h3>
-                        <div class="preview-box linkedin-preview">
-                            <!-- View Mode -->
-                            <div class="linkedin-content" id="linkedin-content">
-                                <div class="loading-small">
-                                    <div class="spinner-small"></div>
-                                    <p>AI is rewriting...</p>
+
+                        <!-- AI Model Selector -->
+                        <div class="ai-model-selector">
+                            <label>AI Model:</label>
+                            <select id="ai-model-select" onchange="switchAIModel()">
+                                <option value="claude" selected>Claude (Anthropic)</option>
+                                <option value="chatgpt">ChatGPT (OpenAI)</option>
+                            </select>
+                            <button onclick="regenerateBothModels()" class="btn btn-sm btn-secondary" title="Generate with both models to compare">
+                                🔄 Compare Both
+                            </button>
+                        </div>
+
+                        <!-- AI Versions Container -->
+                        <div class="ai-versions-container" id="ai-versions-container">
+                            <!-- Claude Version -->
+                            <div class="ai-version active" id="claude-version" data-model="claude">
+                                <div class="ai-version-header">
+                                    <span class="ai-version-badge">Claude</span>
+                                    <button onclick="selectAIVersion('claude')" class="btn btn-sm btn-primary">Use This</button>
+                                </div>
+                                <div class="preview-box linkedin-preview">
+                                    <div class="linkedin-content" id="linkedin-content-claude">
+                                        <div class="loading-small">
+                                            <div class="spinner-small"></div>
+                                            <p>AI is rewriting...</p>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
-                            <!-- Edit Mode (hidden by default) -->
-                            <textarea id="linkedin-editor" class="linkedin-editor" style="display: none;" placeholder="Edit text here..."></textarea>
 
-                            <!-- Edit Toggle Button -->
-                            <div class="edit-toggle">
-                                <button onclick="toggleEditMode()" id="edit-toggle-btn" class="btn btn-secondary btn-sm">
-                                    ✏️ Edit
-                                </button>
-                            </div>
-
-                            <!-- Adjustment inline -->
-                            <div class="inline-adjustment" id="ai-adjustment-section">
-                                <input type="text" id="ai-adjustment" placeholder="Adjustment: e.g. shorter, more emojis, more formal..." />
-                                <button onclick="regenerateWithAdjustments()" id="regenerate-btn">Apply</button>
+                            <!-- ChatGPT Version (hidden by default) -->
+                            <div class="ai-version" id="chatgpt-version" data-model="chatgpt" style="display: none;">
+                                <div class="ai-version-header">
+                                    <span class="ai-version-badge chatgpt">ChatGPT</span>
+                                    <button onclick="selectAIVersion('chatgpt')" class="btn btn-sm btn-primary">Use This</button>
+                                </div>
+                                <div class="preview-box linkedin-preview">
+                                    <div class="linkedin-content" id="linkedin-content-chatgpt">
+                                        <p class="no-content-text">Click "Compare Both" to generate</p>
+                                    </div>
+                                </div>
                             </div>
                         </div>
+
+                        <!-- Edit Mode (hidden by default) -->
+                        <textarea id="linkedin-editor" class="linkedin-editor" style="display: none;" placeholder="Edit text here..."></textarea>
+
+                        <!-- Edit Toggle Button -->
+                        <div class="edit-toggle">
+                            <button onclick="toggleEditMode()" id="edit-toggle-btn" class="btn btn-secondary btn-sm">
+                                ✏️ Edit
+                            </button>
+                        </div>
+
+                        <!-- Adjustment inline -->
+                        <div class="inline-adjustment" id="ai-adjustment-section">
+                            <input type="text" id="ai-adjustment" placeholder="Adjustment: e.g. shorter, more emojis, more formal..." />
+                            <button onclick="regenerateWithAdjustments()" id="regenerate-btn">Apply</button>
+                        </div>
+
                         <div class="char-count" id="char-count">0 characters</div>
                     </div>
                 </div>
 
                 <!-- Video Generation Section -->
                 <div class="video-section" id="video-section">
-                    <h3>Video for the Post (Google Veo)</h3>
-                    <div class="video-preview-container">
-                        <div class="video-preview" id="video-preview">
-                            <p class="no-video-text">No video generated</p>
+                    <h3>🎬 Video for the Post</h3>
+
+                    <!-- Video Settings Row -->
+                    <div class="generation-settings">
+                        <div class="setting-group">
+                            <label>Aspect Ratio</label>
+                            <select id="video-aspect-ratio">
+                                <option value="9:16">Portrait (9:16)</option>
+                                <option value="16:9" selected>Landscape (16:9)</option>
+                                <option value="1:1">Square (1:1)</option>
+                            </select>
+                        </div>
+                        <div class="setting-group">
+                            <label>Outputs</label>
+                            <select id="video-output-count">
+                                <option value="1">1 Video</option>
+                                <option value="2" selected>2 Videos</option>
+                                <option value="4">4 Videos</option>
+                            </select>
+                        </div>
+                        <div class="setting-group">
+                            <label>Model</label>
+                            <select id="video-model">
+                                <option value="veo-2.0-generate-001" selected>Veo 2.0</option>
+                            </select>
                         </div>
                     </div>
+
+                    <!-- Video Prompt -->
+                    <div class="prompt-section">
+                        <label class="section-label">Video Prompt:</label>
+                        <textarea id="video-prompt" class="prompt-textarea" rows="3" placeholder="Describe the video you want to generate..."></textarea>
+                        <div class="prompt-actions">
+                            <button onclick="loadDefaultVideoPrompt()" class="btn btn-sm btn-secondary">Load Default</button>
+                            <button onclick="generateVideoPromptFromContent()" class="btn btn-sm btn-secondary">✨ Auto-Generate</button>
+                        </div>
+                    </div>
+
+                    <!-- Video Preview Grid -->
+                    <div class="video-preview-grid" id="video-preview-grid">
+                        <div class="video-preview-placeholder">
+                            <p class="no-video-text">No video generated yet</p>
+                        </div>
+                    </div>
+
+                    <!-- Video Action Buttons -->
                     <div class="video-action-buttons">
                         <button class="btn btn-primary" onclick="generateVideo()" id="generate-video-btn">
-                            Generate Video with AI (Veo)
+                            🎬 Generate Videos
                         </button>
                         <button class="btn btn-secondary" onclick="removeVideo()" id="remove-video-btn" style="display:none;">
                             Remove Video
                         </button>
                     </div>
-                    <div class="video-prompt-section">
-                        <label class="section-label">Optional Video Prompt:</label>
-                        <input type="text" id="video-prompt" class="input" placeholder="e.g. Cinematic aerial shot of a city at sunset...">
-                    </div>
                 </div>
 
                 <!-- Image Selection Section -->
                 <div class="image-selection-section" id="image-section">
-                    <h3>Image for the Post</h3>
+                    <h3>🖼️ Image for the Post</h3>
 
                     <!-- Selected Image Preview -->
                     <div class="selected-image-container">
@@ -215,14 +288,84 @@
                         </div>
                     </div>
 
+                    <!-- Image Generation Settings -->
+                    <div class="generation-settings">
+                        <div class="setting-group">
+                            <label>Aspect Ratio</label>
+                            <select id="image-aspect-ratio">
+                                <option value="1:1" selected>Square (1:1)</option>
+                                <option value="16:9">Landscape (16:9)</option>
+                                <option value="9:16">Portrait (9:16)</option>
+                            </select>
+                        </div>
+                        <div class="setting-group">
+                            <label>Outputs</label>
+                            <select id="image-output-count">
+                                <option value="1">1 Image</option>
+                                <option value="2" selected>2 Images</option>
+                                <option value="4">4 Images</option>
+                            </select>
+                        </div>
+                        <div class="setting-group">
+                            <label>Model</label>
+                            <select id="image-model">
+                                <option value="dall-e-3" selected>DALL-E 3</option>
+                                <option value="dall-e-2">DALL-E 2</option>
+                            </select>
+                        </div>
+                        <div class="setting-group">
+                            <label>Style</label>
+                            <select id="image-style">
+                                <option value="vivid" selected>Vivid</option>
+                                <option value="natural">Natural</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Image Prompt -->
+                    <div class="prompt-section">
+                        <label class="section-label">Image Prompt:</label>
+                        <textarea id="image-prompt" class="prompt-textarea" rows="3" placeholder="Describe the image you want to generate..."></textarea>
+                        <div class="prompt-actions">
+                            <button onclick="loadDefaultImagePrompt()" class="btn btn-sm btn-secondary">Load Default</button>
+                            <button onclick="generateImagePromptFromContent()" class="btn btn-sm btn-secondary">✨ Auto-Generate</button>
+                        </div>
+                    </div>
+
+                    <!-- Generated Images Grid -->
+                    <div class="generated-images-section" id="generated-images-section" style="display: none;">
+                        <p class="section-label">Generated Images (click to select):</p>
+                        <div class="image-selection-grid" id="generated-images-grid"></div>
+                    </div>
+
                     <!-- Image Action Buttons -->
                     <div class="image-action-buttons">
                         <button class="btn btn-primary" onclick="generateAIImage()" id="generate-image-btn">
-                            Generate Image with AI (DALL-E)
+                            🎨 Generate Images
                         </button>
                         <button class="btn btn-secondary" onclick="removeSelectedImage()" id="remove-image-btn" style="display:none;">
                             Remove Image
                         </button>
+                    </div>
+
+                    <!-- Suggested Images from Web -->
+                    <div class="suggested-images-section" id="suggested-images-section">
+                        <p class="section-label">📸 Suggested Images (based on topic):</p>
+                        <div class="image-selection-grid" id="suggested-images-grid">
+                            <div class="loading-small">
+                                <div class="spinner-small"></div>
+                                <p>Loading suggestions...</p>
+                            </div>
+                        </div>
+                        <button onclick="loadMoreSuggestedImages()" class="btn btn-sm btn-secondary" style="margin-top: 8px;">
+                            Load More
+                        </button>
+                    </div>
+
+                    <!-- Original Post Image -->
+                    <div class="original-image-section" id="original-image-section" style="display: none;">
+                        <p class="section-label">📄 Image from Original Post:</p>
+                        <div class="image-selection-grid" id="original-image-grid"></div>
                     </div>
 
                     <!-- Custom URL Input -->
@@ -236,10 +379,10 @@
                         </div>
                     </div>
 
-                    <!-- Available Images from Other Posts -->
+                    <!-- Available Images from RSS -->
                     <div class="available-images" id="available-images">
-                        <p class="section-label">Or choose from available images:</p>
-                        <div class="image-grid" id="image-grid">
+                        <p class="section-label">📰 Images from RSS Feeds:</p>
+                        <div class="image-selection-grid" id="image-grid">
                             <div class="loading-small">
                                 <div class="spinner-small"></div>
                                 <p>Loading images...</p>
@@ -250,9 +393,15 @@
             </div>
             <div class="modal-footer">
                 <button class="btn btn-secondary" onclick="closePreviewModal()">Cancel</button>
-                <button class="btn btn-secondary" onclick="repostOriginal()" id="repost-btn" title="Post original without AI rewrite">
-                    📋 Repost
-                </button>
+                <div class="repost-dropdown">
+                    <button class="btn btn-secondary" onclick="toggleRepostMenu()" id="repost-btn" title="Post original without AI rewrite">
+                        📋 Repost ▾
+                    </button>
+                    <div class="repost-menu" id="repost-menu" style="display: none;">
+                        <button onclick="repostOriginal(false)">📝 Text Only</button>
+                        <button onclick="repostOriginal(true)">🖼️ With Image</button>
+                    </div>
+                </div>
                 <button class="btn btn-primary" onclick="schedulePost()" id="schedule-btn">
                     📅 Schedule
                 </button>

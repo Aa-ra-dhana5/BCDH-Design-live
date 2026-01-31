@@ -220,74 +220,115 @@ async function previewContent(item) {
     // Load available images from other posts
     loadAvailableImages(item);
 
+    // Load suggested images based on content
+    loadSuggestedImages();
+
+    // Show original post image if available
+    showOriginalPostImage();
+
+    // Reset AI model state
+    claudeContent = null;
+    chatgptContent = null;
+    selectedAIModel = 'claude';
+    document.getElementById('ai-model-select').value = 'claude';
+
+    // Show only Claude version initially
+    const claudeVersionEl = document.getElementById('claude-version');
+    const chatgptVersionEl = document.getElementById('chatgpt-version');
+    if (claudeVersionEl) {
+        claudeVersionEl.style.display = 'block';
+        claudeVersionEl.classList.add('active');
+    }
+    if (chatgptVersionEl) {
+        chatgptVersionEl.style.display = 'none';
+        chatgptVersionEl.classList.remove('active');
+    }
+
+    // Reset generated images/videos
+    generatedImages = [];
+    generatedVideos = [];
+    const genImgSection = document.getElementById('generated-images-section');
+    if (genImgSection) genImgSection.style.display = 'none';
+
     // Disable edit button while loading
     const editBtnEl = document.getElementById('edit-toggle-btn');
     if (editBtnEl) editBtnEl.disabled = true;
 
-    // Show loading for LinkedIn version
-    document.getElementById('linkedin-content').innerHTML = `
-        <div class="loading-small">
-            <div class="spinner-small"></div>
-            <p>AI is rewriting...</p>
-        </div>
-    `;
+    // Show loading for LinkedIn version (Claude)
+    const linkedinContentClaude = document.getElementById('linkedin-content-claude');
+    if (linkedinContentClaude) {
+        linkedinContentClaude.innerHTML = `
+            <div class="loading-small">
+                <div class="spinner-small"></div>
+                <p>AI is rewriting...</p>
+            </div>
+        `;
+    }
+
+    // Fallback for old element ID
+    const linkedinContent = document.getElementById('linkedin-content');
+    if (linkedinContent && !linkedinContentClaude) {
+        linkedinContent.innerHTML = `
+            <div class="loading-small">
+                <div class="spinner-small"></div>
+                <p>AI is rewriting...</p>
+            </div>
+        `;
+    }
     
     // Rewrite content
     try {
         const response = await fetch('/api/rewrite', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ content: item })
+            body: JSON.stringify({ content: item, model: 'claude' })
         });
-        
+
         const data = await response.json();
-        
+
         if (data.success) {
             linkedinContent = data.content;
-            
-            // Format LinkedIn content beautifully
-            let lines = linkedinContent.split('\n');
-            let formattedHtml = '';
-            let inParagraph = false;
-            
-            for (let line of lines) {
-                line = line.trim();
-                if (line === '') {
-                    if (inParagraph) {
-                        formattedHtml += '</p>';
-                        inParagraph = false;
-                    }
-                } else {
-                    if (!inParagraph) {
-                        formattedHtml += '<p>';
-                        inParagraph = true;
-                    } else {
-                        formattedHtml += '<br>';
-                    }
-                    formattedHtml += escapeHtml(line);
-                }
-            }
-            if (inParagraph) {
-                formattedHtml += '</p>';
-            }
-            
-            // Note: Image is shown in the dedicated image selection section below
-            // Don't add image here to avoid confusion - user selects image separately
+            claudeContent = data.content;
 
-            document.getElementById('linkedin-content').innerHTML = formattedHtml;
-            document.getElementById('char-count').textContent =
-                `${linkedinContent.length} characters`;
+            // Format LinkedIn content
+            const formattedHtml = formatLinkedInContent(data.content);
+
+            // Update Claude version display
+            const claudeContentEl = document.getElementById('linkedin-content-claude');
+            const legacyContentEl = document.getElementById('linkedin-content');
+
+            if (claudeContentEl) {
+                claudeContentEl.innerHTML = formattedHtml;
+            }
+            if (legacyContentEl && !claudeContentEl) {
+                legacyContentEl.innerHTML = formattedHtml;
+            }
+
+            updateCharCount();
 
             // Enable edit button
             const editBtnEl = document.getElementById('edit-toggle-btn');
             if (editBtnEl) editBtnEl.disabled = false;
         } else {
-            document.getElementById('linkedin-content').innerHTML =
-                `<p style="color: var(--danger);">❌ Error: ${data.error}</p>`;
+            const errorHtml = `<p style="color: var(--danger);">❌ Error: ${data.error}</p>`;
+            const claudeContentEl = document.getElementById('linkedin-content-claude');
+            const legacyContentEl = document.getElementById('linkedin-content');
+            if (claudeContentEl) claudeContentEl.innerHTML = errorHtml;
+            if (legacyContentEl && !claudeContentEl) legacyContentEl.innerHTML = errorHtml;
         }
     } catch (error) {
-        document.getElementById('linkedin-content').innerHTML =
-            `<p style="color: var(--danger);">❌ Network error</p>`;
+        const errorHtml = `<p style="color: var(--danger);">❌ Network error</p>`;
+        const claudeContentEl = document.getElementById('linkedin-content-claude');
+        const legacyContentEl = document.getElementById('linkedin-content');
+        if (claudeContentEl) claudeContentEl.innerHTML = errorHtml;
+        if (legacyContentEl && !claudeContentEl) legacyContentEl.innerHTML = errorHtml;
+    }
+}
+
+function updateCharCount() {
+    const charCountEl = document.getElementById('char-count');
+    if (charCountEl && linkedinContent) {
+        charCountEl.textContent = `${linkedinContent.length} characters`;
     }
 }
 
@@ -1204,5 +1245,443 @@ async function clearXPosts() {
     } finally {
         btn.disabled = false;
         btn.innerHTML = '🗑️ Clear X';
+    }
+}
+
+// ============================================
+// AI Model Selection (Claude vs ChatGPT)
+// ============================================
+
+let selectedAIModel = 'claude';
+let claudeContent = null;
+let chatgptContent = null;
+
+function switchAIModel() {
+    const select = document.getElementById('ai-model-select');
+    selectedAIModel = select.value;
+
+    // Show/hide AI version containers
+    const claudeVersion = document.getElementById('claude-version');
+    const chatgptVersion = document.getElementById('chatgpt-version');
+
+    if (selectedAIModel === 'claude') {
+        claudeVersion.style.display = 'block';
+        claudeVersion.classList.add('active');
+        chatgptVersion.style.display = 'none';
+        chatgptVersion.classList.remove('active');
+    } else {
+        chatgptVersion.style.display = 'block';
+        chatgptVersion.classList.add('active');
+        claudeVersion.style.display = 'none';
+        claudeVersion.classList.remove('active');
+    }
+
+    // Update main linkedinContent variable
+    linkedinContent = selectedAIModel === 'claude' ? claudeContent : chatgptContent;
+    updateCharCount();
+}
+
+async function regenerateBothModels() {
+    const claudeVersionEl = document.getElementById('claude-version');
+    const chatgptVersionEl = document.getElementById('chatgpt-version');
+
+    // Show both
+    claudeVersionEl.style.display = 'block';
+    chatgptVersionEl.style.display = 'block';
+
+    // Generate with Claude
+    generateWithModel('claude');
+
+    // Generate with ChatGPT
+    generateWithModel('chatgpt');
+}
+
+async function generateWithModel(model) {
+    const contentEl = document.getElementById(`linkedin-content-${model}`);
+
+    contentEl.innerHTML = `
+        <div class="loading-small">
+            <div class="spinner-small"></div>
+            <p>${model === 'claude' ? 'Claude' : 'ChatGPT'} is rewriting...</p>
+        </div>
+    `;
+
+    try {
+        const response = await fetch('/api/rewrite', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                content: currentPreviewContent,
+                model: model
+            })
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            if (model === 'claude') {
+                claudeContent = data.content;
+            } else {
+                chatgptContent = data.content;
+            }
+
+            // Format and display
+            contentEl.innerHTML = formatLinkedInContent(data.content);
+
+            // Update main content if this is the selected model
+            if (model === selectedAIModel) {
+                linkedinContent = data.content;
+                updateCharCount();
+            }
+        } else {
+            contentEl.innerHTML = `<p class="error-text">Error: ${data.error}</p>`;
+        }
+    } catch (error) {
+        contentEl.innerHTML = `<p class="error-text">Error: ${error.message}</p>`;
+    }
+}
+
+function selectAIVersion(model) {
+    selectedAIModel = model;
+    linkedinContent = model === 'claude' ? claudeContent : chatgptContent;
+
+    // Update select
+    document.getElementById('ai-model-select').value = model;
+
+    // Update active states
+    document.querySelectorAll('.ai-version').forEach(el => {
+        el.classList.toggle('active', el.dataset.model === model);
+    });
+
+    updateCharCount();
+    showToast(`Using ${model === 'claude' ? 'Claude' : 'ChatGPT'} version`, 'success');
+}
+
+function formatLinkedInContent(content) {
+    let lines = content.split('\n');
+    let formattedHtml = '';
+
+    for (let line of lines) {
+        line = line.trim();
+        if (line === '') {
+            formattedHtml += '<br>';
+        } else if (line.startsWith('🔹') || line.startsWith('•') || line.startsWith('-')) {
+            formattedHtml += `<p style="margin-left:16px;">${escapeHtml(line)}</p>`;
+        } else if (line.startsWith('#')) {
+            formattedHtml += `<p style="color:var(--primary);font-weight:500;">${escapeHtml(line)}</p>`;
+        } else {
+            formattedHtml += `<p>${escapeHtml(line)}</p>`;
+        }
+    }
+
+    return formattedHtml;
+}
+
+// ============================================
+// Image Suggestions from Web
+// ============================================
+
+let suggestedImages = [];
+
+async function loadSuggestedImages() {
+    if (!currentPreviewContent) return;
+
+    const grid = document.getElementById('suggested-images-grid');
+    grid.innerHTML = `
+        <div class="loading-small">
+            <div class="spinner-small"></div>
+            <p>Loading suggestions...</p>
+        </div>
+    `;
+
+    try {
+        // Extract keywords from content for image search
+        const keywords = extractKeywords(currentPreviewContent.text || currentPreviewContent.title);
+
+        const response = await fetch('/api/image-suggestions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ keywords: keywords, count: 8 })
+        });
+
+        const data = await response.json();
+
+        if (data.success && data.images && data.images.length > 0) {
+            suggestedImages = data.images;
+            renderImageGrid(grid, data.images);
+        } else {
+            grid.innerHTML = '<p class="no-content-text">No image suggestions found</p>';
+        }
+    } catch (error) {
+        console.error('Error loading suggested images:', error);
+        grid.innerHTML = '<p class="no-content-text">Could not load suggestions</p>';
+    }
+}
+
+function loadMoreSuggestedImages() {
+    loadSuggestedImages();
+}
+
+function extractKeywords(text) {
+    if (!text) return [];
+
+    // Remove common words and extract important terms
+    const stopWords = ['the', 'a', 'an', 'is', 'are', 'was', 'were', 'be', 'been', 'being', 'have', 'has', 'had', 'do', 'does', 'did', 'will', 'would', 'could', 'should', 'may', 'might', 'must', 'shall', 'can', 'need', 'dare', 'ought', 'used', 'to', 'of', 'in', 'for', 'on', 'with', 'at', 'by', 'from', 'as', 'into', 'through', 'during', 'before', 'after', 'above', 'below', 'between', 'under', 'again', 'further', 'then', 'once', 'and', 'but', 'or', 'nor', 'so', 'yet', 'both', 'either', 'neither', 'not', 'only', 'own', 'same', 'than', 'too', 'very', 'just', 'also'];
+
+    const words = text.toLowerCase()
+        .replace(/[^\w\s]/g, '')
+        .split(/\s+/)
+        .filter(word => word.length > 3 && !stopWords.includes(word));
+
+    // Get unique words and return top 5
+    const unique = [...new Set(words)];
+    return unique.slice(0, 5);
+}
+
+function renderImageGrid(container, images) {
+    container.innerHTML = images.map((img, idx) => `
+        <div class="image-selection-item" onclick="selectSuggestedImage('${escapeHtml(img.url)}')" title="${escapeHtml(img.title || '')}">
+            <img src="${escapeHtml(img.url)}" alt="${escapeHtml(img.title || 'Suggested image')}" onerror="this.parentElement.style.display='none'">
+            <span class="select-badge">✓</span>
+        </div>
+    `).join('');
+}
+
+function selectSuggestedImage(url) {
+    selectedImageUrl = url;
+    updateSelectedImagePreview();
+
+    // Update selection state
+    document.querySelectorAll('.image-selection-item').forEach(item => {
+        item.classList.remove('selected');
+    });
+    event.currentTarget.classList.add('selected');
+
+    showToast('Image selected', 'success');
+}
+
+// ============================================
+// Original Post Image
+// ============================================
+
+function showOriginalPostImage() {
+    const section = document.getElementById('original-image-section');
+    const grid = document.getElementById('original-image-grid');
+
+    if (currentPreviewContent && currentPreviewContent.image_url) {
+        section.style.display = 'block';
+        grid.innerHTML = `
+            <div class="image-selection-item" onclick="selectSuggestedImage('${escapeHtml(currentPreviewContent.image_url)}')">
+                <img src="${escapeHtml(currentPreviewContent.image_url)}" alt="Original post image">
+                <span class="select-badge">✓</span>
+            </div>
+        `;
+    } else {
+        section.style.display = 'none';
+    }
+}
+
+// ============================================
+// Repost Menu
+// ============================================
+
+function toggleRepostMenu() {
+    const menu = document.getElementById('repost-menu');
+    menu.style.display = menu.style.display === 'none' ? 'block' : 'none';
+}
+
+async function repostOriginal(withImage = false) {
+    // Close menu
+    document.getElementById('repost-menu').style.display = 'none';
+
+    if (!currentPreviewContent) {
+        showToast('No content selected', 'error');
+        return;
+    }
+
+    // Use original text
+    linkedinContent = currentPreviewContent.text;
+
+    // Handle image
+    if (withImage) {
+        if (!selectedImageUrl && currentPreviewContent.image_url) {
+            selectedImageUrl = currentPreviewContent.image_url;
+        }
+
+        if (!selectedImageUrl) {
+            showToast('No image available. Select an image first.', 'error');
+            return;
+        }
+    } else {
+        // Clear image for text-only repost
+        selectedImageUrl = null;
+    }
+
+    // Post to LinkedIn
+    await postToLinkedIn();
+}
+
+// Close repost menu when clicking outside
+document.addEventListener('click', function(e) {
+    const dropdown = document.querySelector('.repost-dropdown');
+    const menu = document.getElementById('repost-menu');
+    if (dropdown && menu && !dropdown.contains(e.target)) {
+        menu.style.display = 'none';
+    }
+});
+
+// ============================================
+// Video Generation with Settings
+// ============================================
+
+let generatedVideos = [];
+let selectedVideoIndex = 0;
+
+async function generateVideoPromptFromContent() {
+    if (!currentPreviewContent) return;
+
+    const promptEl = document.getElementById('video-prompt');
+    promptEl.value = 'Generating prompt...';
+
+    try {
+        const response = await fetch('/api/generate-prompt', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                content: linkedinContent || currentPreviewContent.text,
+                type: 'video'
+            })
+        });
+
+        const data = await response.json();
+        if (data.success) {
+            promptEl.value = data.prompt;
+        } else {
+            promptEl.value = '';
+            showToast('Could not generate prompt', 'error');
+        }
+    } catch (error) {
+        promptEl.value = '';
+        showToast('Error generating prompt', 'error');
+    }
+}
+
+function loadDefaultVideoPrompt() {
+    const promptEl = document.getElementById('video-prompt');
+    // Load from settings or use default
+    const defaultPrompt = localStorage.getItem('defaultVideoPrompt') ||
+        'Cinematic footage with smooth camera movement, professional lighting, 4K quality';
+    promptEl.value = defaultPrompt;
+}
+
+// ============================================
+// Image Generation with Settings
+// ============================================
+
+let generatedImages = [];
+let selectedGeneratedImageIndex = -1;
+
+async function generateImagePromptFromContent() {
+    if (!currentPreviewContent) return;
+
+    const promptEl = document.getElementById('image-prompt');
+    promptEl.value = 'Generating prompt...';
+
+    try {
+        const response = await fetch('/api/generate-prompt', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                content: linkedinContent || currentPreviewContent.text,
+                type: 'image'
+            })
+        });
+
+        const data = await response.json();
+        if (data.success) {
+            promptEl.value = data.prompt;
+        } else {
+            promptEl.value = '';
+            showToast('Could not generate prompt', 'error');
+        }
+    } catch (error) {
+        promptEl.value = '';
+        showToast('Error generating prompt', 'error');
+    }
+}
+
+function loadDefaultImagePrompt() {
+    const promptEl = document.getElementById('image-prompt');
+    const defaultPrompt = localStorage.getItem('defaultImagePrompt') ||
+        'Professional, modern, high quality image suitable for LinkedIn';
+    promptEl.value = defaultPrompt;
+}
+
+function selectGeneratedImage(index) {
+    selectedGeneratedImageIndex = index;
+    selectedImageUrl = generatedImages[index];
+    updateSelectedImagePreview();
+
+    // Update selection state
+    document.querySelectorAll('#generated-images-grid .image-selection-item').forEach((item, idx) => {
+        item.classList.toggle('selected', idx === index);
+    });
+
+    showToast('Image selected', 'success');
+}
+
+function renderGeneratedImages() {
+    const section = document.getElementById('generated-images-section');
+    const grid = document.getElementById('generated-images-grid');
+
+    if (generatedImages.length > 0) {
+        section.style.display = 'block';
+        grid.innerHTML = generatedImages.map((url, idx) => `
+            <div class="image-selection-item ${idx === selectedGeneratedImageIndex ? 'selected' : ''}"
+                 onclick="selectGeneratedImage(${idx})">
+                <img src="${escapeHtml(url)}" alt="Generated image ${idx + 1}">
+                <span class="select-badge">✓</span>
+            </div>
+        `).join('');
+    } else {
+        section.style.display = 'none';
+    }
+}
+
+// ============================================
+// Video Selection
+// ============================================
+
+function selectVideo(index) {
+    selectedVideoIndex = index;
+    generatedVideoUrl = generatedVideos[index];
+
+    // Update selection state
+    document.querySelectorAll('.video-preview-item').forEach((item, idx) => {
+        item.classList.toggle('selected', idx === index);
+    });
+
+    showToast('Video selected', 'success');
+}
+
+function renderGeneratedVideos() {
+    const grid = document.getElementById('video-preview-grid');
+
+    if (generatedVideos.length > 0) {
+        grid.innerHTML = generatedVideos.map((url, idx) => `
+            <div class="video-preview-item ${idx === selectedVideoIndex ? 'selected' : ''}"
+                 onclick="selectVideo(${idx})">
+                <video src="${escapeHtml(url)}" muted loop onmouseenter="this.play()" onmouseleave="this.pause()"></video>
+                <span class="select-badge">✓</span>
+            </div>
+        `).join('');
+
+        document.getElementById('remove-video-btn').style.display = 'inline-block';
+    } else {
+        grid.innerHTML = `
+            <div class="video-preview-placeholder">
+                <p class="no-video-text">No video generated yet</p>
+            </div>
+        `;
     }
 }

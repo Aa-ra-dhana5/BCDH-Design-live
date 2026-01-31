@@ -581,26 +581,89 @@ def get_content():
 
 @app.route('/api/rewrite', methods=['POST'])
 def rewrite():
-    """Rewrite content for LinkedIn with optional adjustments"""
+    """Rewrite content for LinkedIn with optional adjustments and model selection"""
     try:
         data = request.json
         content_item = data.get('content')
         adjustments = data.get('adjustments')  # User's adjustment instructions
         previous_version = data.get('previous_version')  # Previous AI output for context
+        model = data.get('model', 'claude')  # 'claude' or 'chatgpt'
 
-        rewritten = automation.rewrite_content(
-            content_item,
-            adjustments=adjustments,
-            previous_version=previous_version
-        )
+        if model == 'chatgpt':
+            # Use ChatGPT for rewriting
+            rewritten = rewrite_with_chatgpt(content_item, adjustments, previous_version)
+        else:
+            # Use Claude (default)
+            rewritten = automation.rewrite_content(
+                content_item,
+                adjustments=adjustments,
+                previous_version=previous_version
+            )
 
         # Check if the result is an error message
         if rewritten and rewritten.startswith('Error'):
             return jsonify({'success': False, 'error': rewritten})
 
-        return jsonify({'success': True, 'content': rewritten})
+        return jsonify({'success': True, 'content': rewritten, 'model': model})
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)})
+
+
+def rewrite_with_chatgpt(content_item, adjustments=None, previous_version=None):
+    """Rewrite content using ChatGPT"""
+    try:
+        import openai
+
+        openai_key = os.getenv('OPENAI_API_KEY')
+        if not openai_key:
+            return "Error: OpenAI API key not configured"
+
+        client = openai.OpenAI(api_key=openai_key)
+
+        # Extract text from content item
+        if isinstance(content_item, dict):
+            original_text = content_item.get('text', '') or content_item.get('content', '')
+            source = content_item.get('source', 'Unknown')
+        else:
+            original_text = str(content_item)
+            source = 'Unknown'
+
+        system_prompt = """You are a LinkedIn content expert. Rewrite the given content for maximum engagement on LinkedIn.
+
+Guidelines:
+- Start with a hook (question, bold statement, or surprising fact)
+- Use short paragraphs and line breaks for readability
+- Include 2-3 relevant emojis (not excessive)
+- Add a call-to-action at the end
+- Keep it professional but conversational
+- Aim for 150-300 words
+- End with 3-5 relevant hashtags
+
+Output ONLY the rewritten post, no explanations."""
+
+        user_message = f"Rewrite this for LinkedIn:\n\n{original_text}"
+
+        if adjustments:
+            user_message += f"\n\nAdditional instructions: {adjustments}"
+
+        if previous_version:
+            user_message += f"\n\nPrevious version (improve on this): {previous_version}"
+
+        response = client.chat.completions.create(
+            model="gpt-4o",
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_message}
+            ],
+            max_tokens=1000,
+            temperature=0.7
+        )
+
+        return response.choices[0].message.content.strip()
+
+    except Exception as e:
+        logger.error(f"ChatGPT rewrite error: {e}")
+        return f"Error: {str(e)}"
 
 
 @app.route('/api/post', methods=['POST'])
@@ -741,6 +804,144 @@ Output ONLY the image prompt, nothing else. Keep it under 200 characters."""
         import traceback
         print(f"[DALL-E] Error: {e}")
         traceback.print_exc()
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/image-suggestions', methods=['POST'])
+def get_image_suggestions():
+    """Get image suggestions from the web based on keywords"""
+    try:
+        data = request.json
+        keywords = data.get('keywords', [])
+        count = data.get('count', 8)
+
+        if not keywords:
+            return jsonify({'success': False, 'error': 'No keywords provided'})
+
+        # Use Unsplash API for free stock images
+        unsplash_key = os.getenv('UNSPLASH_ACCESS_KEY')
+
+        images = []
+
+        if unsplash_key:
+            # Use Unsplash API
+            query = ' '.join(keywords[:3])
+            response = http_requests.get(
+                'https://api.unsplash.com/search/photos',
+                params={
+                    'query': query,
+                    'per_page': count,
+                    'orientation': 'landscape'
+                },
+                headers={'Authorization': f'Client-ID {unsplash_key}'}
+            )
+
+            if response.status_code == 200:
+                data = response.json()
+                for photo in data.get('results', []):
+                    images.append({
+                        'url': photo['urls']['regular'],
+                        'thumb': photo['urls']['thumb'],
+                        'title': photo.get('description') or photo.get('alt_description', ''),
+                        'source': 'Unsplash',
+                        'author': photo['user']['name']
+                    })
+        else:
+            # Fallback: Use Pexels or return empty
+            pexels_key = os.getenv('PEXELS_API_KEY')
+            if pexels_key:
+                query = ' '.join(keywords[:3])
+                response = http_requests.get(
+                    'https://api.pexels.com/v1/search',
+                    params={'query': query, 'per_page': count},
+                    headers={'Authorization': pexels_key}
+                )
+
+                if response.status_code == 200:
+                    data = response.json()
+                    for photo in data.get('photos', []):
+                        images.append({
+                            'url': photo['src']['large'],
+                            'thumb': photo['src']['tiny'],
+                            'title': photo.get('alt', ''),
+                            'source': 'Pexels',
+                            'author': photo['photographer']
+                        })
+
+        return jsonify({
+            'success': True,
+            'images': images,
+            'keywords': keywords
+        })
+
+    except Exception as e:
+        logger.error(f"Error getting image suggestions: {e}")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/generate-prompt', methods=['POST'])
+def generate_prompt():
+    """Auto-generate a prompt for video or image based on content"""
+    try:
+        import openai
+
+        data = request.json
+        content = data.get('content', '')
+        prompt_type = data.get('type', 'image')  # 'image' or 'video'
+
+        openai_key = os.getenv('OPENAI_API_KEY')
+        if not openai_key:
+            return jsonify({'success': False, 'error': 'OpenAI API key not configured'})
+
+        client = openai.OpenAI(api_key=openai_key)
+
+        if prompt_type == 'video':
+            system_prompt = """You are an expert at creating video prompts for AI video generation (like Google Veo).
+Create a cinematic, visually compelling video prompt based on the content.
+
+Rules:
+- Focus on visual storytelling and movement
+- Include camera movements (pan, zoom, tracking shot, etc.)
+- Describe lighting, mood, and atmosphere
+- Keep it professional and suitable for LinkedIn
+- No text overlays or UI elements
+- 5-10 seconds duration concept
+
+Output ONLY the video prompt, nothing else. Keep it under 250 characters."""
+        else:
+            system_prompt = """You are an expert at creating DALL-E image prompts for professional LinkedIn posts.
+Create a prompt that will generate a clean, professional, business-appropriate image.
+
+Rules:
+- No text or words in the image
+- Professional, modern aesthetic
+- Suitable for business/LinkedIn context
+- Abstract or metaphorical representations work well
+- High quality, photorealistic or sleek illustration style
+- NO faces or identifiable people
+
+Output ONLY the image prompt, nothing else. Keep it under 200 characters."""
+
+        response = client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": f"Create a {prompt_type} prompt for content about: {content[:500]}"}
+            ],
+            max_tokens=150,
+            temperature=0.7
+        )
+
+        generated_prompt = response.choices[0].message.content.strip()
+
+        return jsonify({
+            'success': True,
+            'prompt': generated_prompt,
+            'type': prompt_type
+        })
+
+    except Exception as e:
+        logger.error(f"Error generating prompt: {e}")
         return jsonify({'success': False, 'error': str(e)})
 
 
@@ -1071,6 +1272,35 @@ def save_x_settings():
 
         # Reload
         automation.load_config()
+
+        return jsonify({'success': True})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/prompts', methods=['POST'])
+def save_prompts():
+    """Save default prompts to config"""
+    try:
+        data = request.json
+
+        config = automation.config
+
+        # Ensure prompts section exists
+        if 'prompts' not in config:
+            config['prompts'] = {}
+
+        # Update prompts
+        if 'default_image_prompt' in data:
+            config['prompts']['default_image_prompt'] = data['default_image_prompt']
+        if 'default_video_prompt' in data:
+            config['prompts']['default_video_prompt'] = data['default_video_prompt']
+        if 'default_ai_model' in data:
+            config['prompts']['default_ai_model'] = data['default_ai_model']
+
+        # Save config
+        with open('config_free.yaml', 'w') as f:
+            yaml.dump(config, f, default_flow_style=False, allow_unicode=True)
 
         return jsonify({'success': True})
     except Exception as e:

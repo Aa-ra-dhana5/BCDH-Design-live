@@ -631,3 +631,66 @@ document.addEventListener('keypress', function(e) {
         addNewKeyword();
     }
 });
+
+// ============================================
+// Default Prompts Management
+// ============================================
+
+function loadDefaultPrompts() {
+    // Load from localStorage
+    const imagePrompt = localStorage.getItem('defaultImagePrompt') ||
+        'Professional, modern, high quality image suitable for LinkedIn. Clean design, business context.';
+    const videoPrompt = localStorage.getItem('defaultVideoPrompt') ||
+        'Cinematic footage with smooth camera movement, professional lighting, 4K quality.';
+    const aiModel = localStorage.getItem('defaultAIModel') || 'claude';
+
+    const imageEl = document.getElementById('default-image-prompt');
+    const videoEl = document.getElementById('default-video-prompt');
+    const modelEl = document.getElementById('default-ai-model');
+
+    if (imageEl) imageEl.value = imagePrompt;
+    if (videoEl) videoEl.value = videoPrompt;
+    if (modelEl) modelEl.value = aiModel;
+}
+
+function saveDefaultPrompts() {
+    const imagePrompt = document.getElementById('default-image-prompt')?.value || '';
+    const videoPrompt = document.getElementById('default-video-prompt')?.value || '';
+    const aiModel = document.getElementById('default-ai-model')?.value || 'claude';
+
+    // Save to localStorage
+    localStorage.setItem('defaultImagePrompt', imagePrompt);
+    localStorage.setItem('defaultVideoPrompt', videoPrompt);
+    localStorage.setItem('defaultAIModel', aiModel);
+
+    // Also save to server config
+    savePromptsToServer(imagePrompt, videoPrompt, aiModel);
+
+    showToast('Default prompts saved!', 'success');
+}
+
+async function savePromptsToServer(imagePrompt, videoPrompt, aiModel) {
+    try {
+        const response = await fetch('/api/prompts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                default_image_prompt: imagePrompt,
+                default_video_prompt: videoPrompt,
+                default_ai_model: aiModel
+            })
+        });
+
+        const data = await response.json();
+        if (!data.success) {
+            console.warn('Could not save prompts to server:', data.error);
+        }
+    } catch (error) {
+        console.warn('Could not save prompts to server:', error);
+    }
+}
+
+// Load default prompts when page loads
+document.addEventListener('DOMContentLoaded', function() {
+    loadDefaultPrompts();
+});
