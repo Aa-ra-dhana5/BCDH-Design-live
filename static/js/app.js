@@ -1069,19 +1069,29 @@ async function generateVideo() {
     }
 
     const btn = document.getElementById('generate-video-btn');
-    const videoPreview = document.getElementById('video-preview');
-    const customPrompt = document.getElementById('video-prompt').value.trim();
+    const videoPreviewGrid = document.getElementById('video-preview-grid');
+    const customPrompt = document.getElementById('video-prompt')?.value.trim();
+
+    // Get settings from UI
+    const aspectRatio = document.getElementById('video-aspect-ratio')?.value || '16:9';
+    const outputCount = parseInt(document.getElementById('video-output-count')?.value || '1', 10);
+    const model = document.getElementById('video-model')?.value || 'veo-2.0-generate-001';
 
     // Show loading state
     btn.disabled = true;
     btn.textContent = 'Generating video...';
-    videoPreview.innerHTML = `
-        <div class="generating-indicator">
-            <div class="spinner-small"></div>
-            <p>AI is generating video...</p>
-            <p style="font-size: 11px;">(This may take up to 2 minutes)</p>
-        </div>
-    `;
+
+    if (videoPreviewGrid) {
+        videoPreviewGrid.innerHTML = `
+            <div class="video-preview-placeholder">
+                <div class="generating-indicator">
+                    <div class="spinner-small"></div>
+                    <p>AI is generating ${outputCount} video(s)...</p>
+                    <p style="font-size: 11px;">(This may take up to 2 minutes)</p>
+                </div>
+            </div>
+        `;
+    }
 
     try {
         const response = await fetch('/api/generate-video', {
@@ -1090,7 +1100,10 @@ async function generateVideo() {
             body: JSON.stringify({
                 content: currentPreviewContent.text || '',
                 title: currentPreviewContent.title || currentPreviewContent.source || '',
-                prompt: customPrompt || null
+                prompt: customPrompt || null,
+                model: model,
+                aspect_ratio: aspectRatio,
+                output_count: outputCount
             })
         });
 

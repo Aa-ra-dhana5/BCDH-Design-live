@@ -954,6 +954,9 @@ def generate_video():
         title = data.get('title', '')
         custom_prompt = data.get('prompt')  # Optional custom prompt
         duration = data.get('duration', 5)
+        model = data.get('model', 'veo-2.0-generate-001')
+        aspect_ratio = data.get('aspect_ratio', '16:9')
+        output_count = data.get('output_count', 1)
 
         if not automation.veo_client:
             return jsonify({
@@ -961,16 +964,24 @@ def generate_video():
                 'error': 'Video generation not configured. Add GOOGLE_API_KEY or GEMINI_API_KEY to .env file.'
             })
 
+        logger.info(f"Video generation request: model={model}, aspect={aspect_ratio}, count={output_count}")
+
         # Use custom prompt if provided, otherwise generate from content
         if custom_prompt:
             result = automation.veo_client.generate_video(
                 prompt=custom_prompt,
-                duration=duration
+                duration=duration,
+                aspect_ratio=aspect_ratio,
+                model=model,
+                output_count=output_count
             )
         else:
             result = automation.veo_client.generate_video_from_content(
                 content=content,
-                title=title
+                title=title,
+                aspect_ratio=aspect_ratio,
+                model=model,
+                output_count=output_count
             )
 
         if result.get('success'):

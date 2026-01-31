@@ -25,14 +25,17 @@ class VeoClient:
         else:
             logger.info(f"Veo client initialized with API key: {self.api_key[:10]}...")
 
-    def generate_video(self, prompt: str, duration: int = 5, aspect_ratio: str = "16:9") -> Dict:
+    def generate_video(self, prompt: str, duration: int = 5, aspect_ratio: str = "16:9",
+                       model: str = "veo-2.0-generate-001", output_count: int = 1) -> Dict:
         """
-        Generate a video using Google Veo 2.0
+        Generate a video using Google Veo
 
         Args:
             prompt: Text description of the video to generate
             duration: Video duration in seconds (5-8)
             aspect_ratio: Video aspect ratio ("16:9", "9:16", "1:1")
+            model: Model to use (veo-2.0-generate-001, veo-3.0-generate-preview)
+            output_count: Number of videos to generate (1-4)
 
         Returns:
             Dict with success status, video_url, or error
@@ -40,6 +43,7 @@ class VeoClient:
         logger.info("=" * 50)
         logger.info("Veo Video Generation Request")
         logger.info(f"API Key configured: {bool(self.api_key)}")
+        logger.info(f"Model: {model}, Aspect Ratio: {aspect_ratio}, Count: {output_count}")
 
         if not self.api_key:
             return {
@@ -48,10 +52,10 @@ class VeoClient:
             }
 
         try:
-            # Veo 2.0 endpoint - uses predictLongRunning with instances/parameters format
-            url = f"{self.base_url}/models/veo-2.0-generate-001:predictLongRunning?key={self.api_key}"
+            # Use the specified model
+            url = f"{self.base_url}/models/{model}:predictLongRunning?key={self.api_key}"
 
-            # Correct payload format (NO numberOfVideos - it's not supported!)
+            # Build payload - Veo 3.0 may have different parameters
             payload = {
                 "instances": [
                     {
@@ -64,6 +68,10 @@ class VeoClient:
                     "personGeneration": "dont_allow"
                 }
             }
+
+            # Add sampleCount for multiple outputs if supported
+            if output_count > 1:
+                payload["parameters"]["sampleCount"] = min(output_count, 4)
 
             logger.info(f"Generating video with prompt: {prompt[:100]}...")
 
@@ -150,10 +158,12 @@ class VeoClient:
 
         return {'success': False, 'error': 'Video generation timed out'}
 
-    def generate_video_from_content(self, content: str, title: str = "") -> Dict:
+    def generate_video_from_content(self, content: str, title: str = "",
+                                     aspect_ratio: str = "16:9", model: str = "veo-2.0-generate-001",
+                                     output_count: int = 1) -> Dict:
         """Generate a video prompt from content and create video"""
         prompt = self._create_video_prompt(content, title)
-        return self.generate_video(prompt)
+        return self.generate_video(prompt, aspect_ratio=aspect_ratio, model=model, output_count=output_count)
 
     def _create_video_prompt(self, content: str, title: str = "") -> str:
         """Create an optimized video prompt from content"""
