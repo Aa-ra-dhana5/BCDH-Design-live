@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -14,7 +14,7 @@
     <header class="header">
         <div class="container">
             <div class="header-content">
-                <h1>🚀 LinkedIn Automation</h1>
+                <h1>LinkedIn Automation</h1>
                 <p>Content Management Dashboard</p>
                 <!-- Service Status Indicators -->
                 <div class="service-status" id="service-status">
@@ -25,16 +25,16 @@
             </div>
             <div class="header-actions">
                 <a href="/calendar" class="btn btn-secondary">
-                    Kalender
+                    Calendar
                 </a>
                 <a href="/settings" class="btn btn-secondary">
-                    Einstellungen
+                    Settings
                 </a>
                 <button class="btn btn-secondary" onclick="refreshContent()">
-                    Aktualisieren
+                    Refresh
                 </button>
                 <button class="btn btn-primary" onclick="showAddModal()">
-                    + Content Hinzufuegen
+                    + Add Content
                 </button>
             </div>
         </div>
@@ -48,40 +48,43 @@
                 <div class="stat-icon">📊</div>
                 <div class="stat-info">
                     <h3 id="total-content">0</h3>
-                    <p>Verfügbare Inhalte</p>
+                    <p>Available Content</p>
                 </div>
             </div>
             <div class="stat-card">
                 <div class="stat-icon">✅</div>
                 <div class="stat-info">
                     <h3 id="total-posts">0</h3>
-                    <p>Veröffentlichte Posts</p>
+                    <p>Published Posts</p>
                 </div>
             </div>
             <div class="stat-card">
                 <div class="stat-icon">📈</div>
                 <div class="stat-info">
                     <h3 id="avg-score">0.0</h3>
-                    <p>Ø Trending Score</p>
+                    <p>Avg. Trending Score</p>
                 </div>
             </div>
             <div class="stat-card">
                 <div class="stat-icon">📅</div>
                 <div class="stat-info">
-                    <h3 id="next-post">Di, 09:00</h3>
-                    <p>Nächster Post</p>
+                    <h3 id="next-post">Tue, 09:00</h3>
+                    <p>Next Post</p>
                 </div>
             </div>
         </div>
 
         <!-- Filters -->
         <div class="filters">
-            <button class="filter-btn active" onclick="filterContent('all')">Alle</button>
+            <button class="filter-btn active" onclick="filterContent('all')">All</button>
             <button class="filter-btn" onclick="filterContent('rss')">📰 RSS Feeds</button>
             <button class="filter-btn" onclick="filterContent('twitter')">𝕏 Posts</button>
-            <button class="filter-btn" onclick="filterContent('manual')">✍️ Manuell</button>
-            <button class="filter-btn btn-fetch-x" onclick="fetchXContent()" id="fetch-x-btn" title="Neue Posts von Followern laden">
-                🔄 X laden
+            <button class="filter-btn" onclick="filterContent('manual')">✍️ Manual</button>
+            <button class="filter-btn btn-fetch-x" onclick="fetchXContent()" id="fetch-x-btn" title="Load posts from X">
+                🔄 Load X
+            </button>
+            <button class="filter-btn" onclick="clearXPosts()" id="clear-x-btn" title="Clear all X posts" style="color: var(--danger);">
+                🗑️ Clear X
             </button>
         </div>
 
@@ -90,7 +93,7 @@
             <!-- Content cards will be inserted here -->
             <div class="loading">
                 <div class="spinner"></div>
-                <p>Lade Content...</p>
+                <p>Loading content...</p>
             </div>
         </div>
     </main>
@@ -99,30 +102,30 @@
     <div class="modal" id="add-modal">
         <div class="modal-content">
             <div class="modal-header">
-                <h2>Content Hinzufügen</h2>
+                <h2>Add Content</h2>
                 <button class="close-btn" onclick="closeAddModal()">×</button>
             </div>
             <div class="modal-body">
                 <div class="form-group">
-                    <label>Quelle</label>
-                    <input type="text" id="manual-source" placeholder="z.B. Twitter, LinkedIn, Blog..." class="input">
+                    <label>Source</label>
+                    <input type="text" id="manual-source" placeholder="e.g. Twitter, LinkedIn, Blog..." class="input">
                 </div>
                 <div class="form-group">
                     <label>URL (optional)</label>
                     <input type="url" id="manual-url" placeholder="https://..." class="input">
                 </div>
                 <div class="form-group">
-                    <label>Bild-URL (optional)</label>
+                    <label>Image URL (optional)</label>
                     <input type="url" id="manual-image-url" placeholder="https://example.com/image.jpg" class="input">
                 </div>
                 <div class="form-group">
                     <label>Content</label>
-                    <textarea id="manual-content" rows="8" placeholder="Füge hier den Content ein..." class="input"></textarea>
+                    <textarea id="manual-content" rows="8" placeholder="Paste your content here..." class="input"></textarea>
                 </div>
             </div>
             <div class="modal-footer">
-                <button class="btn btn-secondary" onclick="closeAddModal()">Abbrechen</button>
-                <button class="btn btn-primary" onclick="submitManualContent()">Hinzufügen</button>
+                <button class="btn btn-secondary" onclick="closeAddModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="submitManualContent()">Add</button>
             </div>
         </div>
     </div>
@@ -131,7 +134,7 @@
     <div class="modal" id="preview-modal">
         <div class="modal-content modal-large">
             <div class="modal-header">
-                <h2>LinkedIn Post Vorschau</h2>
+                <h2>LinkedIn Post Preview</h2>
                 <button class="close-btn" onclick="closePreviewModal()">×</button>
             </div>
             <div class="modal-body">
@@ -156,105 +159,105 @@
                             <div class="linkedin-content" id="linkedin-content">
                                 <div class="loading-small">
                                     <div class="spinner-small"></div>
-                                    <p>AI schreibt um...</p>
+                                    <p>AI is rewriting...</p>
                                 </div>
                             </div>
                             <!-- Edit Mode (hidden by default) -->
-                            <textarea id="linkedin-editor" class="linkedin-editor" style="display: none;" placeholder="Text hier bearbeiten..."></textarea>
+                            <textarea id="linkedin-editor" class="linkedin-editor" style="display: none;" placeholder="Edit text here..."></textarea>
 
                             <!-- Edit Toggle Button -->
                             <div class="edit-toggle">
                                 <button onclick="toggleEditMode()" id="edit-toggle-btn" class="btn btn-secondary btn-sm">
-                                    ✏️ Bearbeiten
+                                    ✏️ Edit
                                 </button>
                             </div>
 
                             <!-- Adjustment inline -->
                             <div class="inline-adjustment" id="ai-adjustment-section">
-                                <input type="text" id="ai-adjustment" placeholder="Anpassung: z.B. kuerzer, mehr Emojis, foermlicher..." />
-                                <button onclick="regenerateWithAdjustments()" id="regenerate-btn">Anpassen</button>
+                                <input type="text" id="ai-adjustment" placeholder="Adjustment: e.g. shorter, more emojis, more formal..." />
+                                <button onclick="regenerateWithAdjustments()" id="regenerate-btn">Apply</button>
                             </div>
                         </div>
-                        <div class="char-count" id="char-count">0 Zeichen</div>
+                        <div class="char-count" id="char-count">0 characters</div>
                     </div>
                 </div>
 
                 <!-- Video Generation Section -->
                 <div class="video-section" id="video-section">
-                    <h3>Video fuer den Post (Google Veo)</h3>
+                    <h3>Video for the Post (Google Veo)</h3>
                     <div class="video-preview-container">
                         <div class="video-preview" id="video-preview">
-                            <p class="no-video-text">Kein Video generiert</p>
+                            <p class="no-video-text">No video generated</p>
                         </div>
                     </div>
                     <div class="video-action-buttons">
                         <button class="btn btn-primary" onclick="generateVideo()" id="generate-video-btn">
-                            Video mit KI erstellen (Veo)
+                            Generate Video with AI (Veo)
                         </button>
                         <button class="btn btn-secondary" onclick="removeVideo()" id="remove-video-btn" style="display:none;">
-                            Video entfernen
+                            Remove Video
                         </button>
                     </div>
                     <div class="video-prompt-section">
-                        <label class="section-label">Optionaler Video-Prompt:</label>
-                        <input type="text" id="video-prompt" class="input" placeholder="z.B. Cinematic aerial shot of a city at sunset...">
+                        <label class="section-label">Optional Video Prompt:</label>
+                        <input type="text" id="video-prompt" class="input" placeholder="e.g. Cinematic aerial shot of a city at sunset...">
                     </div>
                 </div>
 
                 <!-- Image Selection Section -->
                 <div class="image-selection-section" id="image-section">
-                    <h3>Bild fuer den Post</h3>
+                    <h3>Image for the Post</h3>
 
                     <!-- Selected Image Preview -->
                     <div class="selected-image-container">
                         <div class="selected-image-preview" id="selected-image-preview">
-                            <p class="no-image-text">Kein Bild ausgewaehlt</p>
+                            <p class="no-image-text">No image selected</p>
                         </div>
                     </div>
 
                     <!-- Image Action Buttons -->
                     <div class="image-action-buttons">
                         <button class="btn btn-primary" onclick="generateAIImage()" id="generate-image-btn">
-                            Bild mit KI erstellen (DALL-E)
+                            Generate Image with AI (DALL-E)
                         </button>
                         <button class="btn btn-secondary" onclick="removeSelectedImage()" id="remove-image-btn" style="display:none;">
-                            Bild entfernen
+                            Remove Image
                         </button>
                     </div>
 
                     <!-- Custom URL Input -->
                     <div class="custom-url-section">
-                        <label class="section-label">Eigene Bild-URL:</label>
+                        <label class="section-label">Custom Image URL:</label>
                         <div class="url-input-row">
                             <input type="url" id="custom-image-url" class="input" placeholder="https://example.com/image.jpg">
                             <button class="btn btn-secondary btn-sm" onclick="setCustomImageUrl()">
-                                URL verwenden
+                                Use URL
                             </button>
                         </div>
                     </div>
 
                     <!-- Available Images from Other Posts -->
                     <div class="available-images" id="available-images">
-                        <p class="section-label">Oder waehle aus vorhandenen Bildern:</p>
+                        <p class="section-label">Or choose from available images:</p>
                         <div class="image-grid" id="image-grid">
                             <div class="loading-small">
                                 <div class="spinner-small"></div>
-                                <p>Lade Bilder...</p>
+                                <p>Loading images...</p>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
             <div class="modal-footer">
-                <button class="btn btn-secondary" onclick="closePreviewModal()">Abbrechen</button>
-                <button class="btn btn-secondary" onclick="repostOriginal()" id="repost-btn" title="Original ohne KI-Umschreibung posten">
-                    📋 Reposten
+                <button class="btn btn-secondary" onclick="closePreviewModal()">Cancel</button>
+                <button class="btn btn-secondary" onclick="repostOriginal()" id="repost-btn" title="Post original without AI rewrite">
+                    📋 Repost
                 </button>
                 <button class="btn btn-primary" onclick="schedulePost()" id="schedule-btn">
-                    📅 Planen
+                    📅 Schedule
                 </button>
                 <button class="btn btn-success" onclick="postToX()" id="post-x-btn" style="background: #000; border-color: #000;">
-                    𝕏 Posten
+                    𝕏 Post
                 </button>
                 <button class="btn btn-success" onclick="postToLinkedIn()" id="post-btn">
                     🔗 LinkedIn

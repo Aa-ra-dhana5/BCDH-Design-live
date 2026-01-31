@@ -1,6 +1,7 @@
 // Settings Page JavaScript
 
 let currentFeeds = [];
+let currentKeywords = [];
 let currentCategory = 'all';
 
 // Recommended feeds database
@@ -51,7 +52,9 @@ const RECOMMENDED_FEEDS = {
 // Initialize page
 document.addEventListener('DOMContentLoaded', function() {
     loadCurrentFeeds();
+    loadXKeywords();
     loadSettings();
+    loadXSettings();
     checkAPIStatus();
     renderRecommendedFeeds();
 
@@ -65,7 +68,208 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 
-// Load current feeds from config
+// =====================
+// X Keywords Management
+// =====================
+
+async function loadXKeywords() {
+    try {
+        const response = await fetch('/api/x-keywords');
+        const data = await response.json();
+
+        if (data.success) {
+            currentKeywords = data.keywords || [];
+            renderKeywordsList();
+        } else {
+            // If endpoint doesn't exist yet, load from config
+            loadKeywordsFromConfig();
+        }
+    } catch (error) {
+        loadKeywordsFromConfig();
+    }
+}
+
+async function loadKeywordsFromConfig() {
+    try {
+        const response = await fetch('/api/config');
+        const data = await response.json();
+
+        if (data.success && data.config) {
+            const xConfig = data.config.x || data.config.twitter || {};
+            currentKeywords = xConfig.search_keywords || ['AI', 'Machine Learning', 'Tech Innovation'];
+            renderKeywordsList();
+        }
+    } catch (error) {
+        currentKeywords = ['AI', 'Machine Learning', 'Tech Innovation'];
+        renderKeywordsList();
+    }
+}
+
+function renderKeywordsList() {
+    const container = document.getElementById('x-keywords-list');
+
+    if (currentKeywords.length === 0) {
+        container.innerHTML = `
+            <div class="no-feeds">
+                <p>No keywords configured.</p>
+                <p>Add keywords to search for content on X.</p>
+            </div>
+        `;
+        return;
+    }
+
+    container.innerHTML = `
+        <div class="keywords-container">
+            ${currentKeywords.map((keyword, index) => `
+                <div class="keyword-tag">
+                    <span>${escapeHtml(keyword)}</span>
+                    <button class="keyword-delete" onclick="deleteKeyword(${index})">&times;</button>
+                </div>
+            `).join('')}
+        </div>
+    `;
+}
+
+function showAddKeywordModal() {
+    document.getElementById('add-keyword-modal').classList.add('active');
+    document.getElementById('keyword-text').value = '';
+    document.getElementById('keyword-text').focus();
+}
+
+function closeAddKeywordModal() {
+    document.getElementById('add-keyword-modal').classList.remove('active');
+}
+
+async function addNewKeyword() {
+    const keyword = document.getElementById('keyword-text').value.trim();
+
+    if (!keyword) {
+        showToast('Please enter a keyword', 'error');
+        return;
+    }
+
+    if (currentKeywords.includes(keyword)) {
+        showToast('Keyword already exists', 'error');
+        return;
+    }
+
+    currentKeywords.push(keyword);
+    await saveXKeywords();
+    closeAddKeywordModal();
+    renderKeywordsList();
+}
+
+async function deleteKeyword(index) {
+    const keyword = currentKeywords[index];
+    if (!confirm(`Delete keyword "${keyword}"?`)) {
+        return;
+    }
+
+    currentKeywords.splice(index, 1);
+    await saveXKeywords();
+    renderKeywordsList();
+}
+
+async function saveXKeywords() {
+    try {
+        const response = await fetch('/api/x-keywords', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ keywords: currentKeywords })
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            showToast('Keywords saved!', 'success');
+        } else {
+            showToast('Error: ' + data.error, 'error');
+        }
+    } catch (error) {
+        showToast('Network error: ' + error.message, 'error');
+    }
+}
+
+// =====================
+// X Settings Management
+// =====================
+
+async function loadXSettings() {
+    try {
+        const response = await fetch('/api/config');
+        const data = await response.json();
+
+        if (data.success && data.config) {
+            const xConfig = data.config.x || data.config.twitter || {};
+
+            // Min engagement
+            const minEngagement = document.getElementById('x-min-engagement');
+            if (minEngagement) {
+                minEngagement.value = xConfig.min_engagement || 100;
+            }
+
+            // Languages
+            const languages = xConfig.languages || ['en'];
+            const langEn = document.getElementById('x-lang-en');
+            const langDe = document.getElementById('x-lang-de');
+            const langEs = document.getElementById('x-lang-es');
+            const langFr = document.getElementById('x-lang-fr');
+
+            if (langEn) langEn.checked = languages.includes('en');
+            if (langDe) langDe.checked = languages.includes('de');
+            if (langEs) langEs.checked = languages.includes('es');
+            if (langFr) langFr.checked = languages.includes('fr');
+
+            // Exclude retweets
+            const excludeRetweets = document.getElementById('x-exclude-retweets');
+            if (excludeRetweets) {
+                excludeRetweets.checked = xConfig.exclude_retweets !== false;
+            }
+        }
+    } catch (error) {
+        console.error('Error loading X settings:', error);
+    }
+}
+
+async function saveXSettings() {
+    const languages = [];
+    if (document.getElementById('x-lang-en')?.checked) languages.push('en');
+    if (document.getElementById('x-lang-de')?.checked) languages.push('de');
+    if (document.getElementById('x-lang-es')?.checked) languages.push('es');
+    if (document.getElementById('x-lang-fr')?.checked) languages.push('fr');
+
+    const settings = {
+        x: {
+            min_engagement: parseInt(document.getElementById('x-min-engagement')?.value) || 100,
+            languages: languages,
+            exclude_retweets: document.getElementById('x-exclude-retweets')?.checked ?? true,
+            search_keywords: currentKeywords
+        }
+    };
+
+    try {
+        const response = await fetch('/api/x-settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(settings)
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            showToast('X settings saved!', 'success');
+        } else {
+            showToast('Error: ' + data.error, 'error');
+        }
+    } catch (error) {
+        showToast('Network error: ' + error.message, 'error');
+    }
+}
+
+// =====================
+// RSS Feeds Management
+// =====================
+
 async function loadCurrentFeeds() {
     try {
         const response = await fetch('/api/feeds');
@@ -76,22 +280,21 @@ async function loadCurrentFeeds() {
             renderFeedsList();
             renderRecommendedFeeds();
         } else {
-            showToast('Fehler beim Laden der Feeds: ' + data.error, 'error');
+            showToast('Error loading feeds: ' + data.error, 'error');
         }
     } catch (error) {
-        showToast('Netzwerkfehler: ' + error.message, 'error');
+        showToast('Network error: ' + error.message, 'error');
     }
 }
 
-// Render feeds list
 function renderFeedsList() {
     const container = document.getElementById('feeds-list');
 
     if (currentFeeds.length === 0) {
         container.innerHTML = `
             <div class="no-feeds">
-                <p>Noch keine Feeds konfiguriert.</p>
-                <p>Fuege einen Feed hinzu oder waehle aus den Empfehlungen unten.</p>
+                <p>No feeds configured yet.</p>
+                <p>Add a feed or choose from the recommendations below.</p>
             </div>
         `;
         return;
@@ -101,26 +304,24 @@ function renderFeedsList() {
         <div class="feed-item" data-index="${index}">
             <div class="feed-info">
                 <div class="feed-name">
-                    ${escapeHtml(feed.name || 'Unbenannt')}
+                    ${escapeHtml(feed.name || 'Unnamed')}
                     ${feed.category ? `<span class="feed-category-badge">${escapeHtml(feed.category)}</span>` : ''}
                 </div>
                 <div class="feed-url">${escapeHtml(feed.url)}</div>
                 <div class="feed-status" id="feed-status-${index}"></div>
             </div>
             <div class="feed-actions">
-                <button class="btn-test" onclick="testFeed(${index})">Testen</button>
-                <button class="btn-delete" onclick="deleteFeed(${index})">Loeschen</button>
+                <button class="btn-test" onclick="testFeed(${index})">Test</button>
+                <button class="btn-delete" onclick="deleteFeed(${index})">Delete</button>
             </div>
         </div>
     `).join('');
 }
 
-// Render recommended feeds
 function renderRecommendedFeeds() {
     const container = document.getElementById('recommended-feeds');
     let allFeeds = [];
 
-    // Collect feeds based on category filter
     if (currentCategory === 'all') {
         for (const [category, feeds] of Object.entries(RECOMMENDED_FEEDS)) {
             feeds.forEach(feed => {
@@ -133,7 +334,6 @@ function renderRecommendedFeeds() {
         });
     }
 
-    // Check which feeds are already added
     const existingUrls = currentFeeds.map(f => f.url.toLowerCase());
 
     container.innerHTML = allFeeds.map(feed => {
@@ -151,11 +351,9 @@ function renderRecommendedFeeds() {
     }).join('');
 }
 
-// Filter recommended feeds by category
 function filterCategory(category) {
     currentCategory = category;
 
-    // Update active tab
     document.querySelectorAll('.category-tab').forEach(tab => {
         tab.classList.remove('active');
     });
@@ -164,21 +362,19 @@ function filterCategory(category) {
     renderRecommendedFeeds();
 }
 
-// Get category label
 function getCategoryLabel(category) {
     const labels = {
         tech: 'Tech News',
-        ai: 'KI & ML',
+        ai: 'AI & ML',
         business: 'Business',
         programming: 'Programming',
         marketing: 'Marketing',
         design: 'Design',
-        other: 'Sonstiges'
+        other: 'Other'
     };
     return labels[category] || category;
 }
 
-// Show add feed modal
 function showAddFeedModal() {
     document.getElementById('add-feed-modal').classList.add('active');
     document.getElementById('feed-name').value = '';
@@ -186,24 +382,22 @@ function showAddFeedModal() {
     document.getElementById('feed-category').value = '';
 }
 
-// Close add feed modal
 function closeAddFeedModal() {
     document.getElementById('add-feed-modal').classList.remove('active');
 }
 
-// Add new feed
 async function addNewFeed() {
     const name = document.getElementById('feed-name').value.trim();
     const url = document.getElementById('feed-url').value.trim();
     const category = document.getElementById('feed-category').value;
 
     if (!name || !url) {
-        showToast('Bitte Name und URL eingeben', 'error');
+        showToast('Please enter name and URL', 'error');
         return;
     }
 
     if (!url.startsWith('http://') && !url.startsWith('https://')) {
-        showToast('Bitte eine gueltige URL eingeben', 'error');
+        showToast('Please enter a valid URL', 'error');
         return;
     }
 
@@ -217,18 +411,17 @@ async function addNewFeed() {
         const data = await response.json();
 
         if (data.success) {
-            showToast('Feed erfolgreich hinzugefuegt!', 'success');
+            showToast('Feed added successfully!', 'success');
             closeAddFeedModal();
             loadCurrentFeeds();
         } else {
-            showToast('Fehler: ' + data.error, 'error');
+            showToast('Error: ' + data.error, 'error');
         }
     } catch (error) {
-        showToast('Netzwerkfehler: ' + error.message, 'error');
+        showToast('Network error: ' + error.message, 'error');
     }
 }
 
-// Add recommended feed
 async function addRecommendedFeed(name, url, category) {
     try {
         const response = await fetch('/api/feeds', {
@@ -240,20 +433,19 @@ async function addRecommendedFeed(name, url, category) {
         const data = await response.json();
 
         if (data.success) {
-            showToast(`"${name}" hinzugefuegt!`, 'success');
+            showToast(`"${name}" added!`, 'success');
             loadCurrentFeeds();
         } else {
-            showToast('Fehler: ' + data.error, 'error');
+            showToast('Error: ' + data.error, 'error');
         }
     } catch (error) {
-        showToast('Netzwerkfehler: ' + error.message, 'error');
+        showToast('Network error: ' + error.message, 'error');
     }
 }
 
-// Delete feed
 async function deleteFeed(index) {
     const feed = currentFeeds[index];
-    if (!confirm(`Feed "${feed.name}" wirklich loeschen?`)) {
+    if (!confirm(`Delete feed "${feed.name}"?`)) {
         return;
     }
 
@@ -267,22 +459,21 @@ async function deleteFeed(index) {
         const data = await response.json();
 
         if (data.success) {
-            showToast('Feed geloescht', 'success');
+            showToast('Feed deleted', 'success');
             loadCurrentFeeds();
         } else {
-            showToast('Fehler: ' + data.error, 'error');
+            showToast('Error: ' + data.error, 'error');
         }
     } catch (error) {
-        showToast('Netzwerkfehler: ' + error.message, 'error');
+        showToast('Network error: ' + error.message, 'error');
     }
 }
 
-// Test feed
 async function testFeed(index) {
     const feed = currentFeeds[index];
     const statusEl = document.getElementById(`feed-status-${index}`);
 
-    statusEl.innerHTML = '<span class="checking">Teste...</span>';
+    statusEl.innerHTML = '<span class="checking">Testing...</span>';
 
     try {
         const response = await fetch('/api/feeds/test', {
@@ -294,16 +485,19 @@ async function testFeed(index) {
         const data = await response.json();
 
         if (data.success) {
-            statusEl.innerHTML = `<span class="ok">OK - ${data.entries} Eintraege gefunden</span>`;
+            statusEl.innerHTML = `<span class="ok">OK - ${data.entries} entries found</span>`;
         } else {
-            statusEl.innerHTML = `<span class="error">Fehler: ${data.error}</span>`;
+            statusEl.innerHTML = `<span class="error">Error: ${data.error}</span>`;
         }
     } catch (error) {
-        statusEl.innerHTML = `<span class="error">Netzwerkfehler</span>`;
+        statusEl.innerHTML = `<span class="error">Network error</span>`;
     }
 }
 
-// Load settings
+// =====================
+// Content Settings
+// =====================
+
 async function loadSettings() {
     try {
         const response = await fetch('/api/config');
@@ -338,7 +532,6 @@ async function loadSettings() {
     }
 }
 
-// Save content settings
 async function saveContentSettings() {
     const settings = {
         rss: {
@@ -362,16 +555,19 @@ async function saveContentSettings() {
         const data = await response.json();
 
         if (data.success) {
-            showToast('Einstellungen gespeichert!', 'success');
+            showToast('Settings saved!', 'success');
         } else {
-            showToast('Fehler: ' + data.error, 'error');
+            showToast('Error: ' + data.error, 'error');
         }
     } catch (error) {
-        showToast('Netzwerkfehler: ' + error.message, 'error');
+        showToast('Network error: ' + error.message, 'error');
     }
 }
 
-// Check API status
+// =====================
+// API Status
+// =====================
+
 async function checkAPIStatus() {
     try {
         const response = await fetch('/api/status');
@@ -381,6 +577,8 @@ async function checkAPIStatus() {
             updateAPIBadge('openai-status', data.openai);
             updateAPIBadge('anthropic-status', data.anthropic);
             updateAPIBadge('linkedin-status', data.linkedin);
+            updateAPIBadge('x-status', data.twitter);
+            updateAPIBadge('veo-status', data.veo);
         }
     } catch (error) {
         console.error('Error checking API status:', error);
@@ -390,12 +588,15 @@ async function checkAPIStatus() {
 function updateAPIBadge(elementId, connected) {
     const el = document.getElementById(elementId);
     if (el) {
-        el.textContent = connected ? 'Verbunden' : 'Nicht konfiguriert';
+        el.textContent = connected ? 'Connected' : 'Not configured';
         el.className = 'api-badge ' + (connected ? 'connected' : 'disconnected');
     }
 }
 
-// Helper functions
+// =====================
+// Helper Functions
+// =====================
+
 function escapeHtml(text) {
     if (!text) return '';
     const div = document.createElement('div');
@@ -421,5 +622,12 @@ function showToast(message, type = 'success') {
 document.addEventListener('click', function(e) {
     if (e.target.classList.contains('modal')) {
         e.target.classList.remove('active');
+    }
+});
+
+// Handle Enter key in keyword input
+document.addEventListener('keypress', function(e) {
+    if (e.key === 'Enter' && e.target.id === 'keyword-text') {
+        addNewKeyword();
     }
 });

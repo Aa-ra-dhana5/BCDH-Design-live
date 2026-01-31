@@ -28,6 +28,7 @@ from modules.manual_input import ManualInputHandler
 from modules.content_processor import ContentProcessor
 from modules.linkedin_client import LinkedInClient
 from modules.twitter_client import TwitterClient
+from modules.x_client import XClient
 from modules.veo_client import VeoClient
 from modules.database import Database
 from dotenv import load_dotenv
@@ -148,8 +149,26 @@ class AutomationManager:
 
             # Need at least API key + secret + access tokens for posting
             if twitter_api_key and twitter_api_secret and twitter_access_token and twitter_access_secret:
+                twitter_config = self.config.get('x', self.config.get('twitter', {}))
+
+                # Try new XDK client first
+                self.x_client = None
                 try:
-                    twitter_config = self.config.get('twitter', {})
+                    self.x_client = XClient(
+                        api_key=twitter_api_key,
+                        api_secret=twitter_api_secret,
+                        access_token=twitter_access_token,
+                        access_token_secret=twitter_access_secret,
+                        config=twitter_config
+                    )
+                    print("[OK] X client initialized (XDK)")
+                except Exception as e:
+                    self.x_client = None
+                    print(f"[!] XDK client failed: {e}, falling back to tweepy")
+
+                # Always init tweepy client as fallback
+                self.twitter_client = None
+                try:
                     self.twitter_client = TwitterClient(
                         api_key=twitter_api_key,
                         api_secret=twitter_api_secret,
@@ -158,12 +177,13 @@ class AutomationManager:
                         bearer_token=twitter_bearer,
                         config=twitter_config
                     )
-                    print("[OK] X client initialized (posting enabled)")
+                    print("[OK] X client initialized (tweepy)")
                 except Exception as e:
-                    print(f"[!] X client failed: {e}")
+                    print(f"[!] Tweepy client failed: {e}")
                     self.twitter_client = None
             else:
                 self.twitter_client = None
+                self.x_client = None
                 missing = []
                 if not twitter_api_key: missing.append('TWITTER_API_KEY')
                 if not twitter_api_secret: missing.append('TWITTER_API_SECRET')
@@ -211,11 +231,21 @@ class AutomationManager:
             except Exception as e:
                 print(f"Error fetching RSS: {e}")
         
-        # Manual content
+        # Manual content (includes X posts stored via manual handler)
         if self.manual_handler:
             try:
                 manual_entries = self.manual_handler.get_unprocessed()
                 for entry in manual_entries:
+                    # Check metadata for actual content type (x, twitter, or manual)
+                    metadata = entry.get('metadata', {})
+                    content_type = metadata.get('type', 'manual')
+                    # Normalize twitter to x
+                    if content_type == 'twitter':
+                        content_type = 'x'
+                    # Only allow known types
+                    if content_type not in ['x', 'manual']:
+                        content_type = 'manual'
+
                     content.append({
                         'id': entry['id'],
                         'title': entry.get('source', 'Manual Entry'),
@@ -225,7 +255,7 @@ class AutomationManager:
                         'image_url': entry.get('image_url'),
                         'created_at': entry['added_at'],
                         'score': entry.get('trending_score', 0.8),
-                        'type': 'manual'
+                        'type': content_type
                     })
             except Exception as e:
                 print(f"Error fetching manual content: {e}")
@@ -974,6 +1004,79 @@ def save_settings():
         return jsonify({'success': False, 'error': str(e)})
 
 
+@app.route('/api/x-keywords', methods=['GET'])
+def get_x_keywords():
+    """Get X search keywords"""
+    try:
+        x_config = automation.config.get('x', automation.config.get('twitter', {}))
+        keywords = x_config.get('search_keywords', ['AI', 'Machine Learning', 'Tech Innovation'])
+        return jsonify({'success': True, 'keywords': keywords})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/x-keywords', methods=['POST'])
+def save_x_keywords():
+    """Save X search keywords"""
+    try:
+        data = request.json
+        keywords = data.get('keywords', [])
+
+        config = automation.config
+
+        # Ensure x section exists
+        if 'x' not in config:
+            config['x'] = {}
+
+        config['x']['search_keywords'] = keywords
+
+        # Save config
+        with open('config_free.yaml', 'w') as f:
+            yaml.dump(config, f, default_flow_style=False, allow_unicode=True)
+
+        # Reload
+        automation.load_config()
+
+        return jsonify({'success': True})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/x-settings', methods=['POST'])
+def save_x_settings():
+    """Save X settings"""
+    try:
+        data = request.json
+        x_settings = data.get('x', {})
+
+        config = automation.config
+
+        # Ensure x section exists
+        if 'x' not in config:
+            config['x'] = {}
+
+        # Update settings
+        if 'min_engagement' in x_settings:
+            config['x']['min_engagement'] = x_settings['min_engagement']
+        if 'languages' in x_settings:
+            config['x']['languages'] = x_settings['languages']
+        if 'exclude_retweets' in x_settings:
+            config['x']['exclude_retweets'] = x_settings['exclude_retweets']
+        if 'search_keywords' in x_settings:
+            config['x']['search_keywords'] = x_settings['search_keywords']
+
+        # Save config
+        with open('config_free.yaml', 'w') as f:
+            yaml.dump(config, f, default_flow_style=False, allow_unicode=True)
+
+        # Reload
+        automation.load_config()
+
+        return jsonify({'success': True})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
 @app.route('/api/schedule', methods=['POST'])
 def schedule_post():
     """Schedule a post for later"""
@@ -1063,91 +1166,219 @@ def api_status():
 
 @app.route('/api/fetch-x', methods=['POST'])
 def fetch_x_content():
-    """Fetch posts from X followers and add to content pool"""
+    """Fetch ORIGINAL posts from followers on X (no replies, no retweets)"""
     try:
-        if not automation.twitter_client:
+        # Use tweepy client (XDK doesn't support get_followers well)
+        x_client = automation.twitter_client
+
+        if not x_client:
             return jsonify({
                 'success': False,
                 'error': 'X client not configured. Check your API credentials.'
             })
 
-        # Get followers
-        logger.info("Fetching X followers...")
-        followers = automation.twitter_client.get_followers(max_results=100)
+        # Get config
+        x_config = automation.config.get('x', automation.config.get('twitter', {}))
+        min_followers = x_config.get('min_engagement', 100)  # Minimum followers for a follower to be included
+        max_followers_to_check = 50  # Check posts from top N followers
+        days_back = 7  # Look back 7 days for posts
+
+        logger.info(f"Fetching followers with at least {min_followers} followers...")
+
+        # Step 1: Get list of followers
+        try:
+            followers = x_client.get_followers(max_results=500)
+            logger.info(f"Found {len(followers)} followers")
+        except Exception as e:
+            logger.error(f"Error getting followers: {e}")
+            return jsonify({
+                'success': False,
+                'error': f'Could not get followers: {str(e)}'
+            })
 
         if not followers:
             return jsonify({
                 'success': False,
-                'error': 'Could not fetch followers. Check API permissions.'
+                'error': 'No followers found or API access limited.'
             })
 
-        logger.info(f"Found {len(followers)} followers matching criteria")
+        # Sort followers by their follower count (most influential first)
+        followers.sort(key=lambda x: x.get('followers_count', 0), reverse=True)
+        top_followers = followers[:max_followers_to_check]
 
-        # Fetch recent tweets from top followers
-        all_tweets = []
-        for follower in followers[:20]:  # Limit to top 20 followers
-            tweets = automation.twitter_client.get_user_tweets(
-                user_id=follower['id'],
-                days_back=7
-            )
-            for tweet in tweets:
-                tweet['author_username'] = follower['username']
-                tweet['author_followers'] = follower['followers_count']
-            all_tweets.extend(tweets)
+        logger.info(f"Checking posts from {len(top_followers)} top followers...")
 
-        logger.info(f"Fetched {len(all_tweets)} tweets total")
+        # Step 2: Get original posts from each follower
+        all_posts = []
+        for follower in top_followers:
+            try:
+                user_id = follower.get('id')
+                username = follower.get('username', 'unknown')
+                follower_count = follower.get('followers_count', 0)
 
-        # Score and filter tweets
-        scored_tweets = []
-        for tweet in all_tweets:
+                # Get original posts (no replies, no retweets)
+                posts = x_client.get_user_posts(user_id=user_id, days_back=days_back, username=username)
+
+                for post in posts:
+                    post['author_username'] = username
+                    post['author_followers'] = follower_count
+                    all_posts.append(post)
+
+                if posts:
+                    logger.info(f"  @{username}: {len(posts)} original posts")
+
+            except Exception as e:
+                logger.warning(f"Error fetching posts from {follower.get('username', 'unknown')}: {e}")
+                continue
+
+        if not all_posts:
+            return jsonify({
+                'success': False,
+                'error': 'No original posts found from your followers.'
+            })
+
+        logger.info(f"Fetched {len(all_posts)} original posts from followers")
+
+        # Step 3: Score and rank posts
+        scored_posts = []
+        for post in all_posts:
             # Calculate engagement score
-            engagement = tweet.get('likes', 0) + tweet.get('retweets', 0) * 2 + tweet.get('replies', 0)
-            follower_count = tweet.get('author_followers', 1)
+            engagement = post.get('likes', 0) + post.get('retweets', 0) * 2 + post.get('replies', 0)
+            follower_count = post.get('author_followers', 1) or 1
             score = min(1.0, engagement / max(follower_count * 0.01, 1))
 
-            scored_tweets.append({
-                'id': f"twitter_{tweet['id']}",
-                'text': tweet['text'],
-                'source': f"@{tweet['author_username']}",
-                'url': f"https://x.com/{tweet['author_username']}/status/{tweet['id']}",
-                'score': score,
-                'type': 'twitter',
-                'created_at': tweet.get('created_at', datetime.now()).isoformat() if hasattr(tweet.get('created_at', ''), 'isoformat') else str(tweet.get('created_at', '')),
+            author = post.get('author_username', 'unknown')
+
+            scored_posts.append({
+                'id': f"x_{post['id']}",
+                'title': f"@{author}",
+                'text': post.get('text', ''),
+                'source': f"@{author}",
+                'url': f"https://x.com/{author}/status/{post['id']}",
+                'score': max(0.5, score),
+                'type': 'x',
+                'created_at': str(post.get('created_at', datetime.now().isoformat())),
                 'metadata': {
-                    'likes': tweet.get('likes', 0),
-                    'retweets': tweet.get('retweets', 0),
+                    'likes': post.get('likes', 0),
+                    'retweets': post.get('retweets', 0),
+                    'replies': post.get('replies', 0),
                     'author_followers': follower_count
                 }
             })
 
-        # Sort by score and take top tweets
-        scored_tweets.sort(key=lambda x: x['score'], reverse=True)
-        top_tweets = scored_tweets[:50]
+        # Remove duplicates by post ID
+        seen_ids = set()
+        unique_posts = []
+        for post in scored_posts:
+            if post['id'] not in seen_ids:
+                seen_ids.add(post['id'])
+                unique_posts.append(post)
 
-        # Add to content database
+        # Sort by score and take top posts
+        unique_posts.sort(key=lambda x: x['score'], reverse=True)
+        top_posts = unique_posts[:50]
+
+        # Step 4: Add to queue (with strict reply filtering)
         added_count = 0
-        for tweet in top_tweets:
-            try:
-                automation.db.add_content(
-                    source=tweet['source'],
-                    content_type='twitter',
-                    text=tweet['text'],
-                    url=tweet['url'],
-                    score=tweet['score'],
-                    metadata=tweet.get('metadata', {})
-                )
-                added_count += 1
-            except Exception as e:
-                logger.warning(f"Could not add tweet: {e}")
+        skipped_count = 0
+
+        def is_reply_or_mention(text):
+            """Check if text looks like a reply or mention, not an original post"""
+            text = text.strip()
+            text_lower = text.lower()
+
+            # Starts with @ mention
+            if text.startswith('@'):
+                return True
+
+            # Common reply patterns
+            reply_patterns = [
+                'cc @', 'rt @', 're @', 'hey @', 'hi @', 'hello @',
+                '@', 'replying to', 'in reply to'
+            ]
+            for pattern in reply_patterns:
+                if text_lower.startswith(pattern):
+                    return True
+
+            # Check if first 50 chars contain @ followed by username pattern (addressing someone)
+            first_part = text[:50].lower()
+            import re
+            # If @ appears very early and looks like addressing someone
+            if re.match(r'^.{0,10}@\w+', first_part):
+                return True
+
+            return False
+
+        if automation.manual_handler:
+            for post in top_posts:
+                try:
+                    text = post['text']
+
+                    # Skip if it looks like a reply
+                    if is_reply_or_mention(text):
+                        skipped_count += 1
+                        logger.debug(f"Skipped reply: {text[:50]}...")
+                        continue
+
+                    automation.manual_handler.add_content(
+                        content=text,
+                        source=post['source'],
+                        url=post['url'],
+                        metadata={'type': 'x', 'score': post['score'], **post.get('metadata', {})}
+                    )
+                    added_count += 1
+                except Exception as e:
+                    logger.warning(f"Could not add post: {e}")
+
+        logger.info(f"Added {added_count} posts, skipped {skipped_count} replies/mentions")
 
         return jsonify({
             'success': True,
             'count': added_count,
-            'message': f'{added_count} tweets added to content pool'
+            'added': added_count,
+            'skipped': skipped_count,
+            'followers_checked': len(top_followers),
+            'message': f'{added_count} original posts loaded ({skipped_count} replies filtered out)'
         })
 
     except Exception as e:
         logger.error(f"Error fetching X content: {e}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/x-posts/clear', methods=['POST'])
+def clear_x_posts():
+    """Clear all X posts from the queue"""
+    try:
+        if not automation.manual_handler:
+            return jsonify({'success': False, 'error': 'Manual handler not initialized'})
+
+        # Load queue, filter out X posts, save back
+        queue = automation.manual_handler._load_queue()
+        original_count = len(queue)
+
+        # Keep only non-X posts
+        filtered_queue = [
+            entry for entry in queue
+            if entry.get('metadata', {}).get('type') != 'x'
+        ]
+
+        removed_count = original_count - len(filtered_queue)
+
+        # Save filtered queue
+        automation.manual_handler._save_queue(filtered_queue)
+
+        logger.info(f"Cleared {removed_count} X posts from queue")
+        return jsonify({
+            'success': True,
+            'removed': removed_count,
+            'remaining': len(filtered_queue)
+        })
+
+    except Exception as e:
+        logger.error(f"Error clearing X posts: {e}")
         return jsonify({'success': False, 'error': str(e)})
 
 

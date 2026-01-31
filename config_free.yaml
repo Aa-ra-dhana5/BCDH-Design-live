@@ -13,7 +13,7 @@ content:
 content_sources:
   use_manual: true
   use_rss: true
-  use_twitter: false
+  use_x: true
 linkedin:
   access_token: ${LINKEDIN_ACCESS_TOKEN}
   add_hashtags: true
@@ -77,15 +77,19 @@ storage:
   cache_duration_hours: 168
   database_path: ./data/content.db
   keep_history_days: 90
-twitter:
+x:
   api_key: ${TWITTER_API_KEY}
   api_secret: ${TWITTER_API_SECRET}
   bearer_token: ${TWITTER_BEARER_TOKEN}
-  enabled: false
+  enabled: true
   exclude_retweets: true
   languages:
   - en
   - de
   min_engagement: 100
-  min_followers: 500
-  username: ${TWITTER_USERNAME}
+  search_keywords:
+  - AI
+  - Machine Learning
+  - Tech Innovation
+  - Artificial Intelligence
+  - Future of Work

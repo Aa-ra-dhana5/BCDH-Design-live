@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kalender - LinkedIn Automation</title>
+    <title>Calendar - LinkedIn Automation</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -168,15 +168,15 @@
     <header class="header">
         <div class="container">
             <div class="header-content">
-                <h1>Kalender</h1>
-                <p>Geplante Posts verwalten</p>
+                <h1>Calendar</h1>
+                <p>Manage scheduled posts</p>
             </div>
             <div class="header-actions">
                 <a href="/" class="btn btn-secondary">
-                    Zurueck zum Dashboard
+                    Back to Dashboard
                 </a>
                 <a href="/settings" class="btn btn-secondary">
-                    Einstellungen
+                    Settings
                 </a>
             </div>
         </div>
@@ -186,15 +186,15 @@
     <main class="container">
         <div class="calendar-container">
             <div class="calendar-header">
-                <h2>Geplante Posts</h2>
+                <h2>Scheduled Posts</h2>
                 <div class="calendar-stats">
                     <div class="calendar-stat">
                         <div class="calendar-stat-value" id="pending-count">0</div>
-                        <div class="calendar-stat-label">Ausstehend</div>
+                        <div class="calendar-stat-label">Pending</div>
                     </div>
                     <div class="calendar-stat">
                         <div class="calendar-stat-value" id="posted-count">0</div>
-                        <div class="calendar-stat-label">Gepostet</div>
+                        <div class="calendar-stat-label">Posted</div>
                     </div>
                 </div>
             </div>
@@ -202,7 +202,7 @@
             <div class="scheduled-posts" id="scheduled-posts">
                 <div class="loading">
                     <div class="spinner"></div>
-                    <p>Lade geplante Posts...</p>
+                    <p>Loading scheduled posts...</p>
                 </div>
             </div>
         </div>
@@ -223,10 +223,10 @@
                     renderScheduledPosts(data.posts);
                     updateStats(data.posts);
                 } else {
-                    showToast('Fehler beim Laden: ' + data.error, 'error');
+                    showToast('Error loading: ' + data.error, 'error');
                 }
             } catch (error) {
-                showToast('Netzwerkfehler: ' + error.message, 'error');
+                showToast('Network error: ' + error.message, 'error');
             }
         }
 
@@ -237,8 +237,8 @@
                 container.innerHTML = `
                     <div class="empty-calendar">
                         <div class="empty-calendar-icon">📅</div>
-                        <h3>Keine geplanten Posts</h3>
-                        <p>Plane Posts im Dashboard ueber "Vorschau & Posten"</p>
+                        <h3>No scheduled posts</h3>
+                        <p>Schedule posts from the Dashboard via "Preview & Post"</p>
                     </div>
                 `;
                 return;
@@ -246,8 +246,8 @@
 
             container.innerHTML = posts.map(post => {
                 const date = new Date(post.scheduled_time);
-                const dateStr = date.toLocaleDateString('de-DE', { day: '2-digit', month: 'short' });
-                const timeStr = date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+                const dateStr = date.toLocaleDateString('en-US', { day: '2-digit', month: 'short' });
+                const timeStr = date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
 
                 return `
                     <div class="scheduled-post">
@@ -263,7 +263,7 @@
                         <div class="post-actions">
                             <span class="post-status status-${post.status}">${getStatusText(post.status)}</span>
                             ${post.status === 'pending' ? `
-                                <button class="btn-delete" onclick="deletePost(${post.id})">Loeschen</button>
+                                <button class="btn-delete" onclick="deletePost(${post.id})">Delete</button>
                             ` : ''}
                         </div>
                     </div>
@@ -281,15 +281,15 @@
 
         function getStatusText(status) {
             const texts = {
-                'pending': 'Geplant',
-                'posted': 'Gepostet',
-                'failed': 'Fehlgeschlagen'
+                'pending': 'Scheduled',
+                'posted': 'Posted',
+                'failed': 'Failed'
             };
             return texts[status] || status;
         }
 
         async function deletePost(postId) {
-            if (!confirm('Geplanten Post wirklich loeschen?')) return;
+            if (!confirm('Delete scheduled post?')) return;
 
             try {
                 const response = await fetch(`/api/scheduled/${postId}`, {
@@ -298,13 +298,13 @@
                 const data = await response.json();
 
                 if (data.success) {
-                    showToast('Post geloescht', 'success');
+                    showToast('Post deleted', 'success');
                     loadScheduledPosts();
                 } else {
-                    showToast('Fehler: ' + data.error, 'error');
+                    showToast('Error: ' + data.error, 'error');
                 }
             } catch (error) {
-                showToast('Netzwerkfehler: ' + error.message, 'error');
+                showToast('Network error: ' + error.message, 'error');
             }
         }
 

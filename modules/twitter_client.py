@@ -3,6 +3,7 @@ Twitter/X Client Module
 Handles authentication and data collection from Twitter/X
 """
 
+import re
 import tweepy
 from typing import List, Dict, Optional
 from datetime import datetime, timedelta
@@ -99,8 +100,8 @@ class TwitterClient:
             logger.error(f"Error fetching followers: {e}")
             return []
     
-    def get_user_posts(self, user_id: str, days_back: int = 7) -> List[Dict]:
-        """Get recent posts from a user"""
+    def get_user_posts(self, user_id: str, days_back: int = 7, username: str = None) -> List[Dict]:
+        """Get recent ORIGINAL posts from a user (no retweets, no replies)"""
         try:
             # Calculate start time
             start_time = datetime.utcnow() - timedelta(days=days_back)
@@ -109,14 +110,19 @@ class TwitterClient:
             exclude_retweets = self.config.get('exclude_retweets', True)
             allowed_languages = self.config.get('languages', ['en', 'de'])  # Default: English and German
 
-            # Fetch posts
+            # Fetch posts - exclude both retweets AND replies to get only original posts
             posts = []
+            exclude_list = []
+            if exclude_retweets:
+                exclude_list.append('retweets')
+            exclude_list.append('replies')  # Always exclude replies - we want original posts only
+
             response = self.client.get_users_tweets(
                 id=user_id,
                 max_results=100,
                 start_time=start_time,
                 tweet_fields=['created_at', 'public_metrics', 'lang', 'entities'],
-                exclude=['retweets'] if exclude_retweets else None
+                exclude=exclude_list if exclude_list else None
             )
 
             if response.data:
@@ -126,10 +132,33 @@ class TwitterClient:
                     if post_lang and post_lang not in allowed_languages:
                         continue
 
+                    # Skip posts that look like replies or mentions (not original content)
+                    text = post.text.strip()
+                    text_lower = text.lower()
+
+                    # Skip if starts with @
+                    if text.startswith('@'):
+                        continue
+
+                    # Skip common reply patterns
+                    skip = False
+                    for pattern in ['cc @', 'rt @', 're @', 'hey @', 'hi @', 'hello @']:
+                        if text_lower.startswith(pattern):
+                            skip = True
+                            break
+
+                    # Skip if @ appears very early (addressing someone)
+                    if re.match(r'^.{0,10}@\w+', text_lower):
+                        skip = True
+
+                    if skip:
+                        continue
+
                     metrics = post.public_metrics or {}
                     posts.append({
                         'id': post.id,
                         'author_id': user_id,
+                        'author_username': username or 'unknown',
                         'text': post.text,
                         'created_at': post.created_at,
                         'likes': metrics.get('like_count', 0),
@@ -146,10 +175,72 @@ class TwitterClient:
             return []
 
     # Alias for backwards compatibility
-    def get_user_tweets(self, user_id: str, days_back: int = 7) -> List[Dict]:
+    def get_user_tweets(self, user_id: str, days_back: int = 7, username: str = None) -> List[Dict]:
         """Alias for get_user_posts"""
-        return self.get_user_posts(user_id, days_back)
-    
+        return self.get_user_posts(user_id, days_back, username)
+
+    def search_posts(self, query: str, max_results: int = 50) -> List[Dict]:
+        """
+        Search for recent posts matching a query.
+
+        Args:
+            query: Search query (keywords, hashtags, mentions)
+            max_results: Maximum number of results (10-100)
+
+        Returns:
+            List of post dictionaries
+        """
+        try:
+            logger.info(f"Searching X for: {query}")
+
+            # Filter out retweets and replies - we only want original posts
+            search_query = f"{query} -is:retweet -is:reply"
+
+            response = self.client.search_recent_tweets(
+                query=search_query,
+                max_results=min(max_results, 100),
+                tweet_fields=['created_at', 'public_metrics', 'author_id', 'lang'],
+                expansions=['author_id'],
+                user_fields=['username', 'public_metrics']
+            )
+
+            posts = []
+            users_map = {}
+
+            # Build user map from includes
+            if response.includes and 'users' in response.includes:
+                for user in response.includes['users']:
+                    users_map[user.id] = {
+                        'username': user.username,
+                        'followers_count': user.public_metrics.get('followers_count', 0) if user.public_metrics else 0
+                    }
+
+            # Process posts
+            if response.data:
+                for post in response.data:
+                    author_info = users_map.get(post.author_id, {})
+                    metrics = post.public_metrics or {}
+
+                    posts.append({
+                        'id': post.id,
+                        'text': post.text,
+                        'author_id': post.author_id,
+                        'author_username': author_info.get('username', 'unknown'),
+                        'author_followers': author_info.get('followers_count', 0),
+                        'created_at': getattr(post, 'created_at', None),
+                        'likes': metrics.get('like_count', 0),
+                        'retweets': metrics.get('retweet_count', 0),
+                        'replies': metrics.get('reply_count', 0),
+                        'lang': getattr(post, 'lang', 'en')
+                    })
+
+            logger.info(f"Found {len(posts)} posts for query: {query}")
+            return posts
+
+        except Exception as e:
+            logger.error(f"Error searching posts: {e}")
+            return []
+
     def get_tweet_details(self, tweet_id: str) -> Optional[Dict]:
         """Get detailed information about a specific tweet"""
         try:

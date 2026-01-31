@@ -38,10 +38,10 @@ async function loadContent() {
             renderContent();
             updateStats();
         } else {
-            showToast('Fehler beim Laden: ' + data.error, 'error');
+            showToast('Error loading: ' + data.error, 'error');
         }
     } catch (error) {
-        showToast('Netzwerkfehler: ' + error.message, 'error');
+        showToast('Network error: ' + error.message, 'error');
     }
 }
 
@@ -50,6 +50,10 @@ function renderContent() {
     const grid = document.getElementById('content-grid');
     const filtered = currentContent.filter(item => {
         if (currentFilter === 'all') return true;
+        // Handle X/Twitter filter - match both 'x' and 'twitter' types
+        if (currentFilter === 'twitter') {
+            return item.type === 'x' || item.type === 'twitter';
+        }
         return item.type === currentFilter;
     });
     
@@ -57,8 +61,8 @@ function renderContent() {
         grid.innerHTML = `
             <div class="loading">
                 <p style="font-size: 48px;">📭</p>
-                <p>Kein Content verfügbar</p>
-                <p style="font-size: 14px; margin-top: 8px;">Füge manuell Content hinzu oder warte auf RSS Updates</p>
+                <p>No content available</p>
+                <p style="font-size: 14px; margin-top: 8px;">Add content manually or wait for RSS updates</p>
             </div>
         `;
         return;
@@ -72,8 +76,8 @@ function renderContent() {
             <div class="content-header">
                 <div>
                     <div class="content-title">${escapeHtml(item.title || item.source)}</div>
-                    <span class="content-badge badge-${item.type}">
-                        ${item.type === 'rss' ? '📰 RSS Feed' : item.type === 'twitter' ? '𝕏' : '✍️ Manuell'}
+                    <span class="content-badge badge-${item.type === 'x' ? 'twitter' : item.type}">
+                        ${item.type === 'rss' ? '📰 RSS Feed' : (item.type === 'x' || item.type === 'twitter') ? '𝕏 X' : '✍️ Manual'}
                     </span>
                 </div>
             </div>
@@ -92,14 +96,14 @@ function renderContent() {
             ${item.url ? `
                 <div style="margin-top: 12px;">
                     <a href="${escapeHtml(item.url)}" target="_blank" style="color: var(--primary); text-decoration: none; font-size: 13px;">
-                        🔗 Quelle öffnen
+                        🔗 Open source
                     </a>
                 </div>
             ` : ''}
 
             <div class="content-actions">
                 <button class="btn-small btn-preview" data-index="${actualIndex}">
-                    👁️ Vorschau & Posten
+                    👁️ Preview & Post
                 </button>
             </div>
         </div>
@@ -164,7 +168,7 @@ async function previewContent(item) {
     const editBtn = document.getElementById('edit-toggle-btn');
     if (editBtn) {
         editBtn.classList.remove('editing');
-        editBtn.textContent = '✏️ Bearbeiten';
+        editBtn.textContent = '✏️ Edit';
     }
     const editor = document.getElementById('linkedin-editor');
     if (editor) editor.style.display = 'none';
@@ -177,7 +181,7 @@ async function previewContent(item) {
     const videoPreviewEl = document.getElementById('video-preview');
     const removeVideoBtnEl = document.getElementById('remove-video-btn');
     const videoPromptEl = document.getElementById('video-prompt');
-    if (videoPreviewEl) videoPreviewEl.innerHTML = '<p class="no-video-text">Kein Video generiert</p>';
+    if (videoPreviewEl) videoPreviewEl.innerHTML = '<p class="no-video-text">No video generated</p>';
     if (removeVideoBtnEl) removeVideoBtnEl.style.display = 'none';
     if (videoPromptEl) videoPromptEl.value = '';
 
@@ -203,7 +207,7 @@ async function previewContent(item) {
 
     // Add URL link if available
     if (item.url) {
-        originalHtml += `<br><br><a href="${escapeHtml(item.url)}" target="_blank" style="color:var(--primary);">🔗 Original ansehen</a>`;
+        originalHtml += `<br><br><a href="${escapeHtml(item.url)}" target="_blank" style="color:var(--primary);">🔗 View original</a>`;
     }
 
     document.getElementById('original-content').innerHTML = originalHtml;
@@ -224,7 +228,7 @@ async function previewContent(item) {
     document.getElementById('linkedin-content').innerHTML = `
         <div class="loading-small">
             <div class="spinner-small"></div>
-            <p>AI schreibt um...</p>
+            <p>AI is rewriting...</p>
         </div>
     `;
     
@@ -272,25 +276,25 @@ async function previewContent(item) {
 
             document.getElementById('linkedin-content').innerHTML = formattedHtml;
             document.getElementById('char-count').textContent =
-                `${linkedinContent.length} Zeichen`;
+                `${linkedinContent.length} characters`;
 
             // Enable edit button
             const editBtnEl = document.getElementById('edit-toggle-btn');
             if (editBtnEl) editBtnEl.disabled = false;
         } else {
             document.getElementById('linkedin-content').innerHTML =
-                `<p style="color: var(--danger);">❌ Fehler: ${data.error}</p>`;
+                `<p style="color: var(--danger);">❌ Error: ${data.error}</p>`;
         }
     } catch (error) {
         document.getElementById('linkedin-content').innerHTML =
-            `<p style="color: var(--danger);">❌ Netzwerkfehler</p>`;
+            `<p style="color: var(--danger);">❌ Network error</p>`;
     }
 }
 
 // Regenerate content with user adjustments
 async function regenerateWithAdjustments() {
     if (!currentPreviewContent) {
-        showToast('Kein Content zum Anpassen verfuegbar', 'error');
+        showToast('No content available to adjust', 'error');
         return;
     }
 
@@ -298,7 +302,7 @@ async function regenerateWithAdjustments() {
     const adjustments = adjustmentInput.value.trim();
 
     if (!adjustments) {
-        showToast('Bitte gib Anpassungen ein', 'error');
+        showToast('Please enter adjustments', 'error');
         adjustmentInput.focus();
         return;
     }
@@ -308,11 +312,11 @@ async function regenerateWithAdjustments() {
 
     // Show loading state
     btn.disabled = true;
-    btn.textContent = 'Generiere...';
+    btn.textContent = 'Generating...';
     linkedinContentDiv.innerHTML = `
         <div class="loading-small">
             <div class="spinner-small"></div>
-            <p>AI passt Text an...</p>
+            <p>AI adjusting text...</p>
         </div>
     `;
 
@@ -359,7 +363,7 @@ async function regenerateWithAdjustments() {
             }
 
             linkedinContentDiv.innerHTML = formattedHtml;
-            document.getElementById('char-count').textContent = `${linkedinContent.length} Zeichen`;
+            document.getElementById('char-count').textContent = `${linkedinContent.length} characters`;
 
             // Enable edit button
             const editBtnEl = document.getElementById('edit-toggle-btn');
@@ -367,46 +371,46 @@ async function regenerateWithAdjustments() {
 
             // Clear adjustment input after successful regeneration
             adjustmentInput.value = '';
-            showToast('Text angepasst!', 'success');
+            showToast('Text adjusted!', 'success');
         } else {
-            linkedinContentDiv.innerHTML = `<p style="color: var(--danger);">Fehler: ${data.error}</p>`;
-            showToast('Fehler beim Anpassen: ' + data.error, 'error');
+            linkedinContentDiv.innerHTML = `<p style="color: var(--danger);">Error: ${data.error}</p>`;
+            showToast('Error adjusting: ' + data.error, 'error');
         }
     } catch (error) {
         linkedinContentDiv.innerHTML = `<p style="color: var(--danger);">Netzwerkfehler</p>`;
-        showToast('Netzwerkfehler: ' + error.message, 'error');
+        showToast('Network error: ' + error.message, 'error');
     } finally {
         btn.disabled = false;
-        btn.textContent = 'Neu generieren';
+        btn.textContent = 'Regenerate';
     }
 }
 
 // Post to LinkedIn (with AI-rewritten content)
 async function postToLinkedIn() {
     if (!linkedinContent) {
-        showToast('Bitte warte bis der Content umgeschrieben wurde', 'error');
+        showToast('Please wait until the content is rewritten', 'error');
         return;
     }
 
-    await postContent(linkedinContent, 'post-btn', '🚀 Jetzt Posten');
+    await postContent(linkedinContent, 'post-btn', '🚀 Post Now');
 }
 
 // Repost original content without AI rewriting
 async function repostOriginal() {
     if (!currentPreviewContent) {
-        showToast('Kein Content zum Reposten', 'error');
+        showToast('No content to repost', 'error');
         return;
     }
 
     const originalText = currentPreviewContent.text;
-    await postContent(originalText, 'repost-btn', '📋 Original Reposten');
+    await postContent(originalText, 'repost-btn', '📋 Repost Original');
 }
 
 // Generic post function
 async function postContent(content, btnId, btnLabel) {
     const btn = document.getElementById(btnId);
     btn.disabled = true;
-    btn.textContent = 'Poste...';
+    btn.textContent = 'Posting...';
 
     try {
         // Build post data with optional video
@@ -429,14 +433,14 @@ async function postContent(content, btnId, btnLabel) {
         const data = await response.json();
 
         if (data.success) {
-            showToast('✅ Erfolgreich auf LinkedIn gepostet!', 'success');
+            showToast('✅ Successfully posted to LinkedIn!', 'success');
             closePreviewModal();
             setTimeout(loadContent, 1000);
         } else {
-            showToast('❌ Fehler: ' + data.error, 'error');
+            showToast('❌ Error: ' + data.error, 'error');
         }
     } catch (error) {
-        showToast('❌ Netzwerkfehler: ' + error.message, 'error');
+        showToast('❌ Network error: ' + error.message, 'error');
     } finally {
         btn.disabled = false;
         btn.textContent = btnLabel;
@@ -446,7 +450,7 @@ async function postContent(content, btnId, btnLabel) {
 // Schedule post for later
 async function schedulePost() {
     if (!linkedinContent && !currentPreviewContent) {
-        showToast('Kein Content zum Planen', 'error');
+        showToast('No content to schedule', 'error');
         return;
     }
 
@@ -454,7 +458,7 @@ async function schedulePost() {
 
     // Show schedule modal
     const scheduleTime = prompt(
-        'Wann soll der Post veröffentlicht werden?\n\nFormat: YYYY-MM-DD HH:MM\nBeispiel: 2025-02-01 09:00',
+        'When should the post be published?\n\nFormat: YYYY-MM-DD HH:MM\nExample: 2025-02-01 09:00',
         getDefaultScheduleTime()
     );
 
@@ -463,7 +467,7 @@ async function schedulePost() {
     // Validate format
     const dateRegex = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/;
     if (!dateRegex.test(scheduleTime)) {
-        showToast('Ungültiges Datumsformat. Bitte YYYY-MM-DD HH:MM verwenden.', 'error');
+        showToast('Invalid date format. Please use YYYY-MM-DD HH:MM.', 'error');
         return;
     }
 
@@ -482,13 +486,13 @@ async function schedulePost() {
         const data = await response.json();
 
         if (data.success) {
-            showToast(`✅ Post geplant für ${scheduleTime}`, 'success');
+            showToast(`✅ Post scheduled for ${scheduleTime}`, 'success');
             closePreviewModal();
         } else {
-            showToast('❌ Fehler: ' + data.error, 'error');
+            showToast('❌ Error: ' + data.error, 'error');
         }
     } catch (error) {
-        showToast('❌ Netzwerkfehler: ' + error.message, 'error');
+        showToast('❌ Network error: ' + error.message, 'error');
     }
 }
 
@@ -511,19 +515,19 @@ async function postToX() {
     const content = linkedinContent || (currentPreviewContent ? currentPreviewContent.text : null);
 
     if (!content) {
-        showToast('Kein Content zum Posten', 'error');
+        showToast('No content to post', 'error');
         return;
     }
 
     // Check character limit for X
     if (content.length > 280) {
-        const proceed = confirm(`Der Text hat ${content.length} Zeichen (max 280 fuer X). Der Text wird gekuerzt. Fortfahren?`);
+        const proceed = confirm(`The text has ${content.length} characters (max 280 for X). It will be truncated. Continue?`);
         if (!proceed) return;
     }
 
     const btn = document.getElementById('post-x-btn');
     btn.disabled = true;
-    btn.textContent = 'Poste...';
+    btn.textContent = 'Posting...';
 
     try {
         const response = await fetch('/api/post-x', {
@@ -538,18 +542,18 @@ async function postToX() {
         const data = await response.json();
 
         if (data.success) {
-            showToast('Erfolgreich auf X gepostet!', 'success');
+            showToast('Successfully posted to X!', 'success');
             if (data.url) {
                 window.open(data.url, '_blank');
             }
         } else {
-            showToast('Fehler: ' + data.error, 'error');
+            showToast('Error: ' + data.error, 'error');
         }
     } catch (error) {
-        showToast('Netzwerkfehler: ' + error.message, 'error');
+        showToast('Network error: ' + error.message, 'error');
     } finally {
         btn.disabled = false;
-        btn.textContent = '𝕏 Posten';
+        btn.textContent = '𝕏 Post';
     }
 }
 
@@ -583,7 +587,7 @@ function closePreviewModal() {
     const editBtn = document.getElementById('edit-toggle-btn');
     if (editBtn) {
         editBtn.classList.remove('editing');
-        editBtn.textContent = '✏️ Bearbeiten';
+        editBtn.textContent = '✏️ Edit';
     }
 }
 
@@ -610,14 +614,14 @@ function toggleEditMode() {
         // Update character count on input
         editor.oninput = function() {
             linkedinContent = editor.value;
-            document.getElementById('char-count').textContent = `${editor.value.length} Zeichen`;
+            document.getElementById('char-count').textContent = `${editor.value.length} characters`;
         };
     } else {
         // Switch back to view mode
         isEditMode = false;
         previewBox.classList.remove('edit-mode');
         editBtn.classList.remove('editing');
-        editBtn.textContent = '✏️ Bearbeiten';
+        editBtn.textContent = '✏️ Edit';
 
         // Save edited content
         linkedinContent = editor.value;
@@ -651,7 +655,7 @@ function toggleEditMode() {
         }
 
         contentDiv.innerHTML = formattedHtml;
-        document.getElementById('char-count').textContent = `${linkedinContent.length} Zeichen`;
+        document.getElementById('char-count').textContent = `${linkedinContent.length} characters`;
 
         showToast('Text gespeichert!', 'success');
     }
@@ -666,12 +670,12 @@ function updateSelectedImagePreview() {
     previewContainer.classList.remove('loading');
 
     if (selectedImageUrl) {
-        previewContainer.innerHTML = `<img src="${escapeHtml(selectedImageUrl)}" alt="Ausgewaehltes Bild" onerror="handleSelectedImageError(this)">`;
+        previewContainer.innerHTML = `<img src="${escapeHtml(selectedImageUrl)}" alt="Selected image" onerror="handleSelectedImageError(this)">`;
         previewContainer.classList.add('has-image');
         if (removeBtn) removeBtn.style.display = 'inline-flex';
         if (customUrlInput) customUrlInput.value = selectedImageUrl;
     } else {
-        previewContainer.innerHTML = '<p class="no-image-text">Kein Bild ausgewaehlt<br><br>Klicke "Bild mit KI erstellen" oder waehle ein vorhandenes Bild unten</p>';
+        previewContainer.innerHTML = '<p class="no-image-text">No image selected<br><br>Click "Generate Image with AI" or select an existing image below</p>';
         previewContainer.classList.remove('has-image');
         if (removeBtn) removeBtn.style.display = 'none';
         if (customUrlInput) customUrlInput.value = '';
@@ -680,7 +684,7 @@ function updateSelectedImagePreview() {
 
 // Handle error for selected image
 function handleSelectedImageError(img) {
-    img.parentNode.innerHTML = '<p class="no-image-text">Bild konnte nicht geladen werden</p>';
+    img.parentNode.innerHTML = '<p class="no-image-text">Image could not be loaded</p>';
     document.getElementById('selected-image-preview').classList.remove('has-image');
 }
 
@@ -732,7 +736,7 @@ function loadAvailableImages(currentItem) {
     }
 
     if (uniqueImages.length === 0) {
-        imageGrid.innerHTML = '<div class="no-images-available">Keine vorhandenen Bilder verfuegbar.<br>Nutze "Bild mit KI erstellen" oben!</div>';
+        imageGrid.innerHTML = '<div class="no-images-available">No existing images available.<br>Use "Generate Image with AI" above!</div>';
         return;
     }
 
@@ -741,7 +745,7 @@ function loadAvailableImages(currentItem) {
         <div class="image-option ${selectedImageUrl === img.url ? 'selected' : ''}"
              onclick="selectImage('${escapeHtml(img.url)}')"
              title="${escapeHtml(img.source)}${img.isCurrentItem ? ' (Original)' : ''}">
-            <img src="${escapeHtml(img.url)}" alt="Bild von ${escapeHtml(img.source)}" onerror="this.parentNode.style.display='none'">
+            <img src="${escapeHtml(img.url)}" alt="Image from ${escapeHtml(img.source)}" onerror="this.parentNode.style.display='none'">
             <span class="image-source">${img.isCurrentItem ? '★ ' : ''}${escapeHtml(img.source.substring(0, 20))}</span>
             <span class="check-mark">✓</span>
         </div>
@@ -823,9 +827,9 @@ function setCustomImageUrl() {
                 el.classList.remove('selected');
             });
 
-            showToast('Bild-URL uebernommen', 'success');
+            showToast('Image URL applied', 'success');
         } else {
-            showToast('Bitte eine gueltige URL eingeben (https://...)', 'error');
+            showToast('Please enter a valid URL (https://...)', 'error');
         }
     }
 }
@@ -833,7 +837,7 @@ function setCustomImageUrl() {
 // Generate AI image using DALL-E
 async function generateAIImage() {
     if (!currentPreviewContent) {
-        showToast('Kein Content zum Generieren verfuegbar', 'error');
+        showToast('No content available to generate', 'error');
         return;
     }
 
@@ -842,12 +846,12 @@ async function generateAIImage() {
 
     // Show loading state
     btn.disabled = true;
-    btn.textContent = 'Generiere Bild...';
+    btn.textContent = 'Generating image...';
     previewContainer.classList.add('loading');
     previewContainer.innerHTML = `
         <div class="generating-indicator">
             <div class="spinner-small"></div>
-            <p>KI erstellt Bild passend zum Thema...</p>
+            <p>AI is generating an image matching your topic...</p>
             <p style="font-size: 11px;">(Das kann bis zu 30 Sekunden dauern)</p>
         </div>
     `;
@@ -873,22 +877,22 @@ async function generateAIImage() {
                 el.classList.remove('selected');
             });
 
-            showToast('Bild erfolgreich generiert!', 'success');
+            showToast('Image generated successfully!', 'success');
 
             // Show the prompt used (for transparency)
             console.log('DALL-E prompt used:', data.prompt_used);
         } else {
             previewContainer.classList.remove('loading');
-            previewContainer.innerHTML = '<p class="no-image-text">Fehler beim Generieren. Bitte versuche es erneut.</p>';
-            showToast('Fehler: ' + (data.error || 'Unbekannter Fehler'), 'error');
+            previewContainer.innerHTML = '<p class="no-image-text">Error generating. Please try again.</p>';
+            showToast('Error: ' + (data.error || 'Unknown error'), 'error');
         }
     } catch (error) {
         previewContainer.classList.remove('loading');
-        previewContainer.innerHTML = '<p class="no-image-text">Netzwerkfehler. Bitte versuche es erneut.</p>';
-        showToast('Netzwerkfehler: ' + error.message, 'error');
+        previewContainer.innerHTML = '<p class="no-image-text">Network error. Please try again.</p>';
+        showToast('Network error: ' + error.message, 'error');
     } finally {
         btn.disabled = false;
-        btn.textContent = 'Bild mit KI erstellen (DALL-E)';
+        btn.textContent = 'Generate Image with AI (DALL-E)';
         previewContainer.classList.remove('loading');
     }
 }
@@ -901,7 +905,7 @@ async function submitManualContent() {
     const content = document.getElementById('manual-content').value.trim();
 
     if (!content) {
-        showToast('Bitte Content eingeben', 'error');
+        showToast('Please enter content', 'error');
         return;
     }
 
@@ -920,14 +924,14 @@ async function submitManualContent() {
         const data = await response.json();
         
         if (data.success) {
-            showToast('✅ Content hinzugefügt!', 'success');
+            showToast('✅ Content added!', 'success');
             closeAddModal();
             loadContent();
         } else {
-            showToast('❌ Fehler: ' + data.error, 'error');
+            showToast('❌ Error: ' + data.error, 'error');
         }
     } catch (error) {
-        showToast('❌ Netzwerkfehler: ' + error.message, 'error');
+        showToast('❌ Network error: ' + error.message, 'error');
     }
 }
 
@@ -966,7 +970,7 @@ function handleImageError(img) {
     // Add a placeholder message after the hidden image
     const placeholder = document.createElement('div');
     placeholder.className = 'image-error-placeholder';
-    placeholder.innerHTML = 'Bild konnte nicht geladen werden';
+    placeholder.innerHTML = 'Image could not be loaded';
     img.parentNode.insertBefore(placeholder, img.nextSibling);
 }
 
@@ -975,11 +979,11 @@ function formatDate(dateString) {
     const now = new Date();
     const diffHours = Math.floor((now - date) / (1000 * 60 * 60));
     
-    if (diffHours < 1) return 'Vor wenigen Minuten';
-    if (diffHours < 24) return `Vor ${diffHours} Stunden`;
-    if (diffHours < 48) return 'Gestern';
+    if (diffHours < 1) return 'A few minutes ago';
+    if (diffHours < 24) return `${diffHours} hours ago`;
+    if (diffHours < 48) return 'Yesterday';
     
-    return date.toLocaleDateString('de-DE', { 
+    return date.toLocaleDateString('en-US', { 
         day: '2-digit', 
         month: '2-digit',
         year: 'numeric'
@@ -1006,7 +1010,7 @@ function getDayShort(day) {
 // Generate video using Google Veo
 async function generateVideo() {
     if (!currentPreviewContent) {
-        showToast('Kein Content fuer Video-Generierung', 'error');
+        showToast('No content for video generation', 'error');
         return;
     }
 
@@ -1016,12 +1020,12 @@ async function generateVideo() {
 
     // Show loading state
     btn.disabled = true;
-    btn.textContent = 'Generiere Video...';
+    btn.textContent = 'Generating video...';
     videoPreview.innerHTML = `
         <div class="generating-indicator">
             <div class="spinner-small"></div>
-            <p>KI erstellt Video...</p>
-            <p style="font-size: 11px;">(Das kann bis zu 2 Minuten dauern)</p>
+            <p>AI is generating video...</p>
+            <p style="font-size: 11px;">(This may take up to 2 minutes)</p>
         </div>
     `;
 
@@ -1053,21 +1057,21 @@ async function generateVideo() {
             }
 
             document.getElementById('remove-video-btn').style.display = 'inline-flex';
-            showToast('Video erfolgreich generiert!', 'success');
+            showToast('Video generated successfully!', 'success');
 
             if (data.prompt_used) {
                 console.log('Veo prompt used:', data.prompt_used);
             }
         } else {
-            videoPreview.innerHTML = `<p class="no-video-text">Fehler: ${escapeHtml(data.error)}</p>`;
-            showToast('Fehler: ' + data.error, 'error');
+            videoPreview.innerHTML = `<p class="no-video-text">Error: ${escapeHtml(data.error)}</p>`;
+            showToast('Error: ' + data.error, 'error');
         }
     } catch (error) {
-        videoPreview.innerHTML = '<p class="no-video-text">Netzwerkfehler. Bitte versuche es erneut.</p>';
-        showToast('Netzwerkfehler: ' + error.message, 'error');
+        videoPreview.innerHTML = '<p class="no-video-text">Network error. Please try again.</p>';
+        showToast('Network error: ' + error.message, 'error');
     } finally {
         btn.disabled = false;
-        btn.textContent = 'Video mit KI erstellen (Veo)';
+        btn.textContent = 'Generate Video with AI (Veo)';
     }
 }
 
@@ -1077,7 +1081,7 @@ function displayVideo(src) {
     videoPreview.innerHTML = `
         <video controls autoplay muted loop style="max-width: 100%; max-height: 300px; border-radius: 8px;">
             <source src="${src}" type="video/mp4">
-            Dein Browser unterstuetzt das Video nicht.
+            Your browser does not support the video.
         </video>
     `;
 }
@@ -1088,12 +1092,12 @@ function removeVideo() {
     generatedVideoData = null;
 
     const videoPreview = document.getElementById('video-preview');
-    videoPreview.innerHTML = '<p class="no-video-text">Kein Video generiert</p>';
+    videoPreview.innerHTML = '<p class="no-video-text">No video generated</p>';
 
     document.getElementById('remove-video-btn').style.display = 'none';
     document.getElementById('video-prompt').value = '';
 
-    showToast('Video entfernt', 'success');
+    showToast('Video removed', 'success');
 }
 
 // Get current video for posting (URL or base64)
@@ -1150,7 +1154,7 @@ function updateStatusDot(elementId, isConnected) {
 async function fetchXContent() {
     const btn = document.getElementById('fetch-x-btn');
     btn.disabled = true;
-    btn.innerHTML = '⏳ Lade...';
+    btn.innerHTML = '⏳ Loading...';
 
     try {
         const response = await fetch('/api/fetch-x', {
@@ -1161,15 +1165,44 @@ async function fetchXContent() {
         const data = await response.json();
 
         if (data.success) {
-            showToast(`✅ ${data.count} Posts geladen!`, 'success');
+            showToast(`✅ ${data.count} posts loaded!`, 'success');
             loadContent();  // Refresh content list
         } else {
-            showToast('❌ Fehler: ' + data.error, 'error');
+            showToast('❌ Error: ' + data.error, 'error');
         }
     } catch (error) {
-        showToast('❌ Netzwerkfehler: ' + error.message, 'error');
+        showToast('❌ Network error: ' + error.message, 'error');
     } finally {
         btn.disabled = false;
-        btn.innerHTML = '🔄 X laden';
+        btn.innerHTML = '🔄 Load X';
+    }
+}
+
+// Clear all X posts from queue
+async function clearXPosts() {
+    if (!confirm('Clear all X posts from the queue?')) return;
+
+    const btn = document.getElementById('clear-x-btn');
+    btn.disabled = true;
+    btn.innerHTML = '⏳ Clearing...';
+
+    try {
+        const response = await fetch('/api/x-posts/clear', {
+            method: 'POST'
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            showToast(`Cleared ${data.removed} X posts`, 'success');
+            loadContent();  // Refresh content list
+        } else {
+            showToast('Error: ' + data.error, 'error');
+        }
+    } catch (error) {
+        showToast('Network error: ' + error.message, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '🗑️ Clear X';
     }
 }

@@ -6,6 +6,7 @@ Hybrid mode for FREE automation
 
 import json
 import logging
+import uuid
 from typing import List, Dict, Optional
 from datetime import datetime
 from pathlib import Path
@@ -46,10 +47,10 @@ class ManualInputHandler:
     
     def add_content(self, content: str, source: str = "manual",
                    url: Optional[str] = None, tags: Optional[List[str]] = None,
-                   image_url: Optional[str] = None) -> Dict:
+                   image_url: Optional[str] = None, metadata: Optional[Dict] = None) -> Dict:
         """Add content to the queue"""
         entry = {
-            'id': f"manual_{datetime.now().strftime('%Y%m%d_%H%M%S')}",
+            'id': f"manual_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}",
             'content': content,
             'source': source,
             'url': url,
@@ -57,7 +58,8 @@ class ManualInputHandler:
             'tags': tags or [],
             'added_at': datetime.now().isoformat(),
             'processed': False,
-            'trending_score': 0.8  # Default high score for manual entries
+            'trending_score': metadata.get('score', 0.8) if metadata else 0.8,
+            'metadata': metadata or {}
         }
         
         queue = self._load_queue()
