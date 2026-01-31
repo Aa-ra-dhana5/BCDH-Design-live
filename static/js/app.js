@@ -9,6 +9,18 @@ let generatedVideoUrl = null;  // Track generated video URL
 let generatedVideoData = null; // Track generated video base64 data
 let isEditMode = false;  // Track if user is editing the LinkedIn text
 
+// AI model selection
+let selectedAIModel = 'claude';
+let claudeContent = null;
+let chatgptContent = null;
+
+// Generated content arrays
+let suggestedImages = [];
+let generatedImages = [];
+let generatedVideos = [];
+let selectedVideoIndex = 0;
+let selectedGeneratedImageIndex = -1;
+
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', function() {
     loadContent();
@@ -226,13 +238,14 @@ async function previewContent(item) {
     // Show original post image if available
     showOriginalPostImage();
 
-    // Reset AI model state
+    // Reset AI model state (with null checks for new elements)
     claudeContent = null;
     chatgptContent = null;
     selectedAIModel = 'claude';
-    document.getElementById('ai-model-select').value = 'claude';
+    const aiModelSelect = document.getElementById('ai-model-select');
+    if (aiModelSelect) aiModelSelect.value = 'claude';
 
-    // Show only Claude version initially
+    // Show only Claude version initially (with null checks)
     const claudeVersionEl = document.getElementById('claude-version');
     const chatgptVersionEl = document.getElementById('chatgpt-version');
     if (claudeVersionEl) {
@@ -244,7 +257,7 @@ async function previewContent(item) {
         chatgptVersionEl.classList.remove('active');
     }
 
-    // Reset generated images/videos
+    // Reset generated images/videos (with null checks)
     generatedImages = [];
     generatedVideos = [];
     const genImgSection = document.getElementById('generated-images-section');
@@ -1252,10 +1265,6 @@ async function clearXPosts() {
 // AI Model Selection (Claude vs ChatGPT)
 // ============================================
 
-let selectedAIModel = 'claude';
-let claudeContent = null;
-let chatgptContent = null;
-
 function switchAIModel() {
     const select = document.getElementById('ai-model-select');
     selectedAIModel = select.value;
@@ -1381,12 +1390,12 @@ function formatLinkedInContent(content) {
 // Image Suggestions from Web
 // ============================================
 
-let suggestedImages = [];
-
 async function loadSuggestedImages() {
     if (!currentPreviewContent) return;
 
     const grid = document.getElementById('suggested-images-grid');
+    if (!grid) return; // Element doesn't exist yet
+
     grid.innerHTML = `
         <div class="loading-small">
             <div class="spinner-small"></div>
@@ -1414,7 +1423,7 @@ async function loadSuggestedImages() {
         }
     } catch (error) {
         console.error('Error loading suggested images:', error);
-        grid.innerHTML = '<p class="no-content-text">Could not load suggestions</p>';
+        if (grid) grid.innerHTML = '<p class="no-content-text">Could not load suggestions</p>';
     }
 }
 
@@ -1467,6 +1476,8 @@ function selectSuggestedImage(url) {
 function showOriginalPostImage() {
     const section = document.getElementById('original-image-section');
     const grid = document.getElementById('original-image-grid');
+
+    if (!section || !grid) return; // Elements don't exist yet
 
     if (currentPreviewContent && currentPreviewContent.image_url) {
         section.style.display = 'block';
@@ -1534,9 +1545,6 @@ document.addEventListener('click', function(e) {
 // Video Generation with Settings
 // ============================================
 
-let generatedVideos = [];
-let selectedVideoIndex = 0;
-
 async function generateVideoPromptFromContent() {
     if (!currentPreviewContent) return;
 
@@ -1577,9 +1585,6 @@ function loadDefaultVideoPrompt() {
 // ============================================
 // Image Generation with Settings
 // ============================================
-
-let generatedImages = [];
-let selectedGeneratedImageIndex = -1;
 
 async function generateImagePromptFromContent() {
     if (!currentPreviewContent) return;
