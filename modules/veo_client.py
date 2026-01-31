@@ -25,8 +25,28 @@ class VeoClient:
         else:
             logger.info(f"Veo client initialized with API key: {self.api_key[:10]}...")
 
+    def list_models(self) -> Dict:
+        """List available models to find correct Veo model names"""
+        if not self.api_key:
+            return {'success': False, 'error': 'API key not configured'}
+
+        try:
+            url = f"{self.base_url}/models?key={self.api_key}"
+            response = requests.get(url, timeout=30)
+
+            if response.status_code == 200:
+                result = response.json()
+                models = result.get('models', [])
+                veo_models = [m for m in models if 'veo' in m.get('name', '').lower()]
+                logger.info(f"Available Veo models: {[m.get('name') for m in veo_models]}")
+                return {'success': True, 'models': veo_models, 'all_models': models}
+            else:
+                return {'success': False, 'error': f'API error: {response.status_code}'}
+        except Exception as e:
+            return {'success': False, 'error': str(e)}
+
     def generate_video(self, prompt: str, duration: int = 5, aspect_ratio: str = "16:9",
-                       model: str = "veo-2.0-generate-001", output_count: int = 1) -> Dict:
+                       model: str = "veo-3.1-generate-preview", output_count: int = 1, generate_audio: bool = True) -> Dict:
         """
         Generate a video using Google Veo
 
@@ -34,7 +54,7 @@ class VeoClient:
             prompt: Text description of the video to generate
             duration: Video duration in seconds (5-8)
             aspect_ratio: Video aspect ratio ("16:9", "9:16", "1:1")
-            model: Model to use (veo-2.0-generate-001, veo-3.0-generate-preview)
+            model: Model to use (veo-3.1-generate-preview, veo-3.0-generate-preview)
             output_count: Number of videos to generate (1-4)
 
         Returns:
@@ -55,7 +75,16 @@ class VeoClient:
             # Use the specified model
             url = f"{self.base_url}/models/{model}:predictLongRunning?key={self.api_key}"
 
-            # Build payload - Veo 3.0 may have different parameters
+            # Build payload
+            # Duration requirements differ by model:
+            # - Veo 2.0: 5-8 seconds
+            # - Veo 3.x: 4, 6, or 8 seconds
+            if "veo-2" in model:
+                duration_val = min(max(duration, 5), 8)
+            else:
+                valid_durations = [4, 6, 8]
+                duration_val = min(valid_durations, key=lambda x: abs(x - duration))
+
             payload = {
                 "instances": [
                     {
@@ -64,14 +93,23 @@ class VeoClient:
                 ],
                 "parameters": {
                     "aspectRatio": aspect_ratio,
-                    "durationSeconds": min(max(duration, 5), 8),
-                    "personGeneration": "dont_allow"
+                    "durationSeconds": duration_val
                 }
             }
 
-            # Add sampleCount for multiple outputs if supported
-            if output_count > 1:
+            # Veo 3.1 generates audio natively - no parameter needed
+            # Veo 3.0 may support generateAudio parameter
+            if "veo-3.0" in model and generate_audio:
+                payload["parameters"]["generateAudio"] = True
+                logger.info("Audio generation enabled for Veo 3.0")
+            elif "veo-3.1" in model:
+                logger.info("Veo 3.1 generates audio natively (no parameter needed)")
+
+            # Add sampleCount for multiple outputs if supported (not Veo 3.1)
+            if output_count > 1 and "veo-3.1" not in model:
                 payload["parameters"]["sampleCount"] = min(output_count, 4)
+            elif "veo-3.1" in model and output_count > 1:
+                logger.warning("Veo 3.1 only supports 1 video at a time, ignoring output_count")
 
             logger.info(f"Generating video with prompt: {prompt[:100]}...")
 
@@ -130,6 +168,21 @@ class VeoClient:
                     video_response = response_data.get('generateVideoResponse', {})
                     samples = video_response.get('generatedSamples', [])
 
+                    # Check for content filtering (RAI = Responsible AI)
+                    rai_filtered_count = video_response.get('raiMediaFilteredCount', 0)
+                    rai_filtered_reasons = video_response.get('raiMediaFilteredReasons', [])
+
+                    if rai_filtered_count > 0 and rai_filtered_reasons:
+                        error_msg = rai_filtered_reasons[0] if rai_filtered_reasons else 'Content was filtered by safety policies'
+                        logger.warning(f"Video filtered by safety policies: {error_msg}")
+                        return {
+                            'success': False,
+                            'error': error_msg,
+                            'error_type': 'content_policy',
+                            'filtered_count': rai_filtered_count,
+                            'all_reasons': rai_filtered_reasons
+                        }
+
                     if samples:
                         video_uri = samples[0].get('video', {}).get('uri')
                         if video_uri:
@@ -147,7 +200,7 @@ class VeoClient:
                             }
 
                     logger.warning(f"Unexpected response format: {result}")
-                    return {'success': True, 'response': result}
+                    return {'success': False, 'error': 'No video generated - unknown reason', 'response': result}
 
                 # Not done yet, wait
                 time.sleep(10)
@@ -159,11 +212,12 @@ class VeoClient:
         return {'success': False, 'error': 'Video generation timed out'}
 
     def generate_video_from_content(self, content: str, title: str = "",
-                                     aspect_ratio: str = "16:9", model: str = "veo-2.0-generate-001",
-                                     output_count: int = 1) -> Dict:
+                                     aspect_ratio: str = "16:9", model: str = "veo-3.1-generate-preview",
+                                     output_count: int = 1, generate_audio: bool = True) -> Dict:
         """Generate a video prompt from content and create video"""
         prompt = self._create_video_prompt(content, title)
-        return self.generate_video(prompt, aspect_ratio=aspect_ratio, model=model, output_count=output_count)
+        return self.generate_video(prompt, aspect_ratio=aspect_ratio, model=model,
+                                   output_count=output_count, generate_audio=generate_audio)
 
     def _create_video_prompt(self, content: str, title: str = "") -> str:
         """Create an optimized video prompt from content"""

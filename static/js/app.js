@@ -190,10 +190,10 @@ async function previewContent(item) {
     // Reset video state (with null checks)
     generatedVideoUrl = null;
     generatedVideoData = null;
-    const videoPreviewEl = document.getElementById('video-preview');
+    const videoPreviewEl = document.getElementById('video-preview-grid');
     const removeVideoBtnEl = document.getElementById('remove-video-btn');
     const videoPromptEl = document.getElementById('video-prompt');
-    if (videoPreviewEl) videoPreviewEl.innerHTML = '<p class="no-video-text">No video generated</p>';
+    if (videoPreviewEl) videoPreviewEl.innerHTML = '<div class="video-preview-placeholder"><p class="no-video-text">No video generated yet</p></div>';
     if (removeVideoBtnEl) removeVideoBtnEl.style.display = 'none';
     if (videoPromptEl) videoPromptEl.value = '';
 
@@ -1075,7 +1075,8 @@ async function generateVideo() {
     // Get settings from UI
     const aspectRatio = document.getElementById('video-aspect-ratio')?.value || '16:9';
     const outputCount = parseInt(document.getElementById('video-output-count')?.value || '1', 10);
-    const model = document.getElementById('video-model')?.value || 'veo-2.0-generate-001';
+    const model = document.getElementById('video-model')?.value || 'veo-3.0-fast';
+    const generateAudio = document.getElementById('video-audio')?.checked ?? true;
 
     // Show loading state
     btn.disabled = true;
@@ -1086,7 +1087,7 @@ async function generateVideo() {
             <div class="video-preview-placeholder">
                 <div class="generating-indicator">
                     <div class="spinner-small"></div>
-                    <p>AI is generating ${outputCount} video(s)...</p>
+                    <p>AI is generating ${outputCount} video(s)${generateAudio ? ' with sound' : ''}...</p>
                     <p style="font-size: 11px;">(This may take up to 2 minutes)</p>
                 </div>
             </div>
@@ -1103,7 +1104,8 @@ async function generateVideo() {
                 prompt: customPrompt || null,
                 model: model,
                 aspect_ratio: aspectRatio,
-                output_count: outputCount
+                output_count: outputCount,
+                generate_audio: generateAudio
             })
         });
 
@@ -1130,11 +1132,11 @@ async function generateVideo() {
                 console.log('Veo prompt used:', data.prompt_used);
             }
         } else {
-            videoPreview.innerHTML = `<p class="no-video-text">Error: ${escapeHtml(data.error)}</p>`;
+            if (videoPreviewGrid) videoPreviewGrid.innerHTML = `<div class="video-preview-placeholder"><p class="no-video-text">Error: ${escapeHtml(data.error)}</p></div>`;
             showToast('Error: ' + data.error, 'error');
         }
     } catch (error) {
-        videoPreview.innerHTML = '<p class="no-video-text">Network error. Please try again.</p>';
+        if (videoPreviewGrid) videoPreviewGrid.innerHTML = '<div class="video-preview-placeholder"><p class="no-video-text">Network error. Please try again.</p></div>';
         showToast('Network error: ' + error.message, 'error');
     } finally {
         btn.disabled = false;
@@ -1144,12 +1146,22 @@ async function generateVideo() {
 
 // Display video in preview container
 function displayVideo(src) {
-    const videoPreview = document.getElementById('video-preview');
+    const videoPreview = document.getElementById('video-preview-grid');
+
+    console.log('Displaying video from:', src);
+
+    if (!videoPreview) {
+        console.error('video-preview-grid element not found');
+        return;
+    }
+
     videoPreview.innerHTML = `
-        <video controls autoplay muted loop style="max-width: 100%; max-height: 300px; border-radius: 8px;">
-            <source src="${src}" type="video/mp4">
-            Your browser does not support the video.
-        </video>
+        <div class="video-preview-item selected" style="width: 100%;">
+            <video controls autoplay muted loop style="max-width: 100%; max-height: 300px; border-radius: 8px;">
+                <source src="${src}" type="video/mp4">
+                Your browser does not support the video.
+            </video>
+        </div>
     `;
 }
 
@@ -1158,11 +1170,16 @@ function removeVideo() {
     generatedVideoUrl = null;
     generatedVideoData = null;
 
-    const videoPreview = document.getElementById('video-preview');
-    videoPreview.innerHTML = '<p class="no-video-text">No video generated</p>';
+    const videoPreview = document.getElementById('video-preview-grid');
+    if (videoPreview) {
+        videoPreview.innerHTML = '<div class="video-preview-placeholder"><p class="no-video-text">No video generated yet</p></div>';
+    }
 
-    document.getElementById('remove-video-btn').style.display = 'none';
-    document.getElementById('video-prompt').value = '';
+    const removeBtn = document.getElementById('remove-video-btn');
+    if (removeBtn) removeBtn.style.display = 'none';
+
+    const promptEl = document.getElementById('video-prompt');
+    if (promptEl) promptEl.value = '';
 
     showToast('Video removed', 'success');
 }

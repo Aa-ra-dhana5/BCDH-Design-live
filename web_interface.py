@@ -945,6 +945,20 @@ Output ONLY the image prompt, nothing else. Keep it under 200 characters."""
         return jsonify({'success': False, 'error': str(e)})
 
 
+@app.route('/api/list-models', methods=['GET'])
+def list_models():
+    """List available Google AI models"""
+    try:
+        if not automation.veo_client:
+            return jsonify({'success': False, 'error': 'Veo client not configured'})
+
+        result = automation.veo_client.list_models()
+        return jsonify(result)
+    except Exception as e:
+        logger.error(f"Error listing models: {e}")
+        return jsonify({'success': False, 'error': str(e)})
+
+
 @app.route('/api/generate-video', methods=['POST'])
 def generate_video():
     """Generate a video using Google Veo/Flow"""
@@ -953,10 +967,11 @@ def generate_video():
         content = data.get('content', '')
         title = data.get('title', '')
         custom_prompt = data.get('prompt')  # Optional custom prompt
-        duration = data.get('duration', 5)
-        model = data.get('model', 'veo-2.0-generate-001')
+        duration = int(data.get('duration', 5))
+        model = data.get('model', 'veo-3.1-generate-preview')
         aspect_ratio = data.get('aspect_ratio', '16:9')
         output_count = data.get('output_count', 1)
+        generate_audio = data.get('generate_audio', True)
 
         if not automation.veo_client:
             return jsonify({
@@ -964,7 +979,7 @@ def generate_video():
                 'error': 'Video generation not configured. Add GOOGLE_API_KEY or GEMINI_API_KEY to .env file.'
             })
 
-        logger.info(f"Video generation request: model={model}, aspect={aspect_ratio}, count={output_count}")
+        logger.info(f"Video generation request: model={model}, aspect={aspect_ratio}, count={output_count}, audio={generate_audio}")
 
         # Use custom prompt if provided, otherwise generate from content
         if custom_prompt:
@@ -973,7 +988,8 @@ def generate_video():
                 duration=duration,
                 aspect_ratio=aspect_ratio,
                 model=model,
-                output_count=output_count
+                output_count=output_count,
+                generate_audio=generate_audio
             )
         else:
             result = automation.veo_client.generate_video_from_content(
@@ -981,7 +997,8 @@ def generate_video():
                 title=title,
                 aspect_ratio=aspect_ratio,
                 model=model,
-                output_count=output_count
+                output_count=output_count,
+                generate_audio=generate_audio
             )
 
         if result.get('success'):
@@ -1012,6 +1029,40 @@ def generate_video():
         print(f"[VEO] Error: {e}")
         traceback.print_exc()
         return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/proxy-video')
+def proxy_video():
+    """Proxy video from Google to avoid CORS issues"""
+    try:
+        video_url = request.args.get('url')
+        logger.info(f"Proxy video request for: {video_url[:100] if video_url else 'None'}...")
+
+        if not video_url:
+            return jsonify({'error': 'No URL provided'}), 400
+
+        # Download video from Google
+        logger.info(f"Fetching video from Google...")
+        response = requests.get(video_url, timeout=120, stream=True)
+        logger.info(f"Google response status: {response.status_code}")
+
+        if response.status_code != 200:
+            logger.error(f"Failed to fetch video: {response.status_code} - {response.text[:200]}")
+            return jsonify({'error': f'Failed to fetch video: {response.status_code}'}), response.status_code
+
+        # Stream the video back
+        from flask import Response
+        return Response(
+            response.iter_content(chunk_size=8192),
+            content_type=response.headers.get('Content-Type', 'video/mp4'),
+            headers={
+                'Content-Disposition': 'inline',
+                'Cache-Control': 'public, max-age=3600'
+            }
+        )
+    except Exception as e:
+        logger.error(f"Error proxying video: {e}")
+        return jsonify({'error': str(e)}), 500
 
 
 @app.route('/api/config', methods=['POST'])
