@@ -1,0 +1,27 @@
+[Unit]
+Description=LinkedIn Content Automation Service
+After=network.target
+
+[Service]
+Type=simple
+User=YOUR_USERNAME
+Group=YOUR_GROUP
+WorkingDirectory=/path/to/LinkedIn_Automation
+Environment="PATH=/path/to/LinkedIn_Automation/venv/bin"
+ExecStart=/path/to/LinkedIn_Automation/venv/bin/python main.py
+Restart=always
+RestartSec=10
+
+# Logging
+StandardOutput=append:/path/to/LinkedIn_Automation/logs/systemd.log
+StandardError=append:/path/to/LinkedIn_Automation/logs/systemd-error.log
+
+# Security settings
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/path/to/LinkedIn_Automation/data /path/to/LinkedIn_Automation/logs
+
+[Install]
+WantedBy=multi-user.target

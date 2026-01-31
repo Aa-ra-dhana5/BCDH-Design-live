@@ -1,0 +1,46 @@
+version: '3.8'
+
+services:
+  linkedin-automation:
+    build: .
+    container_name: linkedin_automation
+    restart: unless-stopped
+    
+    # Mount volumes for persistence
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ./config.yaml:/app/config.yaml
+    
+    # Load environment variables
+    env_file:
+      - .env
+    
+    # Optional: Set timezone
+    environment:
+      - TZ=Europe/Berlin
+    
+    # Resource limits (optional)
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+    
+    # Health check
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sqlite3; sqlite3.connect('/app/data/content.db').close()"]
+      interval: 5m
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+# Optional: Add logging driver
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"

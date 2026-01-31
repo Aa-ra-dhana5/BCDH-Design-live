@@ -1,0 +1,410 @@
+/* Settings Page - UNVRS Dark Theme */
+
+.settings-section {
+    background: var(--bg-card);
+    border-radius: 20px;
+    padding: 32px;
+    margin-bottom: 24px;
+    border: 1px solid var(--border);
+    transition: var(--transition);
+}
+
+.settings-section:hover {
+    border-color: var(--border-light);
+}
+
+.section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.section-header h2 {
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.section-header h2::before {
+    content: '';
+    width: 4px;
+    height: 24px;
+    background: var(--primary);
+    border-radius: 2px;
+}
+
+.section-description {
+    color: var(--text-muted);
+    font-size: 14px;
+    margin-bottom: 24px;
+    line-height: 1.6;
+}
+
+/* Feeds List */
+.feeds-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.feed-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px;
+    background: var(--bg-elevated);
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    transition: var(--transition);
+}
+
+.feed-item:hover {
+    border-color: var(--primary);
+    box-shadow: 0 0 20px var(--primary-glow);
+}
+
+.feed-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.feed-name {
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 6px;
+    font-size: 15px;
+}
+
+.feed-url {
+    font-size: 12px;
+    color: var(--text-muted);
+    word-break: break-all;
+    font-family: 'Monaco', 'Consolas', monospace;
+}
+
+.feed-category-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    background: var(--primary);
+    color: var(--bg-dark);
+    border-radius: 100px;
+    font-size: 10px;
+    font-weight: 600;
+    margin-left: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.feed-actions {
+    display: flex;
+    gap: 10px;
+    margin-left: 20px;
+}
+
+.feed-actions button {
+    padding: 8px 16px;
+    font-size: 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: transparent;
+    transition: var(--transition);
+    font-weight: 500;
+}
+
+.feed-actions .btn-test {
+    color: var(--primary);
+}
+
+.feed-actions .btn-test:hover {
+    background: var(--primary);
+    color: var(--bg-dark);
+    border-color: var(--primary);
+}
+
+.feed-actions .btn-delete {
+    color: var(--danger);
+}
+
+.feed-actions .btn-delete:hover {
+    background: var(--danger);
+    color: white;
+    border-color: var(--danger);
+}
+
+.feed-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    margin-top: 8px;
+}
+
+.feed-status .ok {
+    color: var(--success);
+}
+
+.feed-status .error {
+    color: var(--danger);
+}
+
+.feed-status .checking {
+    color: var(--warning);
+}
+
+.no-feeds {
+    text-align: center;
+    padding: 48px;
+    color: var(--text-muted);
+    background: var(--bg-elevated);
+    border-radius: 12px;
+    border: 1px dashed var(--border);
+}
+
+/* Category Tabs */
+.category-tabs {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+}
+
+.category-tab {
+    padding: 10px 20px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-secondary);
+    border-radius: 100px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    transition: var(--transition);
+}
+
+.category-tab:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+}
+
+.category-tab.active {
+    background: var(--primary);
+    color: var(--bg-dark);
+    border-color: var(--primary);
+}
+
+/* Recommended Feeds */
+.recommended-feeds {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 12px;
+}
+
+.recommended-feed {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    background: var(--bg-elevated);
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.recommended-feed:hover {
+    border-color: var(--primary);
+    transform: translateY(-2px);
+}
+
+.recommended-feed.added {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.recommended-feed.added:hover {
+    transform: none;
+    border-color: var(--border);
+}
+
+.recommended-feed-info {
+    flex: 1;
+}
+
+.recommended-feed-name {
+    font-weight: 500;
+    font-size: 14px;
+    color: var(--text-primary);
+}
+
+.recommended-feed-category {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 4px;
+}
+
+.recommended-feed-add {
+    color: var(--primary);
+    font-size: 24px;
+    font-weight: 300;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.recommended-feed.added .recommended-feed-add {
+    color: var(--success);
+}
+
+/* Settings Form */
+.settings-form {
+    max-width: 500px;
+}
+
+.form-row {
+    margin-bottom: 24px;
+}
+
+.form-row label {
+    display: block;
+    font-weight: 500;
+    margin-bottom: 10px;
+    color: var(--text-primary);
+    font-size: 14px;
+}
+
+.form-row .input {
+    max-width: 300px;
+}
+
+.form-hint {
+    display: block;
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 6px;
+}
+
+.checkbox-row label {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    font-weight: 400;
+}
+
+.checkbox-row input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    cursor: pointer;
+    accent-color: var(--primary);
+}
+
+.range-input {
+    width: 200px;
+    margin-right: 16px;
+    accent-color: var(--primary);
+    background: var(--bg-elevated);
+    height: 6px;
+    border-radius: 3px;
+}
+
+.range-value {
+    font-weight: 600;
+    color: var(--primary);
+    font-size: 16px;
+}
+
+/* API Status */
+.api-status {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.api-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    background: var(--bg-elevated);
+    border-radius: 12px;
+    border: 1px solid var(--border);
+}
+
+.api-name {
+    font-weight: 500;
+    color: var(--text-primary);
+    font-size: 14px;
+}
+
+.api-badge {
+    padding: 6px 14px;
+    border-radius: 100px;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.api-badge.connected {
+    background: rgba(16, 185, 129, 0.15);
+    color: var(--success);
+}
+
+.api-badge.disconnected {
+    background: rgba(239, 68, 68, 0.15);
+    color: var(--danger);
+}
+
+.api-badge.checking {
+    background: rgba(245, 158, 11, 0.15);
+    color: var(--warning);
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .settings-section {
+        padding: 24px;
+    }
+
+    .section-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .feed-item {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .feed-actions {
+        margin-left: 0;
+        margin-top: 16px;
+        width: 100%;
+    }
+
+    .feed-actions button {
+        flex: 1;
+    }
+
+    .recommended-feeds {
+        grid-template-columns: 1fr;
+    }
+
+    .category-tabs {
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        padding-bottom: 8px;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .category-tab {
+        white-space: nowrap;
+    }
+}

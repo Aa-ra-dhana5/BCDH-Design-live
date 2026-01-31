@@ -1,0 +1,91 @@
+content:
+  add_hashtags: true
+  add_personal_commentary: true
+  add_source_credit: false
+  engagement_weight: 0.4
+  max_hashtags: 3
+  preserve_links: true
+  recency_weight: 0.3
+  relevance_weight: 0.1
+  rewrite_style: professional_insights
+  source_quality_weight: 0.2
+  target_length: 300
+content_sources:
+  use_manual: true
+  use_rss: true
+  use_twitter: false
+linkedin:
+  access_token: ${LINKEDIN_ACCESS_TOKEN}
+  add_hashtags: true
+  add_source_credit: true
+  client_id: ${LINKEDIN_CLIENT_ID}
+  client_secret: ${LINKEDIN_CLIENT_SECRET}
+  content_style: professional
+  max_hashtags: 5
+  post_days:
+  - Tuesday
+  - Thursday
+  post_frequency: twice_weekly
+  post_time: 09:00
+  use_api: true
+  username: ${LINKEDIN_USERNAME}
+manual:
+  auto_clear_processed: true
+  enabled: true
+  queue_file: ./data/content_queue.json
+rss:
+  check_interval_hours: 6
+  days_back: 7
+  enabled: true
+  feeds:
+  - name: TechCrunch
+    url: https://techcrunch.com/feed/
+  - name: The Verge
+    url: https://www.theverge.com/rss/index.xml
+  - name: Hacker News
+    url: https://news.ycombinator.com/rss
+  - name: Ars Technica
+    url: https://arstechnica.com/feed/
+  - name: OpenAI Blog
+    url: https://blog.openai.com/rss/
+  - name: Google AI Blog
+    url: https://ai.googleblog.com/feeds/posts/default
+  - name: Harvard Business Review
+    url: https://hbr.org/feed
+  - name: GitHub Blog
+    url: https://github.blog/feed/
+  - name: Stack Overflow Blog
+    url: https://stackoverflow.blog/feed/
+  - category: tech
+    name: ZDNet
+    url: https://www.zdnet.com/news/rss.xml
+  - category: tech
+    name: Wired
+    url: https://www.wired.com/feed/rss
+  min_trending_score: 0.5
+safety:
+  avoid_controversial: true
+  avoid_politics: true
+  detect_sensitive_content: true
+  max_posts_per_day: 2
+  require_manual_approval: true
+scheduling:
+  check_interval_hours: 6
+  run_immediately_on_start: false
+  timezone: Europe/Berlin
+storage:
+  cache_duration_hours: 168
+  database_path: ./data/content.db
+  keep_history_days: 90
+twitter:
+  api_key: ${TWITTER_API_KEY}
+  api_secret: ${TWITTER_API_SECRET}
+  bearer_token: ${TWITTER_BEARER_TOKEN}
+  enabled: false
+  exclude_retweets: true
+  languages:
+  - en
+  - de
+  min_engagement: 100
+  min_followers: 500
+  username: ${TWITTER_USERNAME}

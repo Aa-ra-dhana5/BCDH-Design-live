@@ -1,0 +1,72 @@
+# LinkedIn Automation Configuration
+# This file controls the behavior of your X to LinkedIn content automation
+
+# Twitter/X Configuration
+twitter:
+  # Your X.com credentials (use environment variables for security)
+  username: "${TWITTER_USERNAME}"
+  # API credentials (recommended) or web scraping fallback
+  use_api: true
+  api_key: "${TWITTER_API_KEY}"
+  api_secret: "${TWITTER_API_SECRET}"
+  bearer_token: "${TWITTER_BEARER_TOKEN}"
+  
+  # Content filtering
+  min_engagement: 100  # Minimum likes + retweets to consider
+  min_followers: 500   # Only track followers with at least this many followers
+  exclude_retweets: true
+  languages: ["en", "de"]  # Languages to include
+
+# LinkedIn Configuration
+linkedin:
+  username: "${LINKEDIN_USERNAME}"
+  # LinkedIn API credentials (recommended)
+  use_api: true
+  client_id: "${LINKEDIN_CLIENT_ID}"
+  client_secret: "${LINKEDIN_CLIENT_SECRET}"
+  access_token: "${LINKEDIN_ACCESS_TOKEN}"
+  
+  # Posting schedule
+  post_frequency: "twice_weekly"  # Options: daily, twice_weekly, weekly
+  post_days: ["Tuesday", "Thursday"]
+  post_time: "09:00"  # 24-hour format
+  
+  # Content formatting
+  add_hashtags: true
+  max_hashtags: 5
+  add_source_credit: true
+  content_style: "professional"  # Options: professional, casual, technical
+
+# Content Processing
+content:
+  # AI rewriting settings
+  rewrite_style: "professional_insights"
+  target_length: 300  # Target word count for LinkedIn posts
+  preserve_links: true
+  add_personal_commentary: true
+  
+  # Trending algorithm weights
+  engagement_weight: 0.4
+  recency_weight: 0.3
+  follower_influence_weight: 0.2
+  relevance_weight: 0.1
+
+# Storage
+storage:
+  database_path: "./data/content.db"
+  cache_duration_hours: 168  # 1 week
+  keep_history_days: 90
+
+# Scheduling
+scheduling:
+  check_interval_hours: 6
+  run_immediately_on_start: false
+  timezone: "Europe/Berlin"
+
+# Safety & Compliance
+safety:
+  require_manual_approval: true  # Set to true initially
+  detect_sensitive_content: true
+  avoid_politics: true
+  avoid_controversial: true
+  max_posts_per_day: 2
