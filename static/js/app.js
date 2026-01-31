@@ -897,16 +897,24 @@ async function generateAIImage() {
 
     const btn = document.getElementById('generate-image-btn');
     const previewContainer = document.getElementById('selected-image-preview');
+    const generatedSection = document.getElementById('generated-images-section');
+    const generatedGrid = document.getElementById('generated-images-grid');
+
+    // Get settings from UI
+    const aspectRatio = document.getElementById('image-aspect-ratio')?.value || '1:1';
+    const outputCount = parseInt(document.getElementById('image-output-count')?.value || '1', 10);
+    const model = document.getElementById('image-model')?.value || 'dall-e-3';
+    const customPrompt = document.getElementById('image-prompt')?.value.trim();
 
     // Show loading state
     btn.disabled = true;
-    btn.textContent = 'Generating image...';
+    btn.textContent = 'Generating images...';
     previewContainer.classList.add('loading');
     previewContainer.innerHTML = `
         <div class="generating-indicator">
             <div class="spinner-small"></div>
-            <p>AI is generating an image matching your topic...</p>
-            <p style="font-size: 11px;">(Das kann bis zu 30 Sekunden dauern)</p>
+            <p>AI is generating ${outputCount} image(s) with ${model}...</p>
+            <p style="font-size: 11px;">(This may take up to 30 seconds)</p>
         </div>
     `;
 
@@ -916,24 +924,47 @@ async function generateAIImage() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 content: currentPreviewContent.text || '',
-                title: currentPreviewContent.title || currentPreviewContent.source || ''
+                title: currentPreviewContent.title || currentPreviewContent.source || '',
+                prompt: customPrompt || null,
+                aspect_ratio: aspectRatio,
+                output_count: outputCount,
+                model: model
             })
         });
 
         const data = await response.json();
 
-        if (data.success && data.image_url) {
-            selectedImageUrl = data.image_url;
-            updateSelectedImagePreview();
+        if (data.success) {
+            // Handle multiple images
+            generatedImages = data.images || (data.image_url ? [data.image_url] : []);
+
+            if (generatedImages.length > 0) {
+                selectedImageUrl = generatedImages[0];
+                selectedGeneratedImageIndex = 0;
+
+                // Show generated images grid if multiple
+                if (generatedImages.length > 1 && generatedSection && generatedGrid) {
+                    generatedSection.style.display = 'block';
+                    generatedGrid.innerHTML = generatedImages.map((url, idx) => `
+                        <div class="generated-image-item ${idx === 0 ? 'selected' : ''}" onclick="selectGeneratedImage(${idx})">
+                            <img src="${escapeHtml(url)}" alt="Generated ${idx + 1}">
+                            <span class="select-badge">✓</span>
+                        </div>
+                    `).join('');
+                }
+
+                updateSelectedImagePreview();
+                showToast(`${generatedImages.length} image(s) generated successfully!`, 'success');
+            } else {
+                previewContainer.innerHTML = '<p class="no-image-text">No images generated</p>';
+                showToast('No images were generated', 'error');
+            }
 
             // Update grid selection
             document.querySelectorAll('.image-option').forEach(el => {
                 el.classList.remove('selected');
             });
 
-            showToast('Image generated successfully!', 'success');
-
-            // Show the prompt used (for transparency)
             console.log('DALL-E prompt used:', data.prompt_used);
         } else {
             previewContainer.classList.remove('loading');
@@ -949,6 +980,19 @@ async function generateAIImage() {
         btn.textContent = 'Generate Image with AI (DALL-E)';
         previewContainer.classList.remove('loading');
     }
+}
+
+// Select a generated image
+function selectGeneratedImage(index) {
+    selectedGeneratedImageIndex = index;
+    selectedImageUrl = generatedImages[index];
+
+    // Update selection state
+    document.querySelectorAll('.generated-image-item').forEach((item, idx) => {
+        item.classList.toggle('selected', idx === index);
+    });
+
+    updateSelectedImagePreview();
 }
 
 // Submit manual content
@@ -1718,4 +1762,127 @@ function renderGeneratedVideos() {
             </div>
         `;
     }
+}
+
+// ============================================
+// Deep Research Pro
+// ============================================
+
+function showDeepResearchModal() {
+    const modal = document.getElementById('deep-research-modal');
+    if (modal) {
+        modal.classList.add('active');
+        document.getElementById('research-topic').value = '';
+        document.getElementById('research-focus').value = '';
+        document.getElementById('research-status').style.display = 'none';
+        document.getElementById('start-research-btn').disabled = false;
+    }
+}
+
+function closeDeepResearchModal() {
+    const modal = document.getElementById('deep-research-modal');
+    if (modal) {
+        modal.classList.remove('active');
+    }
+}
+
+async function startDeepResearch() {
+    const topic = document.getElementById('research-topic').value.trim();
+    const focus = document.getElementById('research-focus').value.trim();
+
+    if (!topic) {
+        showToast('Please enter a research topic', 'error');
+        return;
+    }
+
+    const btn = document.getElementById('start-research-btn');
+    const statusDiv = document.getElementById('research-status');
+    const statusText = document.getElementById('research-status-text');
+
+    btn.disabled = true;
+    statusDiv.style.display = 'block';
+    statusText.textContent = 'Starting Deep Research... This may take 2-5 minutes.';
+
+    try {
+        const response = await fetch('/api/deep-research', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                topic: topic,
+                focus: focus
+            })
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            // Research started, now poll for results
+            if (data.interaction_id) {
+                await pollResearchResults(data.interaction_id, statusText);
+            } else if (data.results) {
+                // Immediate results (for simple mode)
+                handleResearchResults(data.results);
+                closeDeepResearchModal();
+            }
+        } else {
+            showToast('Error: ' + data.error, 'error');
+            statusDiv.style.display = 'none';
+        }
+    } catch (error) {
+        showToast('Network error: ' + error.message, 'error');
+        statusDiv.style.display = 'none';
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function pollResearchResults(interactionId, statusText) {
+    const maxAttempts = 60; // 5 minutes max (5 second intervals)
+
+    for (let i = 0; i < maxAttempts; i++) {
+        statusText.textContent = `Researching... (${i * 5}s elapsed)`;
+
+        try {
+            const response = await fetch(`/api/deep-research/status?id=${interactionId}`);
+            const data = await response.json();
+
+            if (data.done) {
+                if (data.success && data.results) {
+                    handleResearchResults(data.results);
+                    showToast('Research completed! Content added.', 'success');
+                } else {
+                    showToast('Research completed but no results found', 'error');
+                }
+                closeDeepResearchModal();
+                return;
+            }
+
+            // Wait 5 seconds before next poll
+            await new Promise(resolve => setTimeout(resolve, 5000));
+        } catch (error) {
+            console.error('Error polling research:', error);
+        }
+    }
+
+    showToast('Research timed out. Please try again.', 'error');
+    closeDeepResearchModal();
+}
+
+function handleResearchResults(results) {
+    // Add research results as content items
+    if (Array.isArray(results)) {
+        results.forEach(item => {
+            addResearchToContent(item);
+        });
+    } else if (results.content) {
+        addResearchToContent(results);
+    }
+
+    // Reload content to show new items
+    loadContent();
+}
+
+function addResearchToContent(item) {
+    // This will be handled by the backend which adds to the content store
+    console.log('Research result:', item);
 }

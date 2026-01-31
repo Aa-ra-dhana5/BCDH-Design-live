@@ -79,10 +79,14 @@
         <div class="filters">
             <button class="filter-btn active" onclick="filterContent('all')">All</button>
             <button class="filter-btn" onclick="filterContent('rss')">📰 RSS Feeds</button>
-            <button class="filter-btn" onclick="filterContent('twitter')">𝕏 Posts</button>
+            <button class="filter-btn" onclick="filterContent('twitter')">X Posts</button>
+            <button class="filter-btn" onclick="filterContent('research')">🔬 Research</button>
             <button class="filter-btn" onclick="filterContent('manual')">✍️ Manual</button>
             <button class="filter-btn btn-fetch-x" onclick="fetchXContent()" id="fetch-x-btn" title="Load posts from X">
                 🔄 Load X
+            </button>
+            <button class="filter-btn" onclick="showDeepResearchModal()" id="deep-research-btn" title="Start Deep Research" style="background: linear-gradient(135deg, #4285f4, #34a853);">
+                🔍 Deep Research
             </button>
             <button class="filter-btn" onclick="clearXPosts()" id="clear-x-btn" title="Clear all X posts" style="color: var(--danger);">
                 🗑️ Clear X
@@ -314,7 +318,8 @@
                             <label>Model</label>
                             <select id="image-model">
                                 <option value="dall-e-3" selected>DALL-E 3</option>
-                                <option value="dall-e-2">DALL-E 2</option>
+                                <option value="nano-banana">Nano Banana (Google)</option>
+                                <option value="nano-banana-pro">Nano Banana Pro</option>
                             </select>
                         </div>
                         <div class="setting-group">
@@ -410,10 +415,46 @@
                     📅 Schedule
                 </button>
                 <button class="btn btn-success" onclick="postToX()" id="post-x-btn" style="background: #000; border-color: #000;">
-                    𝕏 Post
+                    X Post
                 </button>
                 <button class="btn btn-success" onclick="postToLinkedIn()" id="post-btn">
                     🔗 LinkedIn
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Deep Research Modal -->
+    <div class="modal" id="deep-research-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>🔍 Deep Research Pro</h2>
+                <button class="close-btn" onclick="closeDeepResearchModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="research-topic">Research Topic</label>
+                    <input type="text" id="research-topic" placeholder="e.g., Latest AI trends in marketing 2026">
+                </div>
+                <div class="form-group">
+                    <label for="research-focus">Focus Area (optional)</label>
+                    <input type="text" id="research-focus" placeholder="e.g., LinkedIn content strategy">
+                </div>
+                <p class="hint-text" style="font-size: 12px; color: #666; margin-top: 10px;">
+                    Deep Research uses Google Gemini to autonomously research topics and generate comprehensive content ideas.
+                    This may take 2-5 minutes.
+                </p>
+                <div id="research-status" style="display: none; margin-top: 15px;">
+                    <div class="generating-indicator">
+                        <div class="spinner-small"></div>
+                        <p id="research-status-text">Starting research...</p>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeDeepResearchModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="startDeepResearch()" id="start-research-btn" style="background: linear-gradient(135deg, #4285f4, #34a853);">
+                    🚀 Start Research
                 </button>
             </div>
         </div>

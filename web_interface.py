@@ -732,79 +732,153 @@ def get_config():
 
 @app.route('/api/generate-image', methods=['POST'])
 def generate_image():
-    """Generate an image using DALL-E 3 based on post content"""
+    """Generate images using various AI models"""
     try:
-        import openai
-
         data = request.json
         content = data.get('content', '')
         title = data.get('title', '')
+        custom_prompt = data.get('prompt')
+        aspect_ratio = data.get('aspect_ratio', '1:1')
+        output_count = min(data.get('output_count', 1), 4)
+        model = data.get('model', 'dall-e-3')
 
-        # Check for OpenAI API key
-        openai_key = os.getenv('OPENAI_API_KEY')
-        if not openai_key:
-            return jsonify({'success': False, 'error': 'OpenAI API key not configured'})
+        logger.info(f"[IMAGE] Generating {output_count} image(s) with model: {model}")
 
-        client = openai.OpenAI(api_key=openai_key)
+        # Generate or use custom prompt
+        image_prompt = custom_prompt
+        if not image_prompt:
+            image_prompt = generate_image_prompt(content, title)
 
-        # Create a prompt for DALL-E based on the content
-        prompt_text = f"{title}. {content[:500]}" if title else content[:500]
-
-        # Generate image prompt using GPT-4o-mini for better results
-        prompt_response = client.chat.completions.create(
-            model="gpt-4o-mini",
-            messages=[
-                {
-                    "role": "system",
-                    "content": """You are an expert at creating DALL-E image prompts for professional LinkedIn posts.
-Create a prompt that will generate a clean, professional, business-appropriate image.
-
-Rules:
-- No text or words in the image
-- Professional, modern aesthetic
-- Suitable for business/LinkedIn context
-- Abstract or metaphorical representations work well
-- Clean, minimalist style preferred
-- High quality, photorealistic or sleek illustration style
-- NO faces or identifiable people (use silhouettes or abstract figures if needed)
-
-Output ONLY the image prompt, nothing else. Keep it under 200 characters."""
-                },
-                {
-                    "role": "user",
-                    "content": f"Create a DALL-E prompt for a LinkedIn post about: {prompt_text}"
-                }
-            ],
-            max_tokens=100,
-            temperature=0.7
-        )
-
-        dalle_prompt = prompt_response.choices[0].message.content.strip()
-        print(f"[DALL-E] Generated prompt: {dalle_prompt}")
-
-        # Generate image with DALL-E 3
-        image_response = client.images.generate(
-            model="dall-e-3",
-            prompt=dalle_prompt,
-            size="1024x1024",
-            quality="standard",
-            n=1
-        )
-
-        image_url = image_response.data[0].url
-        print(f"[DALL-E] Generated image URL: {image_url[:100]}...")
-
-        return jsonify({
-            'success': True,
-            'image_url': image_url,
-            'prompt_used': dalle_prompt
-        })
+        # Route to appropriate model
+        if model.startswith('nano-banana'):
+            return generate_nano_banana_image(image_prompt, aspect_ratio, output_count, model)
+        else:
+            return generate_dalle_image(image_prompt, aspect_ratio, output_count, model)
 
     except Exception as e:
         import traceback
-        print(f"[DALL-E] Error: {e}")
+        logger.error(f"[IMAGE] Error: {e}")
         traceback.print_exc()
         return jsonify({'success': False, 'error': str(e)})
+
+
+def generate_image_prompt(content: str, title: str) -> str:
+    """Generate an optimized image prompt using GPT"""
+    import openai
+
+    openai_key = os.getenv('OPENAI_API_KEY')
+    if not openai_key:
+        # Fallback to simple prompt
+        return f"Professional business image about: {title}. {content[:200]}"
+
+    client = openai.OpenAI(api_key=openai_key)
+    prompt_text = f"{title}. {content[:500]}" if title else content[:500]
+
+    prompt_response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[
+            {
+                "role": "system",
+                "content": """Create an image prompt for a professional LinkedIn post.
+Rules: No text in image, professional aesthetic, business context, clean style.
+Output ONLY the prompt, under 200 characters."""
+            },
+            {"role": "user", "content": f"Create image prompt for: {prompt_text}"}
+        ],
+        max_tokens=100,
+        temperature=0.7
+    )
+    return prompt_response.choices[0].message.content.strip()
+
+
+def generate_dalle_image(prompt: str, aspect_ratio: str, count: int, model: str):
+    """Generate images using DALL-E"""
+    import openai
+
+    openai_key = os.getenv('OPENAI_API_KEY')
+    if not openai_key:
+        return jsonify({'success': False, 'error': 'OpenAI API key not configured'})
+
+    client = openai.OpenAI(api_key=openai_key)
+
+    size_map = {'1:1': '1024x1024', '16:9': '1792x1024', '9:16': '1024x1792'}
+    size = size_map.get(aspect_ratio, '1024x1024')
+
+    logger.info(f"[DALL-E] Generating {count} image(s): {prompt[:80]}...")
+
+    images = []
+    for i in range(count):
+        try:
+            response = client.images.generate(
+                model="dall-e-3" if model == "dall-e-3" else "dall-e-2",
+                prompt=prompt,
+                size=size if model == "dall-e-3" else "1024x1024",
+                quality="standard",
+                n=1
+            )
+            images.append(response.data[0].url)
+            logger.info(f"[DALL-E] Generated image {i+1}/{count}")
+        except Exception as e:
+            logger.error(f"[DALL-E] Error generating image {i+1}: {e}")
+            if not images:
+                raise
+
+    return jsonify({
+        'success': True,
+        'images': images,
+        'image_url': images[0] if images else None,
+        'prompt_used': prompt
+    })
+
+
+def generate_nano_banana_image(prompt: str, aspect_ratio: str, count: int, model: str):
+    """Generate images using Nano Banana on Replicate"""
+    replicate_key = os.getenv('REPLICATE_API_TOKEN')
+    if not replicate_key:
+        return jsonify({'success': False, 'error': 'Replicate API token not configured. Add REPLICATE_API_TOKEN to .env'})
+
+    try:
+        import replicate
+    except ImportError:
+        return jsonify({'success': False, 'error': 'Replicate package not installed. Run: pip install replicate'})
+
+    # Map model names to Replicate model IDs
+    model_map = {
+        'nano-banana': 'google/nano-banana',
+        'nano-banana-pro': 'google/nano-banana-pro'
+    }
+    replicate_model = model_map.get(model, 'google/nano-banana')
+
+    logger.info(f"[NANO-BANANA] Generating {count} image(s) with {replicate_model}: {prompt[:80]}...")
+
+    images = []
+    for i in range(count):
+        try:
+            output = replicate.run(
+                replicate_model,
+                input={
+                    "prompt": prompt,
+                    "aspect_ratio": aspect_ratio,
+                    "output_format": "jpg"
+                }
+            )
+            # Output can be a URL string or a list
+            if isinstance(output, list):
+                images.extend(output)
+            else:
+                images.append(str(output))
+            logger.info(f"[NANO-BANANA] Generated image {i+1}/{count}")
+        except Exception as e:
+            logger.error(f"[NANO-BANANA] Error generating image {i+1}: {e}")
+            if not images:
+                raise
+
+    return jsonify({
+        'success': True,
+        'images': images,
+        'image_url': images[0] if images else None,
+        'prompt_used': prompt
+    })
 
 
 @app.route('/api/image-suggestions', methods=['POST'])
@@ -1778,6 +1852,199 @@ def open_browser():
     import time
     time.sleep(1.5)
     webbrowser.open('http://localhost:5000')
+
+# ============================================
+# Deep Research Pro (Google Gemini)
+# ============================================
+
+# Store active research interactions
+active_research = {}
+
+@app.route('/api/deep-research', methods=['POST'])
+def start_deep_research():
+    """Start a Deep Research task using Google Gemini"""
+    try:
+        data = request.json
+        topic = data.get('topic', '')
+        focus = data.get('focus', '')
+
+        if not topic:
+            return jsonify({'success': False, 'error': 'Topic is required'})
+
+        google_key = os.getenv('GOOGLE_API_KEY') or os.getenv('GEMINI_API_KEY')
+        if not google_key:
+            return jsonify({'success': False, 'error': 'Google API key not configured'})
+
+        # Build research query
+        query = f"Research: {topic}"
+        if focus:
+            query += f". Focus on: {focus}"
+        query += ". Provide 3-5 key insights that would make engaging LinkedIn posts. For each insight, include a catchy headline and 2-3 sentences of content."
+
+        logger.info(f"[DEEP RESEARCH] Starting research: {topic}")
+
+        try:
+            # Try the new Interactions API for Deep Research
+            from google import genai
+
+            client = genai.Client(api_key=google_key)
+
+            interaction = client.interactions.create(
+                input=query,
+                agent="deep-research-pro-preview-12-2025",
+                background=True,
+                store=True
+            )
+
+            interaction_id = interaction.id
+            active_research[interaction_id] = {
+                'topic': topic,
+                'focus': focus,
+                'started': datetime.now().isoformat()
+            }
+
+            logger.info(f"[DEEP RESEARCH] Started interaction: {interaction_id}")
+            return jsonify({
+                'success': True,
+                'interaction_id': interaction_id,
+                'message': 'Research started'
+            })
+
+        except ImportError:
+            # Fallback to simple Gemini chat if google-genai not installed
+            logger.warning("[DEEP RESEARCH] google-genai not installed, using fallback")
+            return deep_research_fallback(query, topic)
+
+        except Exception as e:
+            logger.error(f"[DEEP RESEARCH] Interactions API failed: {e}, using fallback")
+            return deep_research_fallback(query, topic)
+
+    except Exception as e:
+        logger.error(f"[DEEP RESEARCH] Error: {e}")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+def deep_research_fallback(query: str, topic: str):
+    """Fallback to standard Gemini API for research"""
+    import requests
+
+    google_key = os.getenv('GOOGLE_API_KEY') or os.getenv('GEMINI_API_KEY')
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={google_key}"
+
+    payload = {
+        "contents": [{
+            "parts": [{"text": query}]
+        }],
+        "generationConfig": {
+            "temperature": 0.7,
+            "maxOutputTokens": 2000
+        }
+    }
+
+    response = requests.post(url, json=payload, timeout=60)
+
+    if response.status_code == 200:
+        result = response.json()
+        text = result.get('candidates', [{}])[0].get('content', {}).get('parts', [{}])[0].get('text', '')
+
+        # Parse results into content items
+        content_items = parse_research_results(text, topic)
+
+        # Add to content store
+        for item in content_items:
+            if automation.manual_handler:
+                automation.manual_handler.add_content(
+                    content=item['content'],
+                    source=f"Research: {topic}",
+                    url=None,
+                    image_url=None
+                )
+
+        return jsonify({
+            'success': True,
+            'results': content_items,
+            'message': f'Found {len(content_items)} insights'
+        })
+    else:
+        return jsonify({'success': False, 'error': f'API error: {response.status_code}'})
+
+
+def parse_research_results(text: str, topic: str) -> list:
+    """Parse research text into structured content items"""
+    items = []
+
+    # Split by numbered items or double newlines
+    sections = text.split('\n\n')
+
+    for section in sections:
+        section = section.strip()
+        if len(section) > 50:  # Only include substantial content
+            items.append({
+                'title': topic,
+                'content': section,
+                'type': 'research'
+            })
+
+    return items[:5]  # Max 5 items
+
+
+@app.route('/api/deep-research/status')
+def check_research_status():
+    """Check status of a deep research task"""
+    try:
+        interaction_id = request.args.get('id')
+
+        if not interaction_id:
+            return jsonify({'success': False, 'error': 'Interaction ID required'})
+
+        google_key = os.getenv('GOOGLE_API_KEY') or os.getenv('GEMINI_API_KEY')
+
+        try:
+            from google import genai
+
+            client = genai.Client(api_key=google_key)
+            interaction = client.interactions.get(id=interaction_id)
+
+            if interaction.done:
+                # Get results
+                results = []
+                if interaction.output:
+                    text = str(interaction.output)
+                    topic = active_research.get(interaction_id, {}).get('topic', 'Research')
+                    results = parse_research_results(text, topic)
+
+                    # Add to content store
+                    for item in results:
+                        if automation.manual_handler:
+                            automation.manual_handler.add_content(
+                                content=item['content'],
+                                source=f"Research: {topic}",
+                                url=None,
+                                image_url=None
+                            )
+
+                # Cleanup
+                if interaction_id in active_research:
+                    del active_research[interaction_id]
+
+                return jsonify({
+                    'success': True,
+                    'done': True,
+                    'results': results
+                })
+            else:
+                return jsonify({
+                    'success': True,
+                    'done': False,
+                    'status': 'researching'
+                })
+
+        except Exception as e:
+            logger.error(f"[DEEP RESEARCH] Status check error: {e}")
+            return jsonify({'success': False, 'done': True, 'error': str(e)})
+
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
 
 
 if __name__ == '__main__':
