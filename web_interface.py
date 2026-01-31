@@ -942,10 +942,54 @@ def get_image_suggestions():
                             'author': photo['photographer']
                         })
 
+        # Fallback: Use Pixabay (free API)
+        if not images:
+            pixabay_key = os.getenv('PIXABAY_API_KEY')
+            if pixabay_key:
+                query = ' '.join(keywords[:3])
+                response = http_requests.get(
+                    'https://pixabay.com/api/',
+                    params={
+                        'key': pixabay_key,
+                        'q': query,
+                        'per_page': count,
+                        'image_type': 'photo',
+                        'safesearch': 'true'
+                    }
+                )
+
+                if response.status_code == 200:
+                    data = response.json()
+                    for photo in data.get('hits', []):
+                        images.append({
+                            'url': photo['largeImageURL'],
+                            'thumb': photo['previewURL'],
+                            'title': photo.get('tags', ''),
+                            'source': 'Pixabay',
+                            'author': photo['user']
+                        })
+
+        # Last resort: Generate placeholder images based on keywords
+        if not images:
+            logger.info("No image API configured, using placeholder images")
+            # Use Lorem Picsum for placeholder images (no API key needed)
+            query = '_'.join(keywords[:2]) if keywords else 'business'
+            for i in range(min(count, 6)):
+                # Generate unique seed for each image based on keywords
+                seed = hash(query + str(i)) % 1000
+                images.append({
+                    'url': f'https://picsum.photos/seed/{seed}/800/600',
+                    'thumb': f'https://picsum.photos/seed/{seed}/200/150',
+                    'title': f'Placeholder image {i+1}',
+                    'source': 'Placeholder',
+                    'author': 'Lorem Picsum'
+                })
+
         return jsonify({
             'success': True,
             'images': images,
-            'keywords': keywords
+            'keywords': keywords,
+            'source': 'placeholder' if images and images[0].get('source') == 'Placeholder' else 'api'
         })
 
     except Exception as e:
