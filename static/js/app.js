@@ -279,9 +279,9 @@ async function previewContent(item) {
     }
 
     // Fallback for old element ID
-    const linkedinContent = document.getElementById('linkedin-content');
-    if (linkedinContent && !linkedinContentClaude) {
-        linkedinContent.innerHTML = `
+    const linkedinContentLegacy = document.getElementById('linkedin-content');
+    if (linkedinContentLegacy && !linkedinContentClaude) {
+        linkedinContentLegacy.innerHTML = `
             <div class="loading-small">
                 <div class="spinner-small"></div>
                 <p>AI is rewriting...</p>
