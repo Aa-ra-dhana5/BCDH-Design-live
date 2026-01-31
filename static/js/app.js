@@ -1075,8 +1075,8 @@ async function generateVideo() {
     // Get settings from UI
     const aspectRatio = document.getElementById('video-aspect-ratio')?.value || '16:9';
     const outputCount = parseInt(document.getElementById('video-output-count')?.value || '1', 10);
-    const model = document.getElementById('video-model')?.value || 'veo-3.0-fast';
-    const generateAudio = document.getElementById('video-audio')?.checked ?? true;
+    const model = document.getElementById('video-model')?.value || 'veo-3.1-generate-preview';
+    const hasAudio = model.includes('veo-3');
 
     // Show loading state
     btn.disabled = true;
@@ -1087,7 +1087,7 @@ async function generateVideo() {
             <div class="video-preview-placeholder">
                 <div class="generating-indicator">
                     <div class="spinner-small"></div>
-                    <p>AI is generating ${outputCount} video(s)${generateAudio ? ' with sound' : ''}...</p>
+                    <p>AI is generating video${hasAudio ? ' with sound' : ''}...</p>
                     <p style="font-size: 11px;">(This may take up to 2 minutes)</p>
                 </div>
             </div>
@@ -1104,8 +1104,7 @@ async function generateVideo() {
                 prompt: customPrompt || null,
                 model: model,
                 aspect_ratio: aspectRatio,
-                output_count: outputCount,
-                generate_audio: generateAudio
+                output_count: outputCount
             })
         });
 
