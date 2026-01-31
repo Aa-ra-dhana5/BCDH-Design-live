@@ -15,20 +15,38 @@ logger = logging.getLogger(__name__)
 
 class Database:
     """SQLite database for content storage and tracking"""
-    
+
     def __init__(self, db_path: str):
         """Initialize database connection"""
         self.db_path = db_path
-        
+
         # Ensure directory exists
         Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-        
+
         self.conn = None
+        self._local = None  # Thread-local storage
         logger.info(f"Database initialized at: {db_path}")
-    
+
+    def _get_connection(self):
+        """Get a thread-safe database connection"""
+        import threading
+        if self._local is None:
+            self._local = threading.local()
+
+        if not hasattr(self._local, 'conn') or self._local.conn is None:
+            self._local.conn = sqlite3.connect(self.db_path, check_same_thread=False)
+            self._local.conn.row_factory = sqlite3.Row
+
+        return self._local.conn
+
+    @property
+    def connection(self):
+        """Thread-safe connection property"""
+        return self._get_connection()
+
     def initialize(self):
         """Create database tables"""
-        self.conn = sqlite3.connect(self.db_path)
+        self.conn = sqlite3.connect(self.db_path, check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
         
         cursor = self.conn.cursor()
@@ -89,13 +107,29 @@ class Database:
                 notes TEXT
             )
         ''')
-        
+
+        # Scheduled posts table
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS scheduled_posts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                content TEXT NOT NULL,
+                image_url TEXT,
+                scheduled_time TIMESTAMP NOT NULL,
+                original_id TEXT,
+                platform TEXT DEFAULT 'linkedin',
+                status TEXT DEFAULT 'pending',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                posted_at TIMESTAMP,
+                error_message TEXT
+            )
+        ''')
+
         self.conn.commit()
         logger.info("Database tables initialized")
     
     def store_tweets(self, tweets: List[Dict]):
         """Store tweets in database"""
-        cursor = self.conn.cursor()
+        cursor = self.connection.cursor()
         
         for tweet in tweets:
             try:
@@ -119,25 +153,25 @@ class Database:
                 ))
             except Exception as e:
                 logger.error(f"Error storing tweet {tweet['id']}: {e}")
-        
-        self.conn.commit()
+
+        self.connection.commit()
         logger.info(f"Stored {len(tweets)} tweets")
     
     def store_posted_content(self, tweet_id: str, linkedin_post_id: str, content: str):
         """Store posted content"""
-        cursor = self.conn.cursor()
+        cursor = self.connection.cursor()
         
         cursor.execute('''
             INSERT INTO posted_content (tweet_id, linkedin_post_id, content)
             VALUES (?, ?, ?)
         ''', (tweet_id, linkedin_post_id, content))
-        
-        self.conn.commit()
+
+        self.connection.commit()
         logger.info(f"Stored posted content for tweet {tweet_id}")
     
     def get_unposted_tweets(self, limit: int = 100) -> List[Dict]:
         """Get tweets that haven't been posted yet"""
-        cursor = self.conn.cursor()
+        cursor = self.connection.cursor()
         
         cursor.execute('''
             SELECT t.* FROM tweets t
@@ -152,7 +186,7 @@ class Database:
     
     def get_posted_content(self, days: int = 30) -> List[Dict]:
         """Get recently posted content"""
-        cursor = self.conn.cursor()
+        cursor = self.connection.cursor()
         
         cursor.execute('''
             SELECT * FROM posted_content
@@ -165,19 +199,19 @@ class Database:
     
     def update_post_analytics(self, linkedin_post_id: str, likes: int, comments: int, shares: int):
         """Update analytics for a posted content"""
-        cursor = self.conn.cursor()
+        cursor = self.connection.cursor()
         
         cursor.execute('''
             UPDATE posted_content
             SET likes = ?, comments = ?, shares = ?
             WHERE linkedin_post_id = ?
         ''', (likes, comments, shares, linkedin_post_id))
-        
-        self.conn.commit()
+
+        self.connection.commit()
     
     def store_followers(self, followers: List[Dict]):
         """Store or update followers"""
-        cursor = self.conn.cursor()
+        cursor = self.connection.cursor()
         
         for follower in followers:
             cursor.execute('''
@@ -189,13 +223,13 @@ class Database:
                 follower['followers_count'],
                 follower.get('description')
             ))
-        
-        self.conn.commit()
+
+        self.connection.commit()
         logger.info(f"Stored {len(followers)} followers")
     
     def get_trending_tweets(self, limit: int = 10, min_score: float = 0.5) -> List[Dict]:
         """Get top trending tweets"""
-        cursor = self.conn.cursor()
+        cursor = self.connection.cursor()
         
         cursor.execute('''
             SELECT * FROM tweets
@@ -209,18 +243,18 @@ class Database:
     
     def log_analytics(self, tweets_collected: int, posts_created: int, total_engagement: int, notes: str = ""):
         """Log daily analytics"""
-        cursor = self.conn.cursor()
+        cursor = self.connection.cursor()
         
         cursor.execute('''
             INSERT INTO analytics (date, tweets_collected, posts_created, total_engagement, notes)
             VALUES (DATE('now'), ?, ?, ?, ?)
         ''', (tweets_collected, posts_created, total_engagement, notes))
-        
-        self.conn.commit()
+
+        self.connection.commit()
     
     def get_analytics_summary(self, days: int = 30) -> Dict:
         """Get analytics summary"""
-        cursor = self.conn.cursor()
+        cursor = self.connection.cursor()
         
         cursor.execute('''
             SELECT 
@@ -239,7 +273,7 @@ class Database:
     
     def cleanup_old_data(self, days: int = 90):
         """Clean up old data"""
-        cursor = self.conn.cursor()
+        cursor = self.connection.cursor()
         
         # Delete old tweets
         cursor.execute('''
@@ -248,10 +282,94 @@ class Database:
         ''', (days,))
         
         deleted_tweets = cursor.rowcount
-        
-        self.conn.commit()
+
+        self.connection.commit()
         logger.info(f"Cleaned up {deleted_tweets} old tweets")
     
+    def add_scheduled_post(self, content: str, scheduled_time, image_url: str = None,
+                           original_id: str = None, platform: str = 'linkedin') -> Dict:
+        """Add a scheduled post"""
+        cursor = self.connection.cursor()
+
+        cursor.execute('''
+            INSERT INTO scheduled_posts (content, image_url, scheduled_time, original_id, platform)
+            VALUES (?, ?, ?, ?, ?)
+        ''', (content, image_url, scheduled_time, original_id, platform))
+
+        self.connection.commit()
+        post_id = cursor.lastrowid
+        logger.info(f"Scheduled post {post_id} for {scheduled_time}")
+
+        return {
+            'id': post_id,
+            'content': content,
+            'image_url': image_url,
+            'scheduled_time': str(scheduled_time),
+            'platform': platform,
+            'status': 'pending'
+        }
+
+    def get_scheduled_posts(self, status: str = None) -> List[Dict]:
+        """Get scheduled posts, optionally filtered by status"""
+        cursor = self.connection.cursor()
+
+        if status:
+            cursor.execute('''
+                SELECT * FROM scheduled_posts
+                WHERE status = ?
+                ORDER BY scheduled_time ASC
+            ''', (status,))
+        else:
+            cursor.execute('''
+                SELECT * FROM scheduled_posts
+                ORDER BY scheduled_time ASC
+            ''')
+
+        rows = cursor.fetchall()
+        return [dict(row) for row in rows]
+
+    def get_due_scheduled_posts(self) -> List[Dict]:
+        """Get posts that are due to be published"""
+        cursor = self.connection.cursor()
+
+        cursor.execute('''
+            SELECT * FROM scheduled_posts
+            WHERE status = 'pending'
+            AND scheduled_time <= datetime('now')
+            ORDER BY scheduled_time ASC
+        ''')
+
+        rows = cursor.fetchall()
+        return [dict(row) for row in rows]
+
+    def update_scheduled_post_status(self, post_id: int, status: str, error_message: str = None):
+        """Update the status of a scheduled post"""
+        cursor = self.connection.cursor()
+
+        if status == 'posted':
+            cursor.execute('''
+                UPDATE scheduled_posts
+                SET status = ?, posted_at = datetime('now'), error_message = ?
+                WHERE id = ?
+            ''', (status, error_message, post_id))
+        else:
+            cursor.execute('''
+                UPDATE scheduled_posts
+                SET status = ?, error_message = ?
+                WHERE id = ?
+            ''', (status, error_message, post_id))
+
+        self.connection.commit()
+        logger.info(f"Updated scheduled post {post_id} to status: {status}")
+
+    def delete_scheduled_post(self, post_id: int):
+        """Delete a scheduled post"""
+        cursor = self.connection.cursor()
+
+        cursor.execute('DELETE FROM scheduled_posts WHERE id = ?', (post_id,))
+        self.connection.commit()
+        logger.info(f"Deleted scheduled post {post_id}")
+
     def close(self):
         """Close database connection"""
         if self.conn:

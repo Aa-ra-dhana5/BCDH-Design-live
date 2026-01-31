@@ -5,6 +5,9 @@ let currentFilter = 'all';
 let currentPreviewContent = null;
 let linkedinContent = null;
 let selectedImageUrl = null;  // Track selected image for posting
+let generatedVideoUrl = null;  // Track generated video URL
+let generatedVideoData = null; // Track generated video base64 data
+let isEditMode = false;  // Track if user is editing the LinkedIn text
 
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', function() {
@@ -153,15 +156,55 @@ async function previewContent(item) {
     linkedinContent = null;
     selectedImageUrl = item.image_url || null;  // Set initial image
 
+    // Reset edit mode
+    isEditMode = false;
+    const previewBox = document.querySelector('.linkedin-preview');
+    if (previewBox) previewBox.classList.remove('edit-mode');
+    const editBtn = document.getElementById('edit-toggle-btn');
+    if (editBtn) {
+        editBtn.classList.remove('editing');
+        editBtn.textContent = '✏️ Bearbeiten';
+    }
+    const editor = document.getElementById('linkedin-editor');
+    if (editor) editor.style.display = 'none';
+    const contentDiv = document.getElementById('linkedin-content');
+    if (contentDiv) contentDiv.style.display = 'block';
+
+    // Reset video state (with null checks)
+    generatedVideoUrl = null;
+    generatedVideoData = null;
+    const videoPreviewEl = document.getElementById('video-preview');
+    const removeVideoBtnEl = document.getElementById('remove-video-btn');
+    const videoPromptEl = document.getElementById('video-prompt');
+    if (videoPreviewEl) videoPreviewEl.innerHTML = '<p class="no-video-text">Kein Video generiert</p>';
+    if (removeVideoBtnEl) removeVideoBtnEl.style.display = 'none';
+    if (videoPromptEl) videoPromptEl.value = '';
+
     // Show modal
     const modal = document.getElementById('preview-modal');
     modal.classList.add('active');
 
-    // Show original with image
-    let originalHtml = escapeHtml(item.text).replace(/\n/g, '<br>');
+    // Build original content HTML
+    let originalHtml = '';
+
+    // Add image if available
     if (item.image_url) {
-        originalHtml = `<img src="${escapeHtml(item.image_url)}" class="linkedin-image" alt="Content image" onerror="handleImageError(this)">${originalHtml}`;
+        originalHtml += `<img src="${escapeHtml(item.image_url)}" class="original-image" alt="Content image" onerror="this.style.display='none'">`;
     }
+
+    // Add title if different from source
+    if (item.title && item.title !== item.source) {
+        originalHtml += `<strong style="display:block;margin-bottom:12px;font-size:16px;color:var(--text-primary);">${escapeHtml(item.title)}</strong>`;
+    }
+
+    // Add text content with proper line breaks
+    originalHtml += escapeHtml(item.text).replace(/\n/g, '<br>');
+
+    // Add URL link if available
+    if (item.url) {
+        originalHtml += `<br><br><a href="${escapeHtml(item.url)}" target="_blank" style="color:var(--primary);">🔗 Original ansehen</a>`;
+    }
+
     document.getElementById('original-content').innerHTML = originalHtml;
     document.getElementById('original-source').textContent = item.source;
     document.getElementById('original-score').textContent = `⭐ ${(item.score * 100).toFixed(0)}%`;
@@ -171,6 +214,10 @@ async function previewContent(item) {
 
     // Load available images from other posts
     loadAvailableImages(item);
+
+    // Disable edit button while loading
+    const editBtnEl = document.getElementById('edit-toggle-btn');
+    if (editBtnEl) editBtnEl.disabled = true;
 
     // Show loading for LinkedIn version
     document.getElementById('linkedin-content').innerHTML = `
@@ -223,14 +270,18 @@ async function previewContent(item) {
             // Don't add image here to avoid confusion - user selects image separately
 
             document.getElementById('linkedin-content').innerHTML = formattedHtml;
-            document.getElementById('char-count').textContent = 
+            document.getElementById('char-count').textContent =
                 `${linkedinContent.length} Zeichen`;
+
+            // Enable edit button
+            const editBtnEl = document.getElementById('edit-toggle-btn');
+            if (editBtnEl) editBtnEl.disabled = false;
         } else {
-            document.getElementById('linkedin-content').innerHTML = 
+            document.getElementById('linkedin-content').innerHTML =
                 `<p style="color: var(--danger);">❌ Fehler: ${data.error}</p>`;
         }
     } catch (error) {
-        document.getElementById('linkedin-content').innerHTML = 
+        document.getElementById('linkedin-content').innerHTML =
             `<p style="color: var(--danger);">❌ Netzwerkfehler</p>`;
     }
 }
@@ -309,6 +360,10 @@ async function regenerateWithAdjustments() {
             linkedinContentDiv.innerHTML = formattedHtml;
             document.getElementById('char-count').textContent = `${linkedinContent.length} Zeichen`;
 
+            // Enable edit button
+            const editBtnEl = document.getElementById('edit-toggle-btn');
+            if (editBtnEl) editBtnEl.disabled = false;
+
             // Clear adjustment input after successful regeneration
             adjustmentInput.value = '';
             showToast('Text angepasst!', 'success');
@@ -325,35 +380,56 @@ async function regenerateWithAdjustments() {
     }
 }
 
-// Post to LinkedIn
+// Post to LinkedIn (with AI-rewritten content)
 async function postToLinkedIn() {
     if (!linkedinContent) {
         showToast('Bitte warte bis der Content umgeschrieben wurde', 'error');
         return;
     }
 
-    const btn = document.getElementById('post-btn');
+    await postContent(linkedinContent, 'post-btn', '🚀 Jetzt Posten');
+}
+
+// Repost original content without AI rewriting
+async function repostOriginal() {
+    if (!currentPreviewContent) {
+        showToast('Kein Content zum Reposten', 'error');
+        return;
+    }
+
+    const originalText = currentPreviewContent.text;
+    await postContent(originalText, 'repost-btn', '📋 Original Reposten');
+}
+
+// Generic post function
+async function postContent(content, btnId, btnLabel) {
+    const btn = document.getElementById(btnId);
     btn.disabled = true;
     btn.textContent = 'Poste...';
 
     try {
-        // Use the selected image (user can change it in preview)
+        // Build post data with optional video
+        const postData = {
+            content: content,
+            image_url: selectedImageUrl
+        };
+
+        // Add video if generated
+        if (generatedVideoUrl) {
+            postData.video_url = generatedVideoUrl;
+        }
+
         const response = await fetch('/api/post', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                content: linkedinContent,
-                image_url: selectedImageUrl  // Use selected image
-            })
+            body: JSON.stringify(postData)
         });
-        
+
         const data = await response.json();
-        
+
         if (data.success) {
             showToast('✅ Erfolgreich auf LinkedIn gepostet!', 'success');
             closePreviewModal();
-            
-            // Refresh content
             setTimeout(loadContent, 1000);
         } else {
             showToast('❌ Fehler: ' + data.error, 'error');
@@ -362,7 +438,117 @@ async function postToLinkedIn() {
         showToast('❌ Netzwerkfehler: ' + error.message, 'error');
     } finally {
         btn.disabled = false;
-        btn.textContent = '🚀 Auf LinkedIn Posten';
+        btn.textContent = btnLabel;
+    }
+}
+
+// Schedule post for later
+async function schedulePost() {
+    if (!linkedinContent && !currentPreviewContent) {
+        showToast('Kein Content zum Planen', 'error');
+        return;
+    }
+
+    const content = linkedinContent || currentPreviewContent.text;
+
+    // Show schedule modal
+    const scheduleTime = prompt(
+        'Wann soll der Post veröffentlicht werden?\n\nFormat: YYYY-MM-DD HH:MM\nBeispiel: 2025-02-01 09:00',
+        getDefaultScheduleTime()
+    );
+
+    if (!scheduleTime) return;
+
+    // Validate format
+    const dateRegex = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/;
+    if (!dateRegex.test(scheduleTime)) {
+        showToast('Ungültiges Datumsformat. Bitte YYYY-MM-DD HH:MM verwenden.', 'error');
+        return;
+    }
+
+    try {
+        const response = await fetch('/api/schedule', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                content: content,
+                image_url: selectedImageUrl,
+                scheduled_time: scheduleTime,
+                original_id: currentPreviewContent?.id
+            })
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            showToast(`✅ Post geplant für ${scheduleTime}`, 'success');
+            closePreviewModal();
+        } else {
+            showToast('❌ Fehler: ' + data.error, 'error');
+        }
+    } catch (error) {
+        showToast('❌ Netzwerkfehler: ' + error.message, 'error');
+    }
+}
+
+// Get default schedule time (next business day at 9:00)
+function getDefaultScheduleTime() {
+    const now = new Date();
+    now.setDate(now.getDate() + 1);  // Tomorrow
+    now.setHours(9, 0, 0, 0);
+
+    // Skip weekends
+    while (now.getDay() === 0 || now.getDay() === 6) {
+        now.setDate(now.getDate() + 1);
+    }
+
+    return now.toISOString().slice(0, 16).replace('T', ' ');
+}
+
+// Post to X/Twitter
+async function postToX() {
+    const content = linkedinContent || (currentPreviewContent ? currentPreviewContent.text : null);
+
+    if (!content) {
+        showToast('Kein Content zum Posten', 'error');
+        return;
+    }
+
+    // Check character limit for X
+    if (content.length > 280) {
+        const proceed = confirm(`Der Text hat ${content.length} Zeichen (max 280 fuer X). Der Text wird gekuerzt. Fortfahren?`);
+        if (!proceed) return;
+    }
+
+    const btn = document.getElementById('post-x-btn');
+    btn.disabled = true;
+    btn.textContent = 'Poste...';
+
+    try {
+        const response = await fetch('/api/post-x', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                content: content,
+                image_url: selectedImageUrl
+            })
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            showToast('Erfolgreich auf X gepostet!', 'success');
+            if (data.url) {
+                window.open(data.url, '_blank');
+            }
+        } else {
+            showToast('Fehler: ' + data.error, 'error');
+        }
+    } catch (error) {
+        showToast('Netzwerkfehler: ' + error.message, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '𝕏 Posten';
     }
 }
 
@@ -386,6 +572,88 @@ function closePreviewModal() {
     currentPreviewContent = null;
     linkedinContent = null;
     selectedImageUrl = null;
+    generatedVideoUrl = null;
+    generatedVideoData = null;
+
+    // Reset edit mode
+    isEditMode = false;
+    const previewBox = document.querySelector('.linkedin-preview');
+    if (previewBox) previewBox.classList.remove('edit-mode');
+    const editBtn = document.getElementById('edit-toggle-btn');
+    if (editBtn) {
+        editBtn.classList.remove('editing');
+        editBtn.textContent = '✏️ Bearbeiten';
+    }
+}
+
+// Toggle edit mode for LinkedIn content
+function toggleEditMode() {
+    const previewBox = document.querySelector('.linkedin-preview');
+    const editBtn = document.getElementById('edit-toggle-btn');
+    const editor = document.getElementById('linkedin-editor');
+    const contentDiv = document.getElementById('linkedin-content');
+
+    if (!isEditMode) {
+        // Switch to edit mode
+        isEditMode = true;
+        previewBox.classList.add('edit-mode');
+        editBtn.classList.add('editing');
+        editBtn.textContent = '✅ Fertig';
+
+        // Put current content into editor
+        editor.value = linkedinContent || '';
+        editor.style.display = 'block';
+        contentDiv.style.display = 'none';
+        editor.focus();
+
+        // Update character count on input
+        editor.oninput = function() {
+            linkedinContent = editor.value;
+            document.getElementById('char-count').textContent = `${editor.value.length} Zeichen`;
+        };
+    } else {
+        // Switch back to view mode
+        isEditMode = false;
+        previewBox.classList.remove('edit-mode');
+        editBtn.classList.remove('editing');
+        editBtn.textContent = '✏️ Bearbeiten';
+
+        // Save edited content
+        linkedinContent = editor.value;
+        editor.style.display = 'none';
+        contentDiv.style.display = 'block';
+
+        // Re-render the formatted content
+        let lines = linkedinContent.split('\n');
+        let formattedHtml = '';
+        let inParagraph = false;
+
+        for (let line of lines) {
+            line = line.trim();
+            if (line === '') {
+                if (inParagraph) {
+                    formattedHtml += '</p>';
+                    inParagraph = false;
+                }
+            } else {
+                if (!inParagraph) {
+                    formattedHtml += '<p>';
+                    inParagraph = true;
+                } else {
+                    formattedHtml += '<br>';
+                }
+                formattedHtml += escapeHtml(line);
+            }
+        }
+        if (inParagraph) {
+            formattedHtml += '</p>';
+        }
+
+        contentDiv.innerHTML = formattedHtml;
+        document.getElementById('char-count').textContent = `${linkedinContent.length} Zeichen`;
+
+        showToast('Text gespeichert!', 'success');
+    }
 }
 
 // Update the selected image preview display
@@ -728,6 +996,113 @@ function getDayShort(day) {
         'Sunday': 'So'
     };
     return days[day] || day;
+}
+
+// =====================
+// Video Generation (Veo)
+// =====================
+
+// Generate video using Google Veo
+async function generateVideo() {
+    if (!currentPreviewContent) {
+        showToast('Kein Content fuer Video-Generierung', 'error');
+        return;
+    }
+
+    const btn = document.getElementById('generate-video-btn');
+    const videoPreview = document.getElementById('video-preview');
+    const customPrompt = document.getElementById('video-prompt').value.trim();
+
+    // Show loading state
+    btn.disabled = true;
+    btn.textContent = 'Generiere Video...';
+    videoPreview.innerHTML = `
+        <div class="generating-indicator">
+            <div class="spinner-small"></div>
+            <p>KI erstellt Video...</p>
+            <p style="font-size: 11px;">(Das kann bis zu 2 Minuten dauern)</p>
+        </div>
+    `;
+
+    try {
+        const response = await fetch('/api/generate-video', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                content: currentPreviewContent.text || '',
+                title: currentPreviewContent.title || currentPreviewContent.source || '',
+                prompt: customPrompt || null
+            })
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            if (data.video_url) {
+                generatedVideoUrl = data.video_url;
+                generatedVideoData = null;
+                displayVideo(data.video_url);
+            } else if (data.video_data) {
+                // Handle base64 video data
+                generatedVideoData = data.video_data;
+                generatedVideoUrl = null;
+                const mimeType = data.mime_type || 'video/mp4';
+                const videoSrc = `data:${mimeType};base64,${data.video_data}`;
+                displayVideo(videoSrc);
+            }
+
+            document.getElementById('remove-video-btn').style.display = 'inline-flex';
+            showToast('Video erfolgreich generiert!', 'success');
+
+            if (data.prompt_used) {
+                console.log('Veo prompt used:', data.prompt_used);
+            }
+        } else {
+            videoPreview.innerHTML = `<p class="no-video-text">Fehler: ${escapeHtml(data.error)}</p>`;
+            showToast('Fehler: ' + data.error, 'error');
+        }
+    } catch (error) {
+        videoPreview.innerHTML = '<p class="no-video-text">Netzwerkfehler. Bitte versuche es erneut.</p>';
+        showToast('Netzwerkfehler: ' + error.message, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Video mit KI erstellen (Veo)';
+    }
+}
+
+// Display video in preview container
+function displayVideo(src) {
+    const videoPreview = document.getElementById('video-preview');
+    videoPreview.innerHTML = `
+        <video controls autoplay muted loop style="max-width: 100%; max-height: 300px; border-radius: 8px;">
+            <source src="${src}" type="video/mp4">
+            Dein Browser unterstuetzt das Video nicht.
+        </video>
+    `;
+}
+
+// Remove generated video
+function removeVideo() {
+    generatedVideoUrl = null;
+    generatedVideoData = null;
+
+    const videoPreview = document.getElementById('video-preview');
+    videoPreview.innerHTML = '<p class="no-video-text">Kein Video generiert</p>';
+
+    document.getElementById('remove-video-btn').style.display = 'none';
+    document.getElementById('video-prompt').value = '';
+
+    showToast('Video entfernt', 'success');
+}
+
+// Get current video for posting (URL or base64)
+function getCurrentVideo() {
+    if (generatedVideoUrl) {
+        return { type: 'url', data: generatedVideoUrl };
+    } else if (generatedVideoData) {
+        return { type: 'base64', data: generatedVideoData };
+    }
+    return null;
 }
 
 // Close modals on background click

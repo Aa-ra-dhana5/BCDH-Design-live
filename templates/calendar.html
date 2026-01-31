@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kalender - LinkedIn Automation</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        .calendar-container {
+            margin-top: 32px;
+        }
+
+        .scheduled-posts {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .scheduled-post {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 20px;
+            display: grid;
+            grid-template-columns: 120px 1fr auto;
+            gap: 20px;
+            align-items: center;
+            transition: var(--transition);
+        }
+
+        .scheduled-post:hover {
+            border-color: var(--primary);
+        }
+
+        .post-time {
+            text-align: center;
+            padding: 12px;
+            background: var(--bg-elevated);
+            border-radius: 12px;
+        }
+
+        .post-date {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .post-hour {
+            font-size: 14px;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        .post-content {
+            font-size: 14px;
+            line-height: 1.6;
+            color: var(--text-secondary);
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .post-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .post-status {
+            padding: 6px 12px;
+            border-radius: 100px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            text-align: center;
+        }
+
+        .status-pending {
+            background: rgba(245, 158, 11, 0.15);
+            color: var(--warning);
+        }
+
+        .status-posted {
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--success);
+        }
+
+        .status-failed {
+            background: rgba(239, 68, 68, 0.15);
+            color: var(--danger);
+        }
+
+        .empty-calendar {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-muted);
+        }
+
+        .empty-calendar-icon {
+            font-size: 64px;
+            margin-bottom: 16px;
+        }
+
+        .btn-delete {
+            background: transparent;
+            border: 1px solid var(--danger);
+            color: var(--danger);
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .btn-delete:hover {
+            background: var(--danger);
+            color: white;
+        }
+
+        .calendar-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+
+        .calendar-stats {
+            display: flex;
+            gap: 24px;
+        }
+
+        .calendar-stat {
+            text-align: center;
+        }
+
+        .calendar-stat-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .calendar-stat-label {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .post-platform {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 8px;
+        }
+
+        .post-image {
+            width: 60px;
+            height: 60px;
+            object-fit: cover;
+            border-radius: 8px;
+            margin-top: 8px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="container">
+            <div class="header-content">
+                <h1>Kalender</h1>
+                <p>Geplante Posts verwalten</p>
+            </div>
+            <div class="header-actions">
+                <a href="/" class="btn btn-secondary">
+                    Zurueck zum Dashboard
+                </a>
+                <a href="/settings" class="btn btn-secondary">
+                    Einstellungen
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="container">
+        <div class="calendar-container">
+            <div class="calendar-header">
+                <h2>Geplante Posts</h2>
+                <div class="calendar-stats">
+                    <div class="calendar-stat">
+                        <div class="calendar-stat-value" id="pending-count">0</div>
+                        <div class="calendar-stat-label">Ausstehend</div>
+                    </div>
+                    <div class="calendar-stat">
+                        <div class="calendar-stat-value" id="posted-count">0</div>
+                        <div class="calendar-stat-label">Gepostet</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="scheduled-posts" id="scheduled-posts">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    <p>Lade geplante Posts...</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', loadScheduledPosts);
+
+        async function loadScheduledPosts() {
+            try {
+                const response = await fetch('/api/scheduled');
+                const data = await response.json();
+
+                if (data.success) {
+                    renderScheduledPosts(data.posts);
+                    updateStats(data.posts);
+                } else {
+                    showToast('Fehler beim Laden: ' + data.error, 'error');
+                }
+            } catch (error) {
+                showToast('Netzwerkfehler: ' + error.message, 'error');
+            }
+        }
+
+        function renderScheduledPosts(posts) {
+            const container = document.getElementById('scheduled-posts');
+
+            if (posts.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-calendar">
+                        <div class="empty-calendar-icon">📅</div>
+                        <h3>Keine geplanten Posts</h3>
+                        <p>Plane Posts im Dashboard ueber "Vorschau & Posten"</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = posts.map(post => {
+                const date = new Date(post.scheduled_time);
+                const dateStr = date.toLocaleDateString('de-DE', { day: '2-digit', month: 'short' });
+                const timeStr = date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+
+                return `
+                    <div class="scheduled-post">
+                        <div class="post-time">
+                            <div class="post-date">${dateStr}</div>
+                            <div class="post-hour">${timeStr}</div>
+                        </div>
+                        <div>
+                            <div class="post-content">${escapeHtml(post.content)}</div>
+                            <div class="post-platform">Platform: ${post.platform || 'LinkedIn'}</div>
+                            ${post.image_url ? `<img src="${escapeHtml(post.image_url)}" class="post-image" alt="Post image">` : ''}
+                        </div>
+                        <div class="post-actions">
+                            <span class="post-status status-${post.status}">${getStatusText(post.status)}</span>
+                            ${post.status === 'pending' ? `
+                                <button class="btn-delete" onclick="deletePost(${post.id})">Loeschen</button>
+                            ` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateStats(posts) {
+            const pending = posts.filter(p => p.status === 'pending').length;
+            const posted = posts.filter(p => p.status === 'posted').length;
+
+            document.getElementById('pending-count').textContent = pending;
+            document.getElementById('posted-count').textContent = posted;
+        }
+
+        function getStatusText(status) {
+            const texts = {
+                'pending': 'Geplant',
+                'posted': 'Gepostet',
+                'failed': 'Fehlgeschlagen'
+            };
+            return texts[status] || status;
+        }
+
+        async function deletePost(postId) {
+            if (!confirm('Geplanten Post wirklich loeschen?')) return;
+
+            try {
+                const response = await fetch(`/api/scheduled/${postId}`, {
+                    method: 'DELETE'
+                });
+                const data = await response.json();
+
+                if (data.success) {
+                    showToast('Post geloescht', 'success');
+                    loadScheduledPosts();
+                } else {
+                    showToast('Fehler: ' + data.error, 'error');
+                }
+            } catch (error) {
+                showToast('Netzwerkfehler: ' + error.message, 'error');
+            }
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = 'toast show';
+            if (type === 'error') toast.classList.add('error');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+    </script>
+</body>
+</html>

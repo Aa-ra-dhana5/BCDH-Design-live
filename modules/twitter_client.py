@@ -129,6 +129,29 @@ class TwitterClient:
             return None
 
 
+    def create_tweet(self, content: str, media_urls: Optional[list] = None) -> Dict:
+        """Create a tweet/post on X"""
+        try:
+            # For posting, we need OAuth 1.0a with access token
+            # Note: Tweepy Client uses v2 API which has limited posting
+            response = self.client.create_tweet(text=content)
+
+            if response.data:
+                tweet_id = response.data['id']
+                logger.info(f"Successfully created tweet: {tweet_id}")
+                return {
+                    'success': True,
+                    'tweet_id': tweet_id,
+                    'url': f"https://x.com/i/status/{tweet_id}"
+                }
+            else:
+                return {'success': False, 'error': 'No response data'}
+
+        except Exception as e:
+            logger.error(f"Error creating tweet: {e}")
+            return {'success': False, 'error': str(e)}
+
+
 class TwitterWebScraper:
     """
     Fallback web scraper for Twitter (if API access is limited)

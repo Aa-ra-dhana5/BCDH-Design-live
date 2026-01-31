@@ -3,11 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LinkedIn Automation</title>
+    <title>LinkedIn Automation v2.0</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=2">
 </head>
 <body>
     <!-- Header -->
@@ -18,6 +18,9 @@
                 <p>Content Management Dashboard</p>
             </div>
             <div class="header-actions">
+                <a href="/calendar" class="btn btn-secondary">
+                    Kalender
+                </a>
                 <a href="/settings" class="btn btn-secondary">
                     Einstellungen
                 </a>
@@ -139,19 +142,52 @@
                     <div class="preview-section">
                         <h3>✨ LinkedIn Version</h3>
                         <div class="preview-box linkedin-preview">
+                            <!-- View Mode -->
                             <div class="linkedin-content" id="linkedin-content">
                                 <div class="loading-small">
                                     <div class="spinner-small"></div>
                                     <p>AI schreibt um...</p>
                                 </div>
                             </div>
+                            <!-- Edit Mode (hidden by default) -->
+                            <textarea id="linkedin-editor" class="linkedin-editor" style="display: none;" placeholder="Text hier bearbeiten..."></textarea>
+
+                            <!-- Edit Toggle Button -->
+                            <div class="edit-toggle">
+                                <button onclick="toggleEditMode()" id="edit-toggle-btn" class="btn btn-secondary btn-sm">
+                                    ✏️ Bearbeiten
+                                </button>
+                            </div>
+
                             <!-- Adjustment inline -->
-                            <div class="inline-adjustment">
+                            <div class="inline-adjustment" id="ai-adjustment-section">
                                 <input type="text" id="ai-adjustment" placeholder="Anpassung: z.B. kuerzer, mehr Emojis, foermlicher..." />
                                 <button onclick="regenerateWithAdjustments()" id="regenerate-btn">Anpassen</button>
                             </div>
                         </div>
                         <div class="char-count" id="char-count">0 Zeichen</div>
+                    </div>
+                </div>
+
+                <!-- Video Generation Section -->
+                <div class="video-section" id="video-section">
+                    <h3>Video fuer den Post (Google Veo)</h3>
+                    <div class="video-preview-container">
+                        <div class="video-preview" id="video-preview">
+                            <p class="no-video-text">Kein Video generiert</p>
+                        </div>
+                    </div>
+                    <div class="video-action-buttons">
+                        <button class="btn btn-primary" onclick="generateVideo()" id="generate-video-btn">
+                            Video mit KI erstellen (Veo)
+                        </button>
+                        <button class="btn btn-secondary" onclick="removeVideo()" id="remove-video-btn" style="display:none;">
+                            Video entfernen
+                        </button>
+                    </div>
+                    <div class="video-prompt-section">
+                        <label class="section-label">Optionaler Video-Prompt:</label>
+                        <input type="text" id="video-prompt" class="input" placeholder="z.B. Cinematic aerial shot of a city at sunset...">
                     </div>
                 </div>
 
@@ -201,8 +237,17 @@
             </div>
             <div class="modal-footer">
                 <button class="btn btn-secondary" onclick="closePreviewModal()">Abbrechen</button>
+                <button class="btn btn-secondary" onclick="repostOriginal()" id="repost-btn" title="Original ohne KI-Umschreibung posten">
+                    📋 Reposten
+                </button>
+                <button class="btn btn-primary" onclick="schedulePost()" id="schedule-btn">
+                    📅 Planen
+                </button>
+                <button class="btn btn-success" onclick="postToX()" id="post-x-btn" style="background: #000; border-color: #000;">
+                    𝕏 Posten
+                </button>
                 <button class="btn btn-success" onclick="postToLinkedIn()" id="post-btn">
-                    🚀 Auf LinkedIn Posten
+                    🔗 LinkedIn
                 </button>
             </div>
         </div>
@@ -211,6 +256,6 @@
     <!-- Success Toast -->
     <div class="toast" id="toast"></div>
 
-    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/app.js') }}?v=2"></script>
 </body>
 </html>

@@ -55,35 +55,58 @@ class RSSClient:
                 elif hasattr(entry, 'content'):
                     content = entry.content[0].value if entry.content else ""
                 
-                # Extract image
+                # Extract image from various sources
                 image_url = None
-                
+                import re
+
                 # Try media content (common in RSS feeds)
                 if hasattr(entry, 'media_content') and entry.media_content:
-                    image_url = entry.media_content[0].get('url')
-                
-                # Try media thumbnail
-                elif hasattr(entry, 'media_thumbnail') and entry.media_thumbnail:
-                    image_url = entry.media_thumbnail[0].get('url')
-                
-                # Try enclosure
-                elif hasattr(entry, 'enclosures') and entry.enclosures:
-                    for enclosure in entry.enclosures:
-                        if enclosure.get('type', '').startswith('image/'):
-                            image_url = enclosure.get('href')
+                    for media in entry.media_content:
+                        if media.get('medium') == 'image' or media.get('type', '').startswith('image/'):
+                            image_url = media.get('url')
                             break
-                
-                # Try to extract from content using regex
-                if not image_url and content:
-                    import re
-                    img_match = re.search(r'<img[^>]+src=["\']([^"\']+)["\']', content)
-                    if img_match:
-                        image_url = img_match.group(1)
+                    if not image_url and entry.media_content:
+                        image_url = entry.media_content[0].get('url')
+
+                # Try media thumbnail
+                if not image_url and hasattr(entry, 'media_thumbnail') and entry.media_thumbnail:
+                    image_url = entry.media_thumbnail[0].get('url')
+
+                # Try enclosure
+                if not image_url and hasattr(entry, 'enclosures') and entry.enclosures:
+                    for enclosure in entry.enclosures:
+                        enc_type = enclosure.get('type', '')
+                        enc_url = enclosure.get('href') or enclosure.get('url', '')
+                        if enc_type.startswith('image/') or enc_url.lower().endswith(('.jpg', '.jpeg', '.png', '.gif', '.webp')):
+                            image_url = enc_url
+                            break
+
+                # Try to extract from summary/content using regex (before cleaning)
+                if not image_url:
+                    raw_content = ""
+                    if hasattr(entry, 'summary'):
+                        raw_content = entry.summary
+                    elif hasattr(entry, 'content') and entry.content:
+                        raw_content = entry.content[0].value
+
+                    if raw_content:
+                        img_match = re.search(r'<img[^>]+src=["\']([^"\']+)["\']', raw_content)
+                        if img_match:
+                            image_url = img_match.group(1)
+
+                # Try links with image extensions
+                if not image_url and hasattr(entry, 'links'):
+                    for link in entry.links:
+                        href = link.get('href', '')
+                        link_type = link.get('type', '')
+                        if link_type.startswith('image/') or href.lower().endswith(('.jpg', '.jpeg', '.png', '.gif', '.webp')):
+                            image_url = href
+                            break
                 
                 # Clean HTML tags from content
                 import re
                 content = re.sub(r'<[^>]+>', '', content)
-                content = content.strip()[:500]  # Limit length
+                content = content.strip()[:2000]  # Allow longer content for full display
                 
                 entries.append({
                     'id': entry.get('id', entry.get('link', '')),

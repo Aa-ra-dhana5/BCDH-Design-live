@@ -3,7 +3,8 @@ LinkedIn Automation - Web Interface
 Beautiful GUI for managing your automation
 """
 
-from flask import Flask, render_template, request, jsonify, redirect, url_for
+from flask import Flask, render_template, request, jsonify, redirect, url_for, session
+import requests as http_requests  # For OAuth
 import os
 import sys
 import json
@@ -12,14 +13,22 @@ from datetime import datetime
 from pathlib import Path
 import threading
 import webbrowser
+import logging
 
 # Add parent directory to path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+# Setup centralized logging FIRST
+from modules.logger import setup_logging, get_logger
+LOG_FILE = setup_logging()
+logger = get_logger(__name__)
 
 from modules.rss_client import RSSClient
 from modules.manual_input import ManualInputHandler
 from modules.content_processor import ContentProcessor
 from modules.linkedin_client import LinkedInClient
+from modules.twitter_client import TwitterClient
+from modules.veo_client import VeoClient
 from modules.database import Database
 from dotenv import load_dotenv
 
@@ -27,6 +36,8 @@ load_dotenv()
 
 app = Flask(__name__)
 app.secret_key = 'linkedin-automation-secret-key'
+app.config['TEMPLATES_AUTO_RELOAD'] = True
+app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 0  # Disable caching for static files
 
 # Global state
 automation = None
@@ -127,6 +138,41 @@ class AutomationManager:
                 access_token=os.getenv('LINKEDIN_ACCESS_TOKEN'),
                 config=linkedin_config
             )
+
+            # Initialize Twitter/X client if credentials available
+            twitter_api_key = os.getenv('TWITTER_API_KEY')
+            twitter_api_secret = os.getenv('TWITTER_API_SECRET')
+            twitter_bearer = os.getenv('TWITTER_BEARER_TOKEN')
+
+            if twitter_api_key and twitter_api_secret and twitter_bearer:
+                try:
+                    twitter_config = self.config.get('twitter', {})
+                    self.twitter_client = TwitterClient(
+                        api_key=twitter_api_key,
+                        api_secret=twitter_api_secret,
+                        bearer_token=twitter_bearer,
+                        config=twitter_config
+                    )
+                    print("[OK] Twitter/X client initialized")
+                except Exception as e:
+                    print(f"[X] Twitter/X client failed: {e}")
+                    self.twitter_client = None
+            else:
+                self.twitter_client = None
+                print("[!] Twitter/X credentials not configured")
+
+            # Initialize Google Veo client for video generation
+            google_api_key = os.getenv('GOOGLE_API_KEY') or os.getenv('GEMINI_API_KEY')
+            if google_api_key:
+                try:
+                    self.veo_client = VeoClient(api_key=google_api_key)
+                    print("[OK] Google Veo/Flow client initialized")
+                except Exception as e:
+                    print(f"[X] Veo client failed: {e}")
+                    self.veo_client = None
+            else:
+                self.veo_client = None
+                print("[!] Google API key not configured for video generation")
         except Exception as e:
             print(f"Error setting up components: {e}")
             import traceback
@@ -215,12 +261,32 @@ class AutomationManager:
             print(error_detail)
             return f"Error rewriting: {str(e)}"
     
-    def post_to_linkedin(self, content, image_url=None):
-        """Post content to LinkedIn with optional image"""
+    def post_to_linkedin(self, content, image_url=None, video_url=None):
+        """Post content to LinkedIn with optional image or video"""
         try:
-            # Include image if provided
-            media_urls = [image_url] if image_url else None
-            result = self.linkedin_client.create_post(content, media_urls=media_urls)
+            # Video takes priority over image
+            if video_url:
+                result = self.linkedin_client.create_post_with_video(content, video_url=video_url)
+            elif image_url:
+                media_urls = [image_url]
+                result = self.linkedin_client.create_post(content, media_urls=media_urls)
+            else:
+                result = self.linkedin_client.create_post(content)
+            return result
+        except Exception as e:
+            return {'success': False, 'error': str(e)}
+
+    def post_to_twitter(self, content, image_url=None):
+        """Post content to X/Twitter"""
+        try:
+            if not self.twitter_client:
+                return {'success': False, 'error': 'Twitter/X client not configured. Add API keys to .env file.'}
+
+            # Twitter has character limit - truncate if needed
+            if len(content) > 280:
+                content = content[:277] + '...'
+
+            result = self.twitter_client.create_tweet(content)
             return result
         except Exception as e:
             return {'success': False, 'error': str(e)}
@@ -228,6 +294,221 @@ class AutomationManager:
 
 # Initialize automation manager
 automation = AutomationManager()
+
+
+# =============================================================================
+# LinkedIn OAuth Helper Routes
+# =============================================================================
+
+@app.route('/oauth/linkedin')
+def linkedin_oauth_start():
+    """Start LinkedIn OAuth flow"""
+    client_id = os.getenv('LINKEDIN_CLIENT_ID')
+    if not client_id:
+        return "Error: LINKEDIN_CLIENT_ID not set in .env file", 400
+
+    # Use the callback URL
+    redirect_uri = request.url_root.rstrip('/') + '/oauth/linkedin/callback'
+
+    # LinkedIn OAuth scopes for posting
+    scopes = 'openid profile w_member_social'
+
+    auth_url = (
+        f"https://www.linkedin.com/oauth/v2/authorization?"
+        f"response_type=code&"
+        f"client_id={client_id}&"
+        f"redirect_uri={redirect_uri}&"
+        f"scope={scopes}"
+    )
+
+    logger.info(f"Starting LinkedIn OAuth flow, redirect to: {auth_url}")
+    return redirect(auth_url)
+
+
+@app.route('/oauth/linkedin/callback')
+def linkedin_oauth_callback():
+    """Handle LinkedIn OAuth callback"""
+    code = request.args.get('code')
+    error = request.args.get('error')
+    error_description = request.args.get('error_description')
+
+    if error:
+        logger.error(f"LinkedIn OAuth error: {error} - {error_description}")
+        return f'''
+        <html>
+        <head><title>OAuth Error</title></head>
+        <body style="font-family: sans-serif; padding: 40px; background: #1a1a2e; color: #fff;">
+            <h1 style="color: #ff6b6b;">OAuth Error</h1>
+            <p><strong>Error:</strong> {error}</p>
+            <p><strong>Description:</strong> {error_description}</p>
+            <p><a href="/" style="color: #0077b5;">Back to Dashboard</a></p>
+        </body>
+        </html>
+        ''', 400
+
+    if not code:
+        return "No authorization code received", 400
+
+    # Exchange code for access token
+    client_id = os.getenv('LINKEDIN_CLIENT_ID')
+    client_secret = os.getenv('LINKEDIN_CLIENT_SECRET')
+    redirect_uri = request.url_root.rstrip('/') + '/oauth/linkedin/callback'
+
+    token_url = 'https://www.linkedin.com/oauth/v2/accessToken'
+    token_data = {
+        'grant_type': 'authorization_code',
+        'code': code,
+        'redirect_uri': redirect_uri,
+        'client_id': client_id,
+        'client_secret': client_secret
+    }
+
+    try:
+        response = http_requests.post(token_url, data=token_data)
+        response.raise_for_status()
+        token_info = response.json()
+
+        access_token = token_info.get('access_token')
+        expires_in = token_info.get('expires_in', 0)
+        expires_days = expires_in // 86400
+
+        logger.info(f"LinkedIn OAuth success! Token expires in {expires_days} days")
+
+        # Auto-update .env file
+        env_path = Path(__file__).parent / '.env'
+        env_updated = False
+        try:
+            if env_path.exists():
+                with open(env_path, 'r') as f:
+                    env_content = f.read()
+
+                import re
+                if 'LINKEDIN_ACCESS_TOKEN=' in env_content:
+                    env_content = re.sub(
+                        r'LINKEDIN_ACCESS_TOKEN=.*',
+                        f'LINKEDIN_ACCESS_TOKEN={access_token}',
+                        env_content
+                    )
+                else:
+                    env_content += f'\nLINKEDIN_ACCESS_TOKEN={access_token}\n'
+
+                with open(env_path, 'w') as f:
+                    f.write(env_content)
+                env_updated = True
+                logger.info("Auto-updated .env file with new token")
+        except Exception as e:
+            logger.error(f"Failed to auto-update .env: {e}")
+
+        return f'''
+        <html>
+        <head>
+            <title>LinkedIn OAuth Success</title>
+            <style>
+                body {{ font-family: sans-serif; padding: 40px; background: #1a1a2e; color: #fff; }}
+                .success {{ color: #6bcb77; }}
+                .token-box {{ background: #0d0d1a; padding: 20px; border-radius: 8px; margin: 20px 0; word-break: break-all; font-family: monospace; font-size: 12px; }}
+                .btn {{ background: #0077b5; color: white; padding: 12px 24px; border: none; border-radius: 8px; cursor: pointer; text-decoration: none; display: inline-block; margin: 10px 5px 10px 0; }}
+                .btn:hover {{ background: #005885; }}
+                .warning {{ background: #ffd93d; color: #000; padding: 15px; border-radius: 8px; margin: 20px 0; }}
+            </style>
+        </head>
+        <body>
+            <h1 class="success">LinkedIn OAuth Success!</h1>
+
+            {'<div class="warning"><strong>Token auto-saved to .env file!</strong> Restart the server to use it.</div>' if env_updated else ''}
+
+            <h3>Your new access token:</h3>
+            <div class="token-box" id="token">{access_token}</div>
+
+            <p><strong>Expires in:</strong> {expires_days} days ({expires_in} seconds)</p>
+
+            <button class="btn" onclick="copyToken()">Copy Token</button>
+            <a href="/" class="btn">Back to Dashboard</a>
+
+            {'<p style="color: #6bcb77;"><strong>Next step:</strong> Restart the web server to use the new token!</p>' if env_updated else '<p><strong>Next step:</strong> Copy the token above and paste it in your .env file as LINKEDIN_ACCESS_TOKEN</p>'}
+
+            <script>
+                function copyToken() {{
+                    navigator.clipboard.writeText(document.getElementById('token').innerText);
+                    alert('Token copied to clipboard!');
+                }}
+            </script>
+        </body>
+        </html>
+        '''
+
+    except http_requests.exceptions.RequestException as e:
+        error_detail = ""
+        try:
+            error_detail = e.response.text
+        except:
+            pass
+        logger.error(f"LinkedIn token exchange failed: {e} - {error_detail}")
+        return f'''
+        <html>
+        <head><title>Token Exchange Error</title></head>
+        <body style="font-family: sans-serif; padding: 40px; background: #1a1a2e; color: #fff;">
+            <h1 style="color: #ff6b6b;">Token Exchange Failed</h1>
+            <p><strong>Error:</strong> {str(e)}</p>
+            <p><strong>Details:</strong> {error_detail}</p>
+            <p><a href="/oauth/linkedin" style="color: #0077b5;">Try Again</a> | <a href="/" style="color: #0077b5;">Back to Dashboard</a></p>
+        </body>
+        </html>
+        ''', 400
+
+
+@app.route('/oauth')
+def oauth_page():
+    """OAuth management page"""
+    client_id = os.getenv('LINKEDIN_CLIENT_ID')
+    has_token = bool(os.getenv('LINKEDIN_ACCESS_TOKEN'))
+
+    return f'''
+    <html>
+    <head>
+        <title>OAuth Setup - LinkedIn Automation</title>
+        <style>
+            body {{ font-family: sans-serif; padding: 40px; background: #1a1a2e; color: #fff; max-width: 800px; margin: 0 auto; }}
+            h1 {{ color: #0077b5; }}
+            .card {{ background: #0d0d1a; padding: 24px; border-radius: 12px; margin: 20px 0; }}
+            .btn {{ background: #0077b5; color: white; padding: 14px 28px; border: none; border-radius: 8px; cursor: pointer; text-decoration: none; display: inline-block; font-size: 16px; }}
+            .btn:hover {{ background: #005885; }}
+            .status {{ padding: 10px 16px; border-radius: 8px; display: inline-block; margin: 10px 0; }}
+            .status-ok {{ background: rgba(16, 185, 129, 0.2); color: #6bcb77; }}
+            .status-error {{ background: rgba(239, 68, 68, 0.2); color: #ff6b6b; }}
+            ul {{ line-height: 2; }}
+            a {{ color: #0077b5; }}
+        </style>
+    </head>
+    <body>
+        <h1>LinkedIn OAuth Setup</h1>
+
+        <div class="card">
+            <h2>Current Status</h2>
+            <p>Client ID: <span class="status {'status-ok' if client_id else 'status-error'}">{'Configured' if client_id else 'Missing'}</span></p>
+            <p>Access Token: <span class="status {'status-ok' if has_token else 'status-error'}">{'Present' if has_token else 'Missing'}</span></p>
+        </div>
+
+        <div class="card">
+            <h2>Get New Access Token</h2>
+            <p>Click the button below to authenticate with LinkedIn and get a fresh access token:</p>
+            <a href="/oauth/linkedin" class="btn">Authorize with LinkedIn</a>
+        </div>
+
+        <div class="card">
+            <h2>Required LinkedIn App Settings</h2>
+            <p>Make sure your LinkedIn app has these settings:</p>
+            <ul>
+                <li><strong>Redirect URL:</strong> <code>{request.url_root}oauth/linkedin/callback</code></li>
+                <li><strong>Products:</strong> "Share on LinkedIn" and "Sign In with LinkedIn using OpenID Connect"</li>
+                <li><strong>Scopes:</strong> openid, profile, w_member_social</li>
+            </ul>
+        </div>
+
+        <p><a href="/">Back to Dashboard</a> | <a href="/logs">View Logs</a></p>
+    </body>
+    </html>
+    '''
 
 
 @app.route('/')
@@ -240,6 +521,12 @@ def index():
 def settings():
     """Settings page"""
     return render_template('settings.html')
+
+
+@app.route('/calendar')
+def calendar():
+    """Calendar page for scheduled posts"""
+    return render_template('calendar.html')
 
 
 @app.route('/api/content')
@@ -278,14 +565,33 @@ def rewrite():
 
 @app.route('/api/post', methods=['POST'])
 def post():
-    """Post to LinkedIn with optional image"""
+    """Post to LinkedIn with optional image or video"""
+    try:
+        data = request.json
+        content = data.get('content')
+        image_url = data.get('image_url')
+        video_url = data.get('video_url')
+        platform = data.get('platform', 'linkedin')
+
+        if platform == 'twitter' or platform == 'x':
+            result = automation.post_to_twitter(content, image_url=image_url)
+        else:
+            result = automation.post_to_linkedin(content, image_url=image_url, video_url=video_url)
+
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/post-x', methods=['POST'])
+def post_to_x():
+    """Post to X/Twitter"""
     try:
         data = request.json
         content = data.get('content')
         image_url = data.get('image_url')
 
-        result = automation.post_to_linkedin(content, image_url=image_url)
-
+        result = automation.post_to_twitter(content, image_url=image_url)
         return jsonify(result)
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)})
@@ -394,6 +700,64 @@ Output ONLY the image prompt, nothing else. Keep it under 200 characters."""
     except Exception as e:
         import traceback
         print(f"[DALL-E] Error: {e}")
+        traceback.print_exc()
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/generate-video', methods=['POST'])
+def generate_video():
+    """Generate a video using Google Veo/Flow"""
+    try:
+        data = request.json
+        content = data.get('content', '')
+        title = data.get('title', '')
+        custom_prompt = data.get('prompt')  # Optional custom prompt
+        duration = data.get('duration', 5)
+
+        if not automation.veo_client:
+            return jsonify({
+                'success': False,
+                'error': 'Video generation not configured. Add GOOGLE_API_KEY or GEMINI_API_KEY to .env file.'
+            })
+
+        # Use custom prompt if provided, otherwise generate from content
+        if custom_prompt:
+            result = automation.veo_client.generate_video(
+                prompt=custom_prompt,
+                duration=duration
+            )
+        else:
+            result = automation.veo_client.generate_video_from_content(
+                content=content,
+                title=title
+            )
+
+        if result.get('success'):
+            # Handle base64 video data
+            if result.get('is_base64'):
+                # For base64 data, we'd need to save it temporarily
+                # For now, return the data directly
+                return jsonify({
+                    'success': True,
+                    'video_data': result.get('video_data'),
+                    'mime_type': result.get('mime_type', 'video/mp4'),
+                    'is_base64': True
+                })
+            else:
+                return jsonify({
+                    'success': True,
+                    'video_url': result.get('video_url'),
+                    'prompt_used': result.get('prompt_used')
+                })
+        else:
+            return jsonify({
+                'success': False,
+                'error': result.get('error', 'Video generation failed')
+            })
+
+    except Exception as e:
+        import traceback
+        print(f"[VEO] Error: {e}")
         traceback.print_exc()
         return jsonify({'success': False, 'error': str(e)})
 
@@ -600,6 +964,66 @@ def save_settings():
         return jsonify({'success': False, 'error': str(e)})
 
 
+@app.route('/api/schedule', methods=['POST'])
+def schedule_post():
+    """Schedule a post for later"""
+    try:
+        data = request.json
+        content = data.get('content')
+        image_url = data.get('image_url')
+        scheduled_time = data.get('scheduled_time')
+        original_id = data.get('original_id')
+
+        if not content or not scheduled_time:
+            return jsonify({'success': False, 'error': 'Content and scheduled_time required'})
+
+        # Parse and validate the scheduled time
+        try:
+            scheduled_dt = datetime.strptime(scheduled_time, '%Y-%m-%d %H:%M')
+        except ValueError:
+            return jsonify({'success': False, 'error': 'Invalid date format. Use YYYY-MM-DD HH:MM'})
+
+        # Check if time is in the future
+        if scheduled_dt <= datetime.now():
+            return jsonify({'success': False, 'error': 'Scheduled time must be in the future'})
+
+        # Save to database
+        scheduled_post = automation.database.add_scheduled_post(
+            content=content,
+            scheduled_time=scheduled_dt,
+            image_url=image_url,
+            original_id=original_id
+        )
+
+        return jsonify({
+            'success': True,
+            'post_id': scheduled_post['id'],
+            'scheduled_time': scheduled_time
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/scheduled')
+def get_scheduled_posts():
+    """Get all scheduled posts"""
+    try:
+        posts = automation.database.get_scheduled_posts()
+        return jsonify({'success': True, 'posts': posts})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/scheduled/<post_id>', methods=['DELETE'])
+def delete_scheduled_post(post_id):
+    """Delete a scheduled post"""
+    try:
+        automation.database.delete_scheduled_post(post_id)
+        return jsonify({'success': True})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
 @app.route('/api/status')
 def api_status():
     """Check API connection status"""
@@ -607,15 +1031,116 @@ def api_status():
         openai_connected = bool(os.getenv('OPENAI_API_KEY'))
         anthropic_connected = bool(os.getenv('ANTHROPIC_API_KEY'))
         linkedin_connected = bool(os.getenv('LINKEDIN_ACCESS_TOKEN'))
+        twitter_connected = bool(os.getenv('TWITTER_API_KEY') and os.getenv('TWITTER_BEARER_TOKEN'))
 
         return jsonify({
             'success': True,
             'openai': openai_connected,
             'anthropic': anthropic_connected,
-            'linkedin': linkedin_connected
+            'linkedin': linkedin_connected,
+            'twitter': twitter_connected
         })
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/logs')
+def get_logs():
+    """Get recent log entries"""
+    try:
+        lines = request.args.get('lines', 100, type=int)
+        log_path = Path(__file__).parent / 'logs' / 'app.log'
+
+        if not log_path.exists():
+            return jsonify({'success': True, 'logs': 'No log file yet'})
+
+        with open(log_path, 'r', encoding='utf-8') as f:
+            all_lines = f.readlines()
+            recent_lines = all_lines[-lines:] if len(all_lines) > lines else all_lines
+            return jsonify({'success': True, 'logs': ''.join(recent_lines)})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/logs/clear', methods=['POST'])
+def clear_logs():
+    """Clear log file"""
+    try:
+        log_path = Path(__file__).parent / 'logs' / 'app.log'
+        if log_path.exists():
+            with open(log_path, 'w', encoding='utf-8') as f:
+                f.write(f"Log cleared at {datetime.now().isoformat()}\n")
+        return jsonify({'success': True})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/logs')
+def logs_page():
+    """Logs viewer page"""
+    return '''
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <title>Logs - LinkedIn Automation</title>
+        <style>
+            body { font-family: monospace; background: #1a1a2e; color: #eee; padding: 20px; }
+            h1 { color: #0077b5; }
+            .controls { margin-bottom: 20px; }
+            button { background: #0077b5; color: white; border: none; padding: 10px 20px; cursor: pointer; margin-right: 10px; }
+            button:hover { background: #005885; }
+            #logs { background: #0d0d1a; padding: 20px; border-radius: 8px; white-space: pre-wrap; font-size: 12px; max-height: 80vh; overflow-y: auto; }
+            .error { color: #ff6b6b; }
+            .warning { color: #ffd93d; }
+            .info { color: #6bcb77; }
+            a { color: #0077b5; }
+        </style>
+    </head>
+    <body>
+        <h1>Application Logs</h1>
+        <div class="controls">
+            <button onclick="loadLogs()">Refresh</button>
+            <button onclick="clearLogs()">Clear Logs</button>
+            <button onclick="autoRefresh()">Auto-Refresh (5s)</button>
+            <a href="/">Back to Dashboard</a>
+        </div>
+        <div id="logs">Loading...</div>
+        <script>
+            let refreshInterval = null;
+
+            async function loadLogs() {
+                const res = await fetch('/api/logs?lines=200');
+                const data = await res.json();
+                let logs = data.logs || 'No logs';
+                // Highlight errors and warnings
+                logs = logs.replace(/ERROR/g, '<span class="error">ERROR</span>');
+                logs = logs.replace(/WARNING/g, '<span class="warning">WARNING</span>');
+                logs = logs.replace(/SUCCESS/g, '<span class="info">SUCCESS</span>');
+                document.getElementById('logs').innerHTML = logs;
+                document.getElementById('logs').scrollTop = document.getElementById('logs').scrollHeight;
+            }
+
+            async function clearLogs() {
+                await fetch('/api/logs/clear', {method: 'POST'});
+                loadLogs();
+            }
+
+            function autoRefresh() {
+                if (refreshInterval) {
+                    clearInterval(refreshInterval);
+                    refreshInterval = null;
+                    alert('Auto-refresh stopped');
+                } else {
+                    refreshInterval = setInterval(loadLogs, 5000);
+                    alert('Auto-refresh enabled (5s)');
+                }
+            }
+
+            loadLogs();
+        </script>
+    </body>
+    </html>
+    '''
 
 
 def open_browser():
@@ -631,11 +1156,14 @@ if __name__ == '__main__':
     print("="*70)
     print("\n  Starting web server...")
     print("  Opening browser at: http://localhost:5000")
+    print(f"  Log file: {LOG_FILE}")
+    print("  View logs at: http://localhost:5000/logs")
     print("\n  Press Ctrl+C to stop")
     print("="*70 + "\n")
+    logger.info("Web server starting...")
     
     # Open browser in background
     threading.Thread(target=open_browser, daemon=True).start()
     
-    # Start Flask server
-    app.run(debug=False, host='0.0.0.0', port=5000)
+    # Start Flask server (debug=True for auto-reload of templates)
+    app.run(debug=True, host='0.0.0.0', port=5000, use_reloader=True)
