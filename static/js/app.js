@@ -21,6 +21,9 @@ let generatedVideos = [];
 let selectedVideoIndex = 0;
 let selectedGeneratedImageIndex = -1;
 
+// Media selection for posting
+let selectedMediaType = 'none'; // 'none', 'image', 'video'
+
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', function() {
     loadContent();
@@ -200,6 +203,9 @@ async function previewContent(item) {
     // Show modal
     const modal = document.getElementById('preview-modal');
     modal.classList.add('active');
+
+    // Reset media selection
+    resetMediaSelection();
 
     // Build original content HTML
     let originalHtml = '';
@@ -467,15 +473,20 @@ async function postContent(content, btnId, btnLabel) {
     btn.textContent = 'Posting...';
 
     try {
-        // Build post data with optional video
+        // Build post data based on selected media type
         const postData = {
-            content: content,
-            image_url: selectedImageUrl
+            content: content
         };
 
-        // Add video if generated
-        if (generatedVideoUrl) {
-            postData.video_url = generatedVideoUrl;
+        // Add media based on user's selection
+        const selectedMedia = getSelectedMediaForPost();
+        if (selectedMedia.type === 'image' && selectedMedia.url) {
+            postData.image_url = selectedMedia.url;
+        } else if (selectedMedia.type === 'video' && (selectedMedia.url || selectedMedia.data)) {
+            postData.video_url = selectedMedia.url;
+            if (selectedMedia.data) {
+                postData.video_data = selectedMedia.data;
+            }
         }
 
         const response = await fetch('/api/post', {
@@ -526,15 +537,25 @@ async function schedulePost() {
     }
 
     try {
+        // Build schedule data based on selected media type
+        const scheduleData = {
+            content: content,
+            scheduled_time: scheduleTime,
+            original_id: currentPreviewContent?.id
+        };
+
+        // Add media based on user's selection
+        const selectedMedia = getSelectedMediaForPost();
+        if (selectedMedia.type === 'image' && selectedMedia.url) {
+            scheduleData.image_url = selectedMedia.url;
+        } else if (selectedMedia.type === 'video' && selectedMedia.url) {
+            scheduleData.video_url = selectedMedia.url;
+        }
+
         const response = await fetch('/api/schedule', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                content: content,
-                image_url: selectedImageUrl,
-                scheduled_time: scheduleTime,
-                original_id: currentPreviewContent?.id
-            })
+            body: JSON.stringify(scheduleData)
         });
 
         const data = await response.json();
@@ -728,11 +749,26 @@ function updateSelectedImagePreview() {
         previewContainer.classList.add('has-image');
         if (removeBtn) removeBtn.style.display = 'inline-flex';
         if (customUrlInput) customUrlInput.value = selectedImageUrl;
+
+        // Enable image option in media selection
+        enableMediaOption('image');
+        // Auto-select image if no media was selected and no video
+        if (selectedMediaType === 'none' && !generatedVideoUrl) {
+            const imageRadio = document.querySelector('input[name="post-media"][value="image"]');
+            if (imageRadio) {
+                imageRadio.checked = true;
+                selectedMediaType = 'image';
+            }
+        }
+        updateMediaSelectionPreview();
     } else {
         previewContainer.innerHTML = '<p class="no-image-text">No image selected<br><br>Click "Generate Image with AI" or select an existing image below</p>';
         previewContainer.classList.remove('has-image');
         if (removeBtn) removeBtn.style.display = 'none';
         if (customUrlInput) customUrlInput.value = '';
+
+        // Disable image option if no image
+        disableMediaOption('image');
     }
 }
 
@@ -1206,6 +1242,18 @@ function displayVideo(src) {
             </video>
         </div>
     `;
+
+    // Enable video option in media selection
+    enableMediaOption('video');
+    // Auto-select video if no media was selected
+    if (selectedMediaType === 'none') {
+        const videoRadio = document.querySelector('input[name="post-media"][value="video"]');
+        if (videoRadio) {
+            videoRadio.checked = true;
+            selectedMediaType = 'video';
+        }
+    }
+    updateMediaSelectionPreview();
 }
 
 // Remove generated video
@@ -1885,4 +1933,89 @@ function handleResearchResults(results) {
 function addResearchToContent(item) {
     // This will be handled by the backend which adds to the content store
     console.log('Research result:', item);
+}
+
+// ============================================
+// Media Selection for Posting
+// ============================================
+
+function updateMediaSelection() {
+    const selected = document.querySelector('input[name="post-media"]:checked');
+    if (selected) {
+        selectedMediaType = selected.value;
+        updateMediaSelectionPreview();
+    }
+}
+
+function updateMediaSelectionPreview() {
+    const preview = document.getElementById('media-selection-preview');
+    if (!preview) return;
+
+    switch (selectedMediaType) {
+        case 'image':
+            preview.textContent = selectedImageUrl ? '✓ Image ready' : '⚠ No image selected';
+            break;
+        case 'video':
+            preview.textContent = generatedVideoUrl ? '✓ Video ready' : '⚠ No video generated';
+            break;
+        default:
+            preview.textContent = 'Text only post';
+    }
+}
+
+function enableMediaOption(type) {
+    const option = document.getElementById(`media-option-${type}`);
+    if (option) {
+        option.style.opacity = '1';
+        const input = option.querySelector('input');
+        if (input) {
+            input.disabled = false;
+        }
+    }
+}
+
+function disableMediaOption(type) {
+    const option = document.getElementById(`media-option-${type}`);
+    if (option) {
+        option.style.opacity = '0.5';
+        const input = option.querySelector('input');
+        if (input) {
+            input.disabled = true;
+            // If this was selected, switch to none
+            if (input.checked) {
+                const noneOption = document.querySelector('input[name="post-media"][value="none"]');
+                if (noneOption) {
+                    noneOption.checked = true;
+                    selectedMediaType = 'none';
+                }
+            }
+        }
+    }
+}
+
+function resetMediaSelection() {
+    // Reset to text only
+    const noneOption = document.querySelector('input[name="post-media"][value="none"]');
+    if (noneOption) {
+        noneOption.checked = true;
+    }
+    selectedMediaType = 'none';
+
+    // Disable image and video options
+    disableMediaOption('image');
+    disableMediaOption('video');
+
+    updateMediaSelectionPreview();
+}
+
+function getSelectedMediaForPost() {
+    // Returns the URL/data for the selected media type
+    switch (selectedMediaType) {
+        case 'image':
+            return { type: 'image', url: selectedImageUrl };
+        case 'video':
+            return { type: 'video', url: generatedVideoUrl, data: generatedVideoData };
+        default:
+            return { type: 'none', url: null };
+    }
 }

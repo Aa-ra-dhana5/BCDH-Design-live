@@ -400,6 +400,25 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Media Selection for Posting -->
+            <div class="media-selection-bar" id="media-selection-bar" style="padding: 12px 20px; background: #f8f9fa; border-top: 1px solid #e0e0e0;">
+                <span style="font-weight: 500; margin-right: 15px;">Post with:</span>
+                <label class="media-option" style="margin-right: 15px; cursor: pointer;">
+                    <input type="radio" name="post-media" value="none" checked onchange="updateMediaSelection()">
+                    <span>📝 Text Only</span>
+                </label>
+                <label class="media-option" id="media-option-image" style="margin-right: 15px; cursor: pointer; opacity: 0.5;">
+                    <input type="radio" name="post-media" value="image" disabled onchange="updateMediaSelection()">
+                    <span>🖼️ Image</span>
+                </label>
+                <label class="media-option" id="media-option-video" style="margin-right: 15px; cursor: pointer; opacity: 0.5;">
+                    <input type="radio" name="post-media" value="video" disabled onchange="updateMediaSelection()">
+                    <span>🎬 Video</span>
+                </label>
+                <span id="media-selection-preview" style="margin-left: auto; font-size: 12px; color: #666;"></span>
+            </div>
+
             <div class="modal-footer">
                 <button class="btn btn-secondary" onclick="closePreviewModal()">Cancel</button>
                 <div class="repost-dropdown">
