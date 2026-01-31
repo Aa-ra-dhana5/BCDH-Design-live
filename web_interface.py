@@ -236,14 +236,14 @@ class AutomationManager:
             try:
                 manual_entries = self.manual_handler.get_unprocessed()
                 for entry in manual_entries:
-                    # Check metadata for actual content type (x, twitter, or manual)
+                    # Check metadata for actual content type (x, twitter, research, or manual)
                     metadata = entry.get('metadata', {})
                     content_type = metadata.get('type', 'manual')
                     # Normalize twitter to x
                     if content_type == 'twitter':
                         content_type = 'x'
                     # Only allow known types
-                    if content_type not in ['x', 'manual']:
+                    if content_type not in ['x', 'manual', 'research']:
                         content_type = 'manual'
 
                     content.append({
@@ -1957,7 +1957,8 @@ def deep_research_fallback(query: str, topic: str):
                     content=item['content'],
                     source=f"Research: {topic}",
                     url=None,
-                    image_url=None
+                    image_url=None,
+                    metadata={'type': 'research'}
                 )
 
         return jsonify({
@@ -2020,7 +2021,8 @@ def check_research_status():
                                 content=item['content'],
                                 source=f"Research: {topic}",
                                 url=None,
-                                image_url=None
+                                image_url=None,
+                                metadata={'type': 'research'}
                             )
 
                 # Cleanup

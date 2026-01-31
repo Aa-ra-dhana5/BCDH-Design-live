@@ -92,7 +92,9 @@ function renderContent() {
                 <div>
                     <div class="content-title">${escapeHtml(item.title || item.source)}</div>
                     <span class="content-badge badge-${item.type === 'x' ? 'twitter' : item.type}">
-                        ${item.type === 'rss' ? '📰 RSS Feed' : (item.type === 'x' || item.type === 'twitter') ? '𝕏 X' : '✍️ Manual'}
+                        ${item.type === 'rss' ? '📰 RSS Feed' :
+                          (item.type === 'x' || item.type === 'twitter') ? 'X' :
+                          item.type === 'research' ? '🔬 Research' : '✍️ Manual'}
                     </span>
                 </div>
             </div>
