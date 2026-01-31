@@ -12,21 +12,52 @@ logger = logging.getLogger(__name__)
 
 
 class TwitterClient:
-    """Twitter API client for collecting follower content"""
-    
-    def __init__(self, api_key: str, api_secret: str, bearer_token: str, config: dict):
-        """Initialize Twitter client"""
-        self.config = config
-        
-        # Initialize Tweepy client
+    """Twitter API client for collecting follower content and posting"""
+
+    def __init__(self, api_key: str, api_secret: str, access_token: str = None,
+                 access_token_secret: str = None, bearer_token: str = None, config: dict = None):
+        """
+        Initialize Twitter client with OAuth 1.0a credentials for posting.
+
+        Args:
+            api_key: Twitter API Key (Consumer Key)
+            api_secret: Twitter API Secret (Consumer Secret)
+            access_token: OAuth 1.0a Access Token (required for posting)
+            access_token_secret: OAuth 1.0a Access Token Secret (required for posting)
+            bearer_token: Bearer Token (optional, for read-only v2 API)
+            config: Configuration dictionary
+        """
+        self.config = config or {}
+
+        # Initialize Tweepy client with full OAuth 1.0a for posting
         self.client = tweepy.Client(
             bearer_token=bearer_token,
             consumer_key=api_key,
             consumer_secret=api_secret,
+            access_token=access_token,
+            access_token_secret=access_token_secret,
             wait_on_rate_limit=True
         )
-        
-        logger.info("Twitter client initialized")
+
+        # Store credentials for media upload (requires v1.1 API)
+        self.api_key = api_key
+        self.api_secret = api_secret
+        self.access_token = access_token
+        self.access_token_secret = access_token_secret
+
+        # Initialize v1.1 API for media upload if credentials available
+        self.api_v1 = None
+        if access_token and access_token_secret:
+            try:
+                auth = tweepy.OAuth1UserHandler(
+                    api_key, api_secret, access_token, access_token_secret
+                )
+                self.api_v1 = tweepy.API(auth)
+                logger.info("Twitter client initialized with full OAuth 1.0a (posting enabled)")
+            except Exception as e:
+                logger.warning(f"Could not initialize v1.1 API: {e}")
+        else:
+            logger.warning("Twitter client initialized without access tokens (read-only mode)")
     
     def get_followers(self, max_results: int = 1000) -> List[Dict]:
         """Get list of followers"""
@@ -130,11 +161,54 @@ class TwitterClient:
 
 
     def create_tweet(self, content: str, media_urls: Optional[list] = None) -> Dict:
-        """Create a tweet/post on X"""
+        """Create a tweet/post on X with optional media"""
         try:
-            # For posting, we need OAuth 1.0a with access token
-            # Note: Tweepy Client uses v2 API which has limited posting
-            response = self.client.create_tweet(text=content)
+            media_ids = []
+
+            # Upload media if provided and v1.1 API is available
+            if media_urls and self.api_v1:
+                import requests
+                import tempfile
+                import os
+
+                for url in media_urls:
+                    try:
+                        logger.info(f"Downloading media from: {url[:50]}...")
+                        response = requests.get(url, timeout=30)
+                        response.raise_for_status()
+
+                        # Determine file extension from content type
+                        content_type = response.headers.get('Content-Type', 'image/png')
+                        if 'video' in content_type:
+                            ext = '.mp4'
+                        elif 'gif' in content_type:
+                            ext = '.gif'
+                        else:
+                            ext = '.png'
+
+                        # Save to temp file and upload
+                        with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as f:
+                            f.write(response.content)
+                            temp_path = f.name
+
+                        try:
+                            if 'video' in content_type:
+                                media = self.api_v1.media_upload(temp_path, media_category='tweet_video')
+                            else:
+                                media = self.api_v1.media_upload(temp_path)
+                            media_ids.append(media.media_id)
+                            logger.info(f"Media uploaded: {media.media_id}")
+                        finally:
+                            os.unlink(temp_path)
+
+                    except Exception as e:
+                        logger.error(f"Failed to upload media: {e}")
+
+            # Create tweet with v2 API
+            if media_ids:
+                response = self.client.create_tweet(text=content, media_ids=media_ids)
+            else:
+                response = self.client.create_tweet(text=content)
 
             if response.data:
                 tweet_id = response.data['id']
@@ -147,6 +221,12 @@ class TwitterClient:
             else:
                 return {'success': False, 'error': 'No response data'}
 
+        except tweepy.errors.Forbidden as e:
+            logger.error(f"Twitter API Forbidden: {e}")
+            return {'success': False, 'error': f'Twitter API access denied. Check your app permissions: {str(e)}'}
+        except tweepy.errors.Unauthorized as e:
+            logger.error(f"Twitter API Unauthorized: {e}")
+            return {'success': False, 'error': f'Twitter authentication failed. Check your API keys: {str(e)}'}
         except Exception as e:
             logger.error(f"Error creating tweet: {e}")
             return {'success': False, 'error': str(e)}

@@ -142,24 +142,34 @@ class AutomationManager:
             # Initialize Twitter/X client if credentials available
             twitter_api_key = os.getenv('TWITTER_API_KEY')
             twitter_api_secret = os.getenv('TWITTER_API_SECRET')
+            twitter_access_token = os.getenv('TWITTER_ACCESS_TOKEN')
+            twitter_access_secret = os.getenv('TWITTER_ACCESS_TOKEN_SECRET')
             twitter_bearer = os.getenv('TWITTER_BEARER_TOKEN')
 
-            if twitter_api_key and twitter_api_secret and twitter_bearer:
+            # Need at least API key + secret + access tokens for posting
+            if twitter_api_key and twitter_api_secret and twitter_access_token and twitter_access_secret:
                 try:
                     twitter_config = self.config.get('twitter', {})
                     self.twitter_client = TwitterClient(
                         api_key=twitter_api_key,
                         api_secret=twitter_api_secret,
+                        access_token=twitter_access_token,
+                        access_token_secret=twitter_access_secret,
                         bearer_token=twitter_bearer,
                         config=twitter_config
                     )
-                    print("[OK] Twitter/X client initialized")
+                    print("[OK] Twitter/X client initialized (posting enabled)")
                 except Exception as e:
                     print(f"[X] Twitter/X client failed: {e}")
                     self.twitter_client = None
             else:
                 self.twitter_client = None
-                print("[!] Twitter/X credentials not configured")
+                missing = []
+                if not twitter_api_key: missing.append('TWITTER_API_KEY')
+                if not twitter_api_secret: missing.append('TWITTER_API_SECRET')
+                if not twitter_access_token: missing.append('TWITTER_ACCESS_TOKEN')
+                if not twitter_access_secret: missing.append('TWITTER_ACCESS_TOKEN_SECRET')
+                print(f"[!] Twitter/X credentials not configured. Missing: {', '.join(missing)}")
 
             # Initialize Google Veo client for video generation
             google_api_key = os.getenv('GOOGLE_API_KEY') or os.getenv('GEMINI_API_KEY')
@@ -1031,7 +1041,12 @@ def api_status():
         openai_connected = bool(os.getenv('OPENAI_API_KEY'))
         anthropic_connected = bool(os.getenv('ANTHROPIC_API_KEY'))
         linkedin_connected = bool(os.getenv('LINKEDIN_ACCESS_TOKEN'))
-        twitter_connected = bool(os.getenv('TWITTER_API_KEY') and os.getenv('TWITTER_BEARER_TOKEN'))
+        twitter_connected = bool(
+            os.getenv('TWITTER_API_KEY') and
+            os.getenv('TWITTER_API_SECRET') and
+            os.getenv('TWITTER_ACCESS_TOKEN') and
+            os.getenv('TWITTER_ACCESS_TOKEN_SECRET')
+        )
 
         return jsonify({
             'success': True,
