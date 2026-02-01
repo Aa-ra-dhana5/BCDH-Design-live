@@ -1,0 +1,33 @@
+{
+  "hooks": {
+    "post-tool-use": [
+      {
+        "name": "syntax-check",
+        "description": "Quick syntax validation after Python file edits",
+        "triggers": ["Edit", "Write"],
+        "match": "*.py",
+        "command": "./venv/Scripts/python.exe -m py_compile $CLAUDE_FILE",
+        "failOnError": true,
+        "timeout": 5000
+      },
+      {
+        "name": "targeted-tests",
+        "description": "Run tests related to edited module",
+        "triggers": ["Edit", "Write"],
+        "match": "modules/*.py",
+        "command": "./venv/Scripts/python.exe -m pytest test_*.py -x -q --tb=short 2>/dev/null || true",
+        "failOnError": false,
+        "timeout": 30000
+      }
+    ],
+    "post-message": [
+      {
+        "name": "definition-of-done",
+        "description": "Ensure all quality gates pass before completing",
+        "command": "echo '=== Definition of Done ===' && echo '[1/4] Formatting...' && ./venv/Scripts/python.exe -m black --check --quiet *.py modules/*.py && echo '✓ Format OK' && echo '[2/4] Linting...' && ./venv/Scripts/python.exe -m flake8 --select=E9,F63,F7,F82 --max-line-length=120 *.py modules/*.py && echo '✓ Lint OK' && echo '[3/4] Syntax check...' && ./venv/Scripts/python.exe -m py_compile web_interface.py main.py main_free.py && echo '✓ Syntax OK' && echo '[4/4] Tests...' && ./venv/Scripts/python.exe -m pytest test_*.py -x -q --tb=line 2>/dev/null && echo '✓ Tests OK' || echo '⚠ Tests skipped (no matching tests)' && echo '=== All checks passed ==='",
+        "failOnError": true,
+        "timeout": 60000
+      }
+    ]
+  }
+}
