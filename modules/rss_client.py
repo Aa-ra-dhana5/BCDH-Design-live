@@ -153,11 +153,31 @@ class RSSClient:
         
         # Source reputation (can be configured)
         source_scores = {
+            # Tech (original)
             'TechCrunch': 0.9,
             'Hacker News': 0.95,
             'The Verge': 0.85,
             'MIT Technology Review': 0.95,
             'Ars Technica': 0.9,
+            # Electronic Music Sources
+            'Resident Advisor': 1.0,
+            'RA': 1.0,
+            'DJ Mag': 0.95,
+            'DJMag': 0.95,
+            'Mixmag': 0.95,
+            'EDM.com': 0.85,
+            'Dancing Astronaut': 0.9,
+            'Your EDM': 0.8,
+            'Beatport News': 0.9,
+            'Beatport': 0.9,
+            'Data Transmission': 0.85,
+            'Deep House Amsterdam': 0.85,
+            'When We Dip': 0.85,
+            'Magnetic Magazine': 0.8,
+            'Decoded Magazine': 0.8,
+            'Attack Magazine': 0.85,
+            'DJ TechTools': 0.8,
+            'Electronic Beats': 0.85,
         }
         source_score = source_scores.get(entry['source'], 0.5)
         score += source_score * 0.3
@@ -196,6 +216,38 @@ class RSSClient:
 
 # Recommended RSS feeds by category
 RECOMMENDED_FEEDS = {
+    # ========== ELECTRONIC MUSIC ==========
+    'electronic_music': [
+        'https://ra.co/feed',                           # Resident Advisor
+        'https://djmag.com/feed',                       # DJ Mag
+        'https://mixmag.net/feed',                      # Mixmag
+        'https://www.edm.com/feed/',                    # EDM.com
+        'https://dancingastronaut.com/feed/',           # Dancing Astronaut
+        'https://www.youredm.com/feed/',                # Your EDM
+        'https://news.beatport.com/feed/',              # Beatport News
+        'https://datatransmission.co/feed/',            # Data Transmission
+        'https://magneticmag.com/feed/',                # Magnetic Magazine
+        'https://attackmagazine.com/feed/',             # Attack Magazine
+        'https://electronicbeats.net/feed/',            # Electronic Beats
+        'https://www.decodedmagazine.com/feed/',        # Decoded Magazine
+        'https://djtechtools.com/feed/',                # DJ TechTools
+    ],
+    'house_techno': [
+        'https://deephouse.amsterdam/feed/',            # Deep House Amsterdam
+        'https://whenwedip.com/feed/',                  # When We Dip
+        'https://www.technostation.tv/feed/',           # Techno Station
+        'https://housemusicwithlove.com/feed/',         # House Music With Love
+    ],
+    'festivals_events': [
+        'https://www.festicket.com/magazine/feed/',     # Festicket
+        'https://edmidentity.com/feed/',                # EDM Identity
+    ],
+    'music_production': [
+        'https://www.attackmagazine.com/feed/',         # Attack Magazine
+        'https://www.musicradar.com/feeds/all',         # MusicRadar
+        'https://www.soundonsound.com/news/feed',       # Sound on Sound
+    ],
+    # ========== TECH (original) ==========
     'tech_news': [
         'https://techcrunch.com/feed/',
         'https://www.theverge.com/rss/index.xml',
@@ -233,6 +285,16 @@ RECOMMENDED_FEEDS = {
 }
 
 
+# Music category detection keywords
+MUSIC_KEYWORDS = {
+    'release': ['release', 'album', 'ep', 'single', 'track', 'premiere', 'out now', 'drops'],
+    'event': ['festival', 'tour', 'show', 'concert', 'club', 'party', 'event', 'lineup'],
+    'chart': ['chart', 'top 10', 'top 100', 'trending', 'beatport', 'spotify', 'playlist'],
+    'artist': ['dj', 'producer', 'artist', 'remix', 'collab', 'interview'],
+    'industry': ['label', 'record', 'streaming', 'industry', 'news'],
+}
+
+
 def get_feeds_for_interests(interests: List[str]) -> List[str]:
     """Get recommended RSS feeds based on user interests"""
     feeds = []
@@ -242,3 +304,80 @@ def get_feeds_for_interests(interests: List[str]) -> List[str]:
             if interest_lower in category or category in interest_lower:
                 feeds.extend(category_feeds)
     return list(set(feeds))  # Remove duplicates
+
+
+def get_music_feeds() -> List[str]:
+    """Get all electronic music RSS feeds"""
+    music_feeds = []
+    music_categories = ['electronic_music', 'house_techno', 'festivals_events', 'music_production']
+    for category in music_categories:
+        if category in RECOMMENDED_FEEDS:
+            music_feeds.extend(RECOMMENDED_FEEDS[category])
+    return music_feeds
+
+
+def categorize_music_content(entry: Dict) -> str:
+    """Categorize music content based on keywords"""
+    text = f"{entry.get('title', '')} {entry.get('content', '')}".lower()
+
+    for category, keywords in MUSIC_KEYWORDS.items():
+        if any(kw in text for kw in keywords):
+            return category
+
+    return 'news'  # Default category
+
+
+def calculate_music_trending_score(entry: Dict) -> float:
+    """
+    Calculate trending score specifically for music content
+    """
+    score = 0.0
+
+    # Recency score (40%) - newer is better
+    age_hours = (datetime.now() - entry['published']).total_seconds() / 3600
+    recency_score = max(0, 1 - (age_hours / 72))  # 72 hours = 3 days (music news is fast)
+    score += recency_score * 0.4
+
+    # Source authority (30%)
+    music_source_scores = {
+        'Resident Advisor': 1.0,
+        'RA': 1.0,
+        'DJ Mag': 0.95,
+        'Mixmag': 0.95,
+        'Beatport': 0.9,
+        'Dancing Astronaut': 0.9,
+        'Data Transmission': 0.85,
+        'Deep House Amsterdam': 0.85,
+        'When We Dip': 0.85,
+        'Your EDM': 0.8,
+        'EDM.com': 0.8,
+    }
+    source_score = music_source_scores.get(entry.get('source', ''), 0.5)
+    score += source_score * 0.3
+
+    # Category relevance (20%)
+    category = categorize_music_content(entry)
+    category_scores = {
+        'release': 1.0,   # New releases are highly relevant
+        'chart': 0.9,     # Charts are timely
+        'artist': 0.85,   # Artist news
+        'event': 0.8,     # Events/festivals
+        'industry': 0.7,  # Industry news
+        'news': 0.6,      # General news
+    }
+    category_score = category_scores.get(category, 0.5)
+    score += category_score * 0.2
+
+    # Content quality (10%)
+    has_good_title = len(entry.get('title', '')) > 20
+    has_content = len(entry.get('content', '')) > 100
+    has_image = entry.get('image_url') is not None
+
+    quality_score = (
+        (0.3 if has_good_title else 0) +
+        (0.4 if has_content else 0) +
+        (0.3 if has_image else 0)
+    )
+    score += quality_score * 0.1
+
+    return score

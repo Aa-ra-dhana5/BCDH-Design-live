@@ -241,6 +241,70 @@ class TwitterClient:
             logger.error(f"Error searching posts: {e}")
             return []
 
+    def search_music_posts(self, max_results: int = 50) -> List[Dict]:
+        """
+        Search for electronic music related posts.
+        Uses predefined queries for music content.
+        """
+        all_posts = []
+        queries = get_music_search_queries()
+
+        for query in queries[:3]:  # Limit to first 3 queries to avoid rate limits
+            try:
+                posts = self.search_posts(query, max_results=max_results // 3)
+                all_posts.extend(posts)
+            except Exception as e:
+                logger.warning(f"Error searching for '{query}': {e}")
+
+        # Deduplicate by post ID
+        seen_ids = set()
+        unique_posts = []
+        for post in all_posts:
+            if post['id'] not in seen_ids:
+                seen_ids.add(post['id'])
+                unique_posts.append(post)
+
+        logger.info(f"Found {len(unique_posts)} unique music posts")
+        return unique_posts
+
+    def get_music_accounts_posts(self, category: str = None, days_back: int = 3) -> List[Dict]:
+        """
+        Get posts from music industry accounts.
+
+        Args:
+            category: 'labels', 'artists', 'media', 'festivals', or None for all
+            days_back: How many days back to fetch
+
+        Returns:
+            List of posts from music accounts
+        """
+        all_posts = []
+        accounts = []
+
+        if category and category in MUSIC_ACCOUNTS:
+            accounts = MUSIC_ACCOUNTS[category]
+        else:
+            # Get all accounts
+            for cat_accounts in MUSIC_ACCOUNTS.values():
+                accounts.extend(cat_accounts)
+
+        for username in accounts[:10]:  # Limit to avoid rate limits
+            try:
+                # Get user ID first
+                user = self.client.get_user(username=username)
+                if user.data:
+                    posts = self.get_user_posts(
+                        user_id=user.data.id,
+                        days_back=days_back,
+                        username=username
+                    )
+                    all_posts.extend(posts)
+            except Exception as e:
+                logger.warning(f"Error fetching posts from @{username}: {e}")
+
+        logger.info(f"Fetched {len(all_posts)} posts from {len(accounts)} music accounts")
+        return all_posts
+
     def get_tweet_details(self, tweet_id: str) -> Optional[Dict]:
         """Get detailed information about a specific tweet"""
         try:
@@ -339,6 +403,80 @@ class TwitterClient:
         except Exception as e:
             logger.error(f"Error creating tweet: {e}")
             return {'success': False, 'error': str(e)}
+
+
+# ========== MUSIC INDUSTRY ACCOUNTS ==========
+MUSIC_ACCOUNTS = {
+    'labels': [
+        'AnjunaMusic',           # Anjunabeats / Anjunadeep
+        'Afterlifeofc',          # Tale Of Us - Afterlife
+        'drumaborunning',        # Drumcode
+        'InsomniacRecs',         # Insomniac Records
+        'Defaborecords',         # Defected Records
+        'CircoLoco',             # Circoloco
+        'AllDayIDream',          # All Day I Dream
+        'dirtyaboron',           # Dirtybird
+        'SolaborcSystem',        # Solomun's label
+        'KuuzSM',                # KUUKOU
+        'thisneverhappens',      # This Never Happened
+        'maborbeatport',         # Beatport
+    ],
+    'artists': [
+        'taborofus',             # Tale Of Us
+        'Saboramau5',            # deadmau5
+        'adamaborr',             # Adam Beyer
+        'carlaborx',             # Carl Cox
+        'NaborKraviz',           # Nina Kraviz
+        'macaborasso',           # Maceo Plex
+        'Solabormun',            # Solomun
+        'blackaborcoffee',       # Black Coffee
+        'benaborler',            # Ben Bohmer
+        'staboran',              # Stephan Bodzin
+        'RaborSintek',           # Reinier Zonneveld
+        'Boraboler',             # Boris Brejcha
+    ],
+    'media': [
+        'residentadvisor',       # Resident Advisor
+        'DJmag',                 # DJ Mag
+        'mixmag',                # Mixmag
+        'beatport',              # Beatport
+        'dancingastro',          # Dancing Astronaut
+        'EDMcom',                # EDM.com
+        'youredm',               # Your EDM
+        'datatransmiss',         # Data Transmission
+    ],
+    'festivals': [
+        'Tomorrowland',          # Tomorrowland
+        'ultra',                 # Ultra
+        'awakenings',            # Awakenings
+        'timewarpofficial',      # Time Warp
+        'soaborfestival',        # Sonar
+        'ADE_NL',                # Amsterdam Dance Event
+        'EDC_LasVegas',          # EDC
+    ],
+}
+
+
+def get_music_search_queries():
+    """Get search queries for electronic music content"""
+    return [
+        # Genres
+        '"tech house" OR "melodic techno" OR "deep house"',
+        '"progressive house" OR "afro house" OR "organic house"',
+
+        # Industry
+        'new release electronic music',
+        'beatport top 100',
+        'spotify playlist electronic',
+
+        # Events
+        'festival lineup 2025',
+        'club night techno house',
+
+        # General music news
+        '#electronicmusic OR #techno OR #house',
+        '#djlife OR #musicproducer',
+    ]
 
 
 class TwitterWebScraper:

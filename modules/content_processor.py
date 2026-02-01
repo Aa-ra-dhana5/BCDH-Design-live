@@ -68,6 +68,65 @@ STRICT REQUIREMENTS:
 OUTPUT: Write ONLY the LinkedIn post. No explanations, no formatting notes, no hashtags."""
 
 
+# Music-focused LinkedIn prompt for Bryzant
+LINKEDIN_MUSIC_PROMPT = """You are writing for Bryzant, a DJ, music curator, and electronic music industry professional. Transform the following music news/content into an engaging LinkedIn post.
+
+ORIGINAL CONTENT:
+{content}
+
+SOURCE: {source}
+{url_info}
+
+BRYZANT'S VOICE & PERSPECTIVE:
+- Passionate about electronic music (House, Techno, Melodic, Progressive)
+- Industry insider with curated taste
+- Professional but authentic - loves the music AND the business
+- Shares insights that help artists, labels, and music professionals
+- Connect music trends to broader industry implications
+
+STRICT REQUIREMENTS:
+
+1. HOOK (First 2 lines):
+   - Start with a compelling music industry insight or observation
+   - Reference specific artists, labels, or trends when relevant
+   - Make it relevant to music professionals AND fans
+
+2. STRUCTURE:
+   - Short paragraphs for mobile readability
+   - Include specific details (artist names, label names, streaming numbers if available)
+   - Build narrative: Hook -> Context -> Insight -> Industry Impact -> Question
+
+3. VALUE & INSIGHTS:
+   - What does this mean for the electronic music industry?
+   - How does this affect DJs, producers, or labels?
+   - What trend does this signal?
+   - Add Bryzant's perspective/commentary
+
+4. TONE:
+   - Professional but passionate about music
+   - Knowledgeable insider, not casual fan
+   - Forward-thinking, trend-aware
+   - Authentic and opinionated
+
+5. ENGAGEMENT:
+   - End with a question that invites music industry professionals to respond
+   - Topics like: artist strategies, label decisions, streaming trends, live music business
+
+6. FORMAT:
+   - 150-250 words
+   - NO hashtags (added separately)
+   - Minimal emojis (max 2-3, music-related like 🎧 🎵)
+   - Reference the source naturally if valuable
+
+7. DO NOT:
+   - Sound like a generic music blog
+   - Use clichés like "banger", "fire", "slaps" (too casual for LinkedIn)
+   - Just summarize - add insight and perspective
+   - Forget the business/professional angle
+
+OUTPUT: Write ONLY the LinkedIn post. No explanations."""
+
+
 HASHTAG_GENERATION_PROMPT = """Based on this LinkedIn post, generate exactly {count} highly relevant hashtags.
 
 POST:
@@ -104,6 +163,91 @@ class ContentProcessor:
 
         if not self.openai_client and not self.anthropic_client:
             logger.warning("No AI client initialized - falling back to template-based rewriting")
+
+    def rewrite_music_for_linkedin(self, content_item: Dict, adjustments: str = None, previous_version: str = None) -> Dict:
+        """Rewrite music content for LinkedIn with Bryzant's voice
+
+        Args:
+            content_item: Original music content to rewrite
+            adjustments: Optional user instructions for adjusting the output
+            previous_version: Optional previous AI output to refine
+        """
+        original_text = content_item.get('text', content_item.get('content', ''))
+        source = content_item.get('source', 'Unknown')
+        url = content_item.get('url', '')
+        image_url = content_item.get('image_url', None)
+
+        url_info = f"ORIGINAL URL: {url}" if url else "NO URL PROVIDED"
+
+        # Use music-specific prompt
+        if adjustments and previous_version:
+            # Adjustment mode
+            prompt = f"""You are a LinkedIn content expert writing for Bryzant (DJ & music curator). Adjust this post:
+
+PREVIOUS VERSION:
+{previous_version}
+
+ADJUSTMENT REQUEST:
+{adjustments}
+
+Keep Bryzant's voice: professional but passionate about electronic music.
+OUTPUT: Only the adjusted post."""
+        else:
+            prompt = LINKEDIN_MUSIC_PROMPT.format(
+                content=original_text,
+                source=source,
+                url_info=url_info
+            )
+
+        # Prefer OpenAI for music posts
+        if self.openai_client:
+            try:
+                response = self.openai_client.chat.completions.create(
+                    model="gpt-4o",
+                    messages=[
+                        {
+                            "role": "system",
+                            "content": "You are Bryzant's content writer. Bryzant is a DJ, music curator, and electronic music industry professional. Write in a professional but passionate voice about music."
+                        },
+                        {"role": "user", "content": prompt}
+                    ],
+                    max_tokens=800,
+                    temperature=0.8 if not adjustments else 0.6
+                )
+                rewritten = response.choices[0].message.content.strip()
+                rewritten = self._clean_output(rewritten)
+            except Exception as e:
+                logger.error(f"Error with OpenAI music rewrite: {e}")
+                rewritten = self._rewrite_with_templates(content_item)
+        elif self.anthropic_client:
+            try:
+                message = self.anthropic_client.messages.create(
+                    model="claude-sonnet-4-20250514",
+                    max_tokens=800,
+                    messages=[{"role": "user", "content": prompt}]
+                )
+                rewritten = message.content[0].text.strip()
+                rewritten = self._clean_output(rewritten)
+            except Exception as e:
+                logger.error(f"Error with Claude music rewrite: {e}")
+                rewritten = self._rewrite_with_templates(content_item)
+        else:
+            rewritten = self._rewrite_with_templates(content_item)
+
+        # Generate music-aware hashtags
+        if self.config.get('add_hashtags', True):
+            hashtags = self._generate_smart_hashtags(rewritten)
+            if hashtags:
+                rewritten = f"{rewritten}\n\n{hashtags}"
+
+        return {
+            'content': rewritten,
+            'original_text': original_text,
+            'source': source,
+            'image_url': image_url,
+            'id': content_item.get('id', ''),
+            'category': 'music'
+        }
 
     def rewrite_for_linkedin(self, content_item: Dict, adjustments: str = None, previous_version: str = None) -> Dict:
         """Rewrite content for LinkedIn format with professional business style
@@ -348,6 +492,26 @@ What would you add to this?"""
 
         # Category-based hashtag pools
         hashtag_pools = {
+            # Music genres
+            'house': ['#HouseMusic', '#TechHouse', '#DeepHouse', '#AfroHouse', '#OrganicHouse'],
+            'techno': ['#Techno', '#MelodicTechno', '#Technomusic', '#Underground', '#Rave'],
+            'electronic': ['#ElectronicMusic', '#EDM', '#DanceMusic', '#ElectronicDanceMusic'],
+            'progressive': ['#ProgressiveHouse', '#Progressive', '#MelodicHouse'],
+
+            # Music industry
+            'dj': ['#DJLife', '#DJ', '#DJCulture', '#Mixing', '#Turntablism'],
+            'producer': ['#MusicProducer', '#MusicProduction', '#Producer', '#StudioLife'],
+            'label': ['#RecordLabel', '#IndieLabel', '#MusicBusiness', '#A&R'],
+            'streaming': ['#Spotify', '#MusicStreaming', '#Beatport', '#MusicIndustry'],
+
+            # Events
+            'festival': ['#Festival', '#MusicFestival', '#Rave', '#LiveMusic'],
+            'club': ['#Clubbing', '#NightLife', '#ClubCulture', '#Underground'],
+
+            # Bryzant branding
+            'bryzant': ['#Bryzant', '#MusicCurator'],
+
+            # Tech (original)
             'tech': ['#TechInnovation', '#DigitalTransformation', '#FutureTech', '#TechTrends', '#Innovation'],
             'ai': ['#ArtificialIntelligence', '#MachineLearning', '#AIStrategy', '#GenerativeAI', '#AIinBusiness'],
             'business': ['#BusinessStrategy', '#Entrepreneurship', '#BusinessGrowth', '#StartupLife', '#ScaleUp'],
@@ -360,6 +524,49 @@ What would you add to this?"""
 
         # Detect relevant categories
         selected_hashtags = []
+
+        # ===== MUSIC DETECTION (priority for Bryzant) =====
+
+        # House music detection
+        if any(word in content_lower for word in ['house music', 'tech house', 'deep house', 'afro house', 'organic house', 'soulful house']):
+            selected_hashtags.extend(hashtag_pools['house'][:2])
+
+        # Techno detection
+        if any(word in content_lower for word in ['techno', 'melodic techno', 'peak time', 'industrial', 'rave']):
+            selected_hashtags.extend(hashtag_pools['techno'][:2])
+
+        # General electronic music
+        if any(word in content_lower for word in ['electronic', 'edm', 'dance music', 'electronic music']):
+            selected_hashtags.extend(hashtag_pools['electronic'][:2])
+
+        # Progressive
+        if any(word in content_lower for word in ['progressive', 'melodic house', 'progressive house']):
+            selected_hashtags.extend(hashtag_pools['progressive'][:1])
+
+        # DJ/Producer detection
+        if any(word in content_lower for word in ['dj', 'disc jockey', 'mixing', 'set', 'b2b']):
+            selected_hashtags.extend(hashtag_pools['dj'][:2])
+
+        if any(word in content_lower for word in ['producer', 'production', 'studio', 'release', 'track', 'remix']):
+            selected_hashtags.extend(hashtag_pools['producer'][:2])
+
+        # Label/Industry detection
+        if any(word in content_lower for word in ['label', 'record', 'a&r', 'signing', 'imprint']):
+            selected_hashtags.extend(hashtag_pools['label'][:2])
+
+        # Streaming/Charts
+        if any(word in content_lower for word in ['spotify', 'beatport', 'streaming', 'chart', 'playlist']):
+            selected_hashtags.extend(hashtag_pools['streaming'][:2])
+
+        # Festival/Events
+        if any(word in content_lower for word in ['festival', 'tomorrowland', 'ultra', 'awakenings', 'time warp', 'ade']):
+            selected_hashtags.extend(hashtag_pools['festival'][:2])
+
+        # Club/Nightlife
+        if any(word in content_lower for word in ['club', 'nightlife', 'berghain', 'fabric', 'ibiza', 'warehouse']):
+            selected_hashtags.extend(hashtag_pools['club'][:2])
+
+        # ===== TECH/BUSINESS (secondary) =====
 
         # Tech/AI detection
         if any(word in content_lower for word in ['ai', 'artificial intelligence', 'machine learning', 'gpt', 'algorithm', 'automation']):
@@ -383,9 +590,13 @@ What would you add to this?"""
         if any(word in content_lower for word in ['data', 'analytics', 'metrics', 'insights', 'numbers']):
             selected_hashtags.extend(hashtag_pools['data'][:1])
 
-        # Default professional hashtags if none detected
+        # Default: music hashtags for Bryzant if none detected
         if not selected_hashtags:
-            selected_hashtags = ['#ProfessionalInsights', '#BusinessTips', '#IndustryTrends']
+            selected_hashtags = ['#ElectronicMusic', '#MusicIndustry', '#DJLife']
+
+        # Always add Bryzant branding (if space)
+        if len(selected_hashtags) < count:
+            selected_hashtags.append('#Bryzant')
 
         # Deduplicate and limit
         unique_hashtags = list(dict.fromkeys(selected_hashtags))[:count]
