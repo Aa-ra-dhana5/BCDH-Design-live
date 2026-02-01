@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Settings - LinkedIn Automation</title>
+    <title>Settings - Bryzant Music CMS</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -81,11 +81,11 @@
 
             <div class="category-tabs" id="category-tabs">
                 <button class="category-tab active" onclick="filterCategory('all')">All</button>
-                <button class="category-tab" onclick="filterCategory('tech')">Tech News</button>
-                <button class="category-tab" onclick="filterCategory('ai')">AI & ML</button>
-                <button class="category-tab" onclick="filterCategory('business')">Business</button>
-                <button class="category-tab" onclick="filterCategory('programming')">Programming</button>
-                <button class="category-tab" onclick="filterCategory('marketing')">Marketing</button>
+                <button class="category-tab" onclick="filterCategory('electronic_music')">Electronic Music</button>
+                <button class="category-tab" onclick="filterCategory('house_techno')">House & Techno</button>
+                <button class="category-tab" onclick="filterCategory('festivals_events')">Festivals</button>
+                <button class="category-tab" onclick="filterCategory('music_production')">Production</button>
+                <button class="category-tab" onclick="filterCategory('tech_news')">Tech News</button>
             </div>
 
             <div class="recommended-feeds" id="recommended-feeds">
@@ -259,7 +259,7 @@
             <div class="modal-body">
                 <div class="form-group">
                     <label>Feed Name</label>
-                    <input type="text" id="feed-name" placeholder="e.g. TechCrunch, Hacker News..." class="input">
+                    <input type="text" id="feed-name" placeholder="e.g. Resident Advisor, DJ Mag, Mixmag..." class="input">
                 </div>
                 <div class="form-group">
                     <label>Feed URL</label>
@@ -269,12 +269,13 @@
                     <label>Category (optional)</label>
                     <select id="feed-category" class="input">
                         <option value="">-- Select Category --</option>
-                        <option value="tech">Tech News</option>
-                        <option value="ai">AI & Machine Learning</option>
-                        <option value="business">Business & Strategy</option>
-                        <option value="programming">Programming</option>
-                        <option value="marketing">Marketing</option>
-                        <option value="design">Design</option>
+                        <option value="electronic_music">Electronic Music</option>
+                        <option value="house_techno">House & Techno</option>
+                        <option value="festivals_events">Festivals & Events</option>
+                        <option value="music_production">Music Production</option>
+                        <option value="releases">New Releases</option>
+                        <option value="charts">Charts & Playlists</option>
+                        <option value="tech_news">Tech News</option>
                         <option value="other">Other</option>
                     </select>
                 </div>

@@ -4,48 +4,41 @@ let currentFeeds = [];
 let currentKeywords = [];
 let currentCategory = 'all';
 
-// Recommended feeds database
+// Recommended feeds database - Electronic Music focused
 const RECOMMENDED_FEEDS = {
-    tech: [
+    electronic_music: [
+        { name: 'Resident Advisor', url: 'https://ra.co/feed' },
+        { name: 'DJ Mag', url: 'https://djmag.com/feed' },
+        { name: 'Mixmag', url: 'https://mixmag.net/feed' },
+        { name: 'EDM.com', url: 'https://www.edm.com/feed/' },
+        { name: 'Dancing Astronaut', url: 'https://dancingastronaut.com/feed/' },
+        { name: 'Your EDM', url: 'https://www.youredm.com/feed/' },
+        { name: 'Beatport News', url: 'https://news.beatport.com/feed/' },
+        { name: 'Data Transmission', url: 'https://datatransmission.co/feed/' },
+        { name: 'Magnetic Magazine', url: 'https://magneticmag.com/feed/' },
+        { name: 'Electronic Beats', url: 'https://electronicbeats.net/feed/' },
+    ],
+    house_techno: [
+        { name: 'Deep House Amsterdam', url: 'https://deephouse.amsterdam/feed/' },
+        { name: 'When We Dip', url: 'https://whenwedip.com/feed/' },
+        { name: 'Decoded Magazine', url: 'https://www.decodedmagazine.com/feed/' },
+        { name: 'Attack Magazine', url: 'https://attackmagazine.com/feed/' },
+    ],
+    festivals_events: [
+        { name: 'Festicket', url: 'https://www.festicket.com/magazine/feed/' },
+        { name: 'EDM Identity', url: 'https://edmidentity.com/feed/' },
+    ],
+    music_production: [
+        { name: 'Attack Magazine', url: 'https://www.attackmagazine.com/feed/' },
+        { name: 'MusicRadar', url: 'https://www.musicradar.com/feeds/all' },
+        { name: 'Sound on Sound', url: 'https://www.soundonsound.com/news/feed' },
+        { name: 'DJ TechTools', url: 'https://djtechtools.com/feed/' },
+    ],
+    tech_news: [
         { name: 'TechCrunch', url: 'https://techcrunch.com/feed/' },
         { name: 'The Verge', url: 'https://www.theverge.com/rss/index.xml' },
-        { name: 'Ars Technica', url: 'https://arstechnica.com/feed/' },
         { name: 'Wired', url: 'https://www.wired.com/feed/rss' },
-        { name: 'MIT Technology Review', url: 'https://www.technologyreview.com/feed/' },
         { name: 'Hacker News', url: 'https://news.ycombinator.com/rss' },
-        { name: 'ZDNet', url: 'https://www.zdnet.com/news/rss.xml' },
-        { name: 'Engadget', url: 'https://www.engadget.com/rss.xml' },
-    ],
-    ai: [
-        { name: 'OpenAI Blog', url: 'https://blog.openai.com/rss/' },
-        { name: 'Google AI Blog', url: 'https://ai.googleblog.com/feeds/posts/default' },
-        { name: 'DeepMind Blog', url: 'https://www.deepmind.com/blog/rss.xml' },
-        { name: 'Microsoft AI Blog', url: 'https://blogs.microsoft.com/ai/feed/' },
-        { name: 'Towards Data Science', url: 'https://towardsdatascience.com/feed' },
-        { name: 'AI News', url: 'https://www.artificialintelligence-news.com/feed/' },
-    ],
-    business: [
-        { name: 'Harvard Business Review', url: 'https://hbr.org/feed' },
-        { name: 'McKinsey Insights', url: 'https://www.mckinsey.com/feed/articles' },
-        { name: 'MIT Sloan Review', url: 'https://sloanreview.mit.edu/feed/' },
-        { name: 'Forbes', url: 'https://www.forbes.com/innovation/feed/' },
-        { name: 'Business Insider', url: 'https://www.businessinsider.com/rss' },
-        { name: 'Entrepreneur', url: 'https://www.entrepreneur.com/latest.rss' },
-    ],
-    programming: [
-        { name: 'GitHub Blog', url: 'https://github.blog/feed/' },
-        { name: 'Stack Overflow Blog', url: 'https://stackoverflow.blog/feed/' },
-        { name: 'Martin Fowler', url: 'https://martinfowler.com/feed.atom' },
-        { name: 'Dev.to', url: 'https://dev.to/feed' },
-        { name: 'CSS-Tricks', url: 'https://css-tricks.com/feed/' },
-        { name: 'Smashing Magazine', url: 'https://www.smashingmagazine.com/feed/' },
-    ],
-    marketing: [
-        { name: 'Moz Blog', url: 'https://moz.com/blog/feed' },
-        { name: 'Neil Patel', url: 'https://neilpatel.com/feed/' },
-        { name: 'Content Marketing Institute', url: 'https://contentmarketinginstitute.com/feed/' },
-        { name: 'HubSpot Blog', url: 'https://blog.hubspot.com/rss.xml' },
-        { name: 'Social Media Examiner', url: 'https://www.socialmediaexaminer.com/feed/' },
     ]
 };
 
@@ -96,11 +89,11 @@ async function loadKeywordsFromConfig() {
 
         if (data.success && data.config) {
             const xConfig = data.config.x || data.config.twitter || {};
-            currentKeywords = xConfig.search_keywords || ['AI', 'Machine Learning', 'Tech Innovation'];
+            currentKeywords = xConfig.search_keywords || ['electronic music', 'techno', 'house music', 'DJ'];
             renderKeywordsList();
         }
     } catch (error) {
-        currentKeywords = ['AI', 'Machine Learning', 'Tech Innovation'];
+        currentKeywords = ['electronic music', 'techno', 'house music', 'DJ'];
         renderKeywordsList();
     }
 }
@@ -364,12 +357,13 @@ function filterCategory(category) {
 
 function getCategoryLabel(category) {
     const labels = {
-        tech: 'Tech News',
-        ai: 'AI & ML',
-        business: 'Business',
-        programming: 'Programming',
-        marketing: 'Marketing',
-        design: 'Design',
+        electronic_music: 'Electronic Music',
+        house_techno: 'House & Techno',
+        festivals_events: 'Festivals & Events',
+        music_production: 'Music Production',
+        releases: 'New Releases',
+        charts: 'Charts & Playlists',
+        tech_news: 'Tech News',
         other: 'Other'
     };
     return labels[category] || category;
@@ -639,9 +633,9 @@ document.addEventListener('keypress', function(e) {
 function loadDefaultPrompts() {
     // Load from localStorage
     const imagePrompt = localStorage.getItem('defaultImagePrompt') ||
-        'Professional, modern, high quality image suitable for LinkedIn. Clean design, business context.';
+        'Professional, high quality image for electronic music industry. Vibrant colors, modern aesthetic, DJ/club atmosphere, suitable for LinkedIn.';
     const videoPrompt = localStorage.getItem('defaultVideoPrompt') ||
-        'Cinematic footage with smooth camera movement, professional lighting, 4K quality.';
+        'Cinematic footage of electronic music scene - club atmosphere, DJ performance, festival vibes. Smooth camera movement, professional lighting, 4K quality.';
     const aiModel = localStorage.getItem('defaultAIModel') || 'claude';
 
     const imageEl = document.getElementById('default-image-prompt');

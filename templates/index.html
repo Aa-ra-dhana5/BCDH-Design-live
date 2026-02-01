@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LinkedIn Automation v2.0</title>
+    <title>Bryzant Content Management System</title>
     <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -15,10 +15,11 @@
     <header class="header">
         <div class="container">
             <div class="header-content">
-                <h1>LinkedIn Automation</h1>
-                <p>Content Management Dashboard</p>
+                <h1>Bryzant Music CMS</h1>
+                <p>Electronic Music News Dashboard</p>
                 <!-- Service Status Indicators -->
                 <div class="service-status" id="service-status">
+                    <span class="status-item" id="status-rss" title="RSS Feeds">📰 <span class="status-dot loading"></span></span>
                     <span class="status-item" id="status-linkedin" title="LinkedIn">🔗 <span class="status-dot loading"></span></span>
                     <span class="status-item" id="status-twitter" title="X">𝕏 <span class="status-dot loading"></span></span>
                     <span class="status-item" id="status-veo" title="Google Veo">🎬 <span class="status-dot loading"></span></span>
@@ -78,15 +79,17 @@
         <!-- Filters -->
         <div class="filters">
             <button class="filter-btn active" onclick="filterContent('all')">All</button>
-            <button class="filter-btn" onclick="filterContent('rss')">📰 RSS Feeds</button>
-            <button class="filter-btn" onclick="filterContent('twitter')">X Posts</button>
-            <button class="filter-btn" onclick="filterContent('research')">🔬 Research</button>
+            <button class="filter-btn" onclick="filterContent('rss')">📰 Music News</button>
+            <button class="filter-btn" onclick="filterContent('twitter')">𝕏 Music Posts</button>
+            <button class="filter-btn" onclick="filterContent('release')">🎵 Releases</button>
+            <button class="filter-btn" onclick="filterContent('event')">🎪 Events</button>
+            <button class="filter-btn" onclick="filterContent('chart')">📊 Charts</button>
             <button class="filter-btn" onclick="filterContent('manual')">✍️ Manual</button>
-            <button class="filter-btn btn-fetch-x" onclick="fetchXContent()" id="fetch-x-btn" title="Load posts from X">
+            <button class="filter-btn btn-fetch-x" onclick="fetchXContent()" id="fetch-x-btn" title="Load music posts from X">
                 🔄 Load X
             </button>
-            <button class="filter-btn" onclick="showDeepResearchModal()" id="deep-research-btn" title="Start Deep Research" style="background: linear-gradient(135deg, #4285f4, #34a853);">
-                🔍 Deep Research
+            <button class="filter-btn" onclick="showDeepResearchModal()" id="deep-research-btn" title="Start Music Research" style="background: linear-gradient(135deg, #7be3a2, #4285f4);">
+                🔍 Music Research
             </button>
             <button class="filter-btn" onclick="clearXPosts()" id="clear-x-btn" title="Clear all X posts" style="color: var(--danger);">
                 🗑️ Clear X
@@ -447,21 +450,21 @@
     <div class="modal" id="deep-research-modal">
         <div class="modal-content">
             <div class="modal-header">
-                <h2>🔍 Deep Research Pro</h2>
+                <h2>🔍 Music Industry Research</h2>
                 <button class="close-btn" onclick="closeDeepResearchModal()">&times;</button>
             </div>
             <div class="modal-body">
                 <div class="form-group">
                     <label for="research-topic">Research Topic</label>
-                    <input type="text" id="research-topic" placeholder="e.g., Latest AI trends in marketing 2026">
+                    <input type="text" id="research-topic" placeholder="e.g., Melodic techno trends 2026, Festival lineups">
                 </div>
                 <div class="form-group">
                     <label for="research-focus">Focus Area (optional)</label>
-                    <input type="text" id="research-focus" placeholder="e.g., LinkedIn content strategy">
+                    <input type="text" id="research-focus" placeholder="e.g., House music, DJ gear, Label releases">
                 </div>
                 <p class="hint-text" style="font-size: 12px; color: #666; margin-top: 10px;">
-                    Deep Research uses Google Gemini to autonomously research topics and generate comprehensive content ideas.
-                    This may take 2-5 minutes.
+                    Research uses AI to discover music industry trends, new releases, and artist news.
+                    Perfect for finding content about electronic music scenes.
                 </p>
                 <div id="research-status" style="display: none; margin-top: 15px;">
                     <div class="generating-indicator">
