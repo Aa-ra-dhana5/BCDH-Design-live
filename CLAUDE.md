@@ -584,3 +584,22 @@ Located at: `C:\Users\bryza\Dropbox\Christian fischer\Musik\DJPACK`
 ### Full Links Reference
 
 See: `DJPACK/Links Summary.txt` for complete list of all platform links
+
+---
+
+## Tools & MCPs
+
+### Chrome MCP
+- Use `/chrome` to validate changes in the browser
+- For frontend changes: Always test in browser before finishing
+- Check visual changes on local dev URL (e.g., localhost:5000)
+
+### Workflow
+1. After CSS/UI changes → Use Chrome MCP to take screenshot
+2. After API changes → Test in browser to verify data arrives correctly
+3. After template changes → Refresh and visually verify
+
+### Dev URLs
+- **Web Interface**: http://localhost:5000
+- **Calendar**: http://localhost:5000/calendar
+- **Settings**: http://localhost:5000/settings
