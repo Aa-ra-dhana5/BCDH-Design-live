@@ -1,44 +1,38 @@
-/* LinkedIn Automation - UNVRS-Inspired Dark Theme */
+/* Bryzant CMS - UNVRS-Inspired Light Minimal Theme */
 
 :root {
-    /* Primary Colors - Emerald/Teal */
-    --primary: #10b981;
-    --primary-light: #34d399;
-    --primary-dark: #059669;
-    --primary-glow: rgba(16, 185, 129, 0.3);
+    /* Primary - UNVRS Monochrome */
+    --primary: #212121;
+    --primary-light: #333333;
+    --primary-dark: #111111;
 
-    /* Secondary - Deep Blue */
-    --secondary: #3b82f6;
-    --secondary-light: #60a5fa;
+    /* Neutrals - Light Theme */
+    --bg-dark: #f5f5f5;
+    --bg-primary: #ffffff;
+    --bg-secondary: #fafafa;
+    --bg-card: #ffffff;
+    --bg-elevated: #f8f8f8;
 
-    /* Neutrals - Dark Mode */
-    --bg-dark: #0a0a0a;
-    --bg-primary: #111111;
-    --bg-secondary: #1a1a1a;
-    --bg-card: #1f1f1f;
-    --bg-elevated: #262626;
+    /* Text Colors - Dark on Light */
+    --text-primary: #212121;
+    --text-secondary: rgba(33, 33, 33, 0.7);
+    --text-muted: rgba(33, 33, 33, 0.5);
 
-    /* Text Colors */
-    --text-primary: #ffffff;
-    --text-secondary: #a3a3a3;
-    --text-muted: #737373;
+    /* Borders - Subtle */
+    --border: #e5e5e5;
+    --border-light: #ebebeb;
 
-    /* Borders */
-    --border: #2a2a2a;
-    --border-light: #3a3a3a;
+    /* Status Colors - UNVRS Monochrome */
+    --success: #444444;
+    --warning: #666666;
+    --danger: #777777;
 
-    /* Status Colors */
-    --success: #10b981;
-    --warning: #f59e0b;
-    --danger: #ef4444;
-
-    /* Effects */
-    --shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
-    --shadow-lg: 0 8px 40px rgba(0, 0, 0, 0.5);
-    --shadow-glow: 0 0 30px var(--primary-glow);
+    /* Effects - Minimal */
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    --shadow-lg: 0 2px 8px rgba(0, 0, 0, 0.1);
 
     /* Transitions */
-    --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    --transition: all 0.2s ease;
 }
 
 * {
@@ -93,10 +87,9 @@ a:hover {
     padding: 0 24px;
 }
 
-/* Header - Sleek Dark */
+/* Header - Clean Light */
 .header {
-    background: rgba(17, 17, 17, 0.95);
-    backdrop-filter: blur(20px);
+    background: var(--bg-primary);
     border-bottom: 1px solid var(--border);
     padding: 20px 0;
     position: sticky;
@@ -120,12 +113,11 @@ a:hover {
 .header-content h1::before {
     content: '';
     display: inline-block;
-    width: 8px;
-    height: 8px;
+    width: 6px;
+    height: 6px;
     background: var(--primary);
     border-radius: 50%;
-    margin-right: 12px;
-    box-shadow: 0 0 10px var(--primary);
+    margin-right: 10px;
 }
 
 .header-content p {
@@ -145,12 +137,12 @@ a:hover {
     gap: 12px;
 }
 
-/* Buttons - Modern Minimal */
+/* Buttons - Minimal */
 .btn {
-    padding: 12px 24px;
+    padding: 10px 20px;
     border: none;
-    border-radius: 8px;
-    font-size: 14px;
+    border-radius: 0;
+    font-size: 12px;
     font-weight: 500;
     cursor: pointer;
     transition: var(--transition);
@@ -159,28 +151,27 @@ a:hover {
     justify-content: center;
     gap: 8px;
     text-decoration: none;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
 }
 
 .btn-primary {
-    background: var(--primary);
-    color: var(--bg-dark);
+    background: var(--text-primary);
+    color: var(--bg-primary);
 }
 
 .btn-primary:hover {
-    background: var(--primary-light);
-    box-shadow: var(--shadow-glow);
-    transform: translateY(-2px);
+    background: #000000;
 }
 
 .btn-secondary {
-    background: var(--bg-elevated);
+    background: transparent;
     color: var(--text-primary);
     border: 1px solid var(--border);
 }
 
 .btn-secondary:hover {
-    background: var(--bg-card);
-    border-color: var(--border-light);
+    border-color: var(--text-primary);
 }
 
 .btn-success {
@@ -190,8 +181,7 @@ a:hover {
 
 .btn-success:hover {
     background: var(--primary-light);
-    box-shadow: var(--shadow-glow);
-    transform: translateY(-2px);
+    transform: translateY(-1px);
 }
 
 /* Stats Grid - Glass Cards */
@@ -205,36 +195,36 @@ a:hover {
 .stat-card {
     background: var(--bg-card);
     padding: 24px;
-    border-radius: 16px;
+    border-radius: 0;
     border: 1px solid var(--border);
     display: flex;
     align-items: center;
-    gap: 20px;
+    gap: 16px;
     transition: var(--transition);
 }
 
 .stat-card:hover {
-    border-color: var(--primary);
-    box-shadow: var(--shadow-glow);
-    transform: translateY(-4px);
+    border-color: var(--text-muted);
 }
 
 .stat-icon {
-    font-size: 40px;
-    filter: grayscale(0.2);
+    font-size: 24px;
+    opacity: 0.6;
 }
 
 .stat-info h3 {
-    font-size: 32px;
-    font-weight: 700;
-    color: var(--primary);
-    letter-spacing: -1px;
+    font-size: 28px;
+    font-weight: 600;
+    color: var(--text-primary);
+    letter-spacing: -0.5px;
 }
 
 .stat-info p {
     color: var(--text-muted);
-    font-size: 13px;
-    font-weight: 400;
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
     margin-top: 4px;
 }
 
@@ -247,26 +237,28 @@ a:hover {
 }
 
 .filter-btn {
-    padding: 10px 20px;
+    padding: 8px 16px;
     border: 1px solid var(--border);
     background: transparent;
     color: var(--text-secondary);
-    border-radius: 100px;
+    border-radius: 0;
     cursor: pointer;
     transition: var(--transition);
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
 }
 
 .filter-btn:hover {
-    border-color: var(--primary);
-    color: var(--primary);
+    border-color: var(--text-primary);
+    color: var(--text-primary);
 }
 
 .filter-btn.active {
-    background: var(--primary);
-    color: var(--bg-dark);
-    border-color: var(--primary);
+    background: var(--text-primary);
+    color: var(--bg-primary);
+    border-color: var(--text-primary);
 }
 
 /* Content Grid - Modern Cards */
@@ -279,34 +271,16 @@ a:hover {
 
 .content-card {
     background: var(--bg-card);
-    border-radius: 16px;
-    padding: 24px;
+    border-radius: 0;
+    padding: 20px;
     border: 1px solid var(--border);
     transition: var(--transition);
     position: relative;
     overflow: hidden;
 }
 
-.content-card::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 3px;
-    background: linear-gradient(90deg, var(--primary), var(--secondary));
-    opacity: 0;
-    transition: var(--transition);
-}
-
 .content-card:hover {
-    border-color: var(--border-light);
-    transform: translateY(-4px);
-    box-shadow: var(--shadow-lg);
-}
-
-.content-card:hover::before {
-    opacity: 1;
+    border-color: var(--text-muted);
 }
 
 .content-header {
@@ -325,42 +299,25 @@ a:hover {
 }
 
 .content-badge {
-    padding: 4px 12px;
-    border-radius: 100px;
-    font-size: 11px;
-    font-weight: 600;
+    padding: 2px 0;
+    font-size: 10px;
+    font-weight: 500;
     text-transform: uppercase;
     letter-spacing: 0.5px;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border);
+    display: inline-block;
 }
 
-.badge-rss {
-    background: rgba(16, 185, 129, 0.15);
-    color: var(--primary);
-}
-
-.badge-manual {
-    background: rgba(59, 130, 246, 0.15);
-    color: var(--secondary-light);
-}
-
-.badge-research {
-    background: linear-gradient(135deg, rgba(66, 133, 244, 0.2), rgba(52, 168, 83, 0.2));
-    color: #4285f4;
-}
-
-.badge-release {
-    background: rgba(147, 51, 234, 0.15);
-    color: #9333ea;
-}
-
-.badge-event {
-    background: rgba(249, 115, 22, 0.15);
-    color: #f97316;
-}
-
-.badge-chart {
-    background: rgba(234, 179, 8, 0.15);
-    color: #ca8a04;
+.badge-rss,
+.badge-manual,
+.badge-research,
+.badge-release,
+.badge-event,
+.badge-chart,
+.badge-twitter {
+    background: transparent;
+    color: var(--text-muted);
 }
 
 .content-text {
@@ -385,11 +342,22 @@ a:hover {
 }
 
 .content-score {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-weight: 600;
-    color: var(--primary);
+    font-weight: 500;
+    color: var(--text-muted);
+}
+
+.source-link {
+    color: var(--text-muted);
+    text-decoration: none;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-bottom: 1px solid var(--border);
+}
+
+.source-link:hover {
+    color: var(--text-primary);
+    border-color: var(--text-primary);
 }
 
 .content-actions {
@@ -399,32 +367,30 @@ a:hover {
 }
 
 .btn-small {
-    padding: 10px 20px;
-    font-size: 13px;
-    border-radius: 8px;
+    padding: 8px 16px;
+    font-size: 12px;
+    border-radius: 0;
     border: 1px solid var(--border);
     background: transparent;
     color: var(--text-primary);
     cursor: pointer;
     transition: var(--transition);
     font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
 }
 
 .btn-small:hover {
-    background: var(--primary);
-    color: var(--bg-dark);
-    border-color: var(--primary);
+    background: var(--text-primary);
+    color: var(--bg-primary);
+    border-color: var(--text-primary);
 }
 
 .content-image {
-    width: 100%;
-    max-height: 200px;
-    object-fit: cover;
-    border-radius: 12px;
-    margin: 16px 0;
+    display: none; /* Hide images for minimal design */
 }
 
-/* Modal - Glass Effect */
+/* Modal - Clean */
 .modal {
     display: none;
     position: fixed;
@@ -432,8 +398,7 @@ a:hover {
     left: 0;
     width: 100%;
     height: 100%;
-    background: rgba(0, 0, 0, 0.8);
-    backdrop-filter: blur(8px);
+    background: rgba(0, 0, 0, 0.5);
     z-index: 1000;
     align-items: center;
     justify-content: center;
@@ -444,15 +409,15 @@ a:hover {
 }
 
 .modal-content {
-    background: var(--bg-secondary);
-    border-radius: 20px;
+    background: var(--bg-primary);
+    border-radius: 0;
     width: 90%;
     max-width: 600px;
     max-height: 90vh;
     overflow-y: auto;
     border: 1px solid var(--border);
     box-shadow: var(--shadow-lg);
-    animation: modalSlide 0.3s ease-out;
+    animation: modalSlide 0.2s ease-out;
 }
 
 .modal-large {
@@ -497,7 +462,7 @@ a:hover {
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 8px;
+    border-radius: 0;
 }
 
 .close-btn:hover {
@@ -532,19 +497,19 @@ a:hover {
 
 .input {
     width: 100%;
-    padding: 14px 16px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
+    padding: 12px 0;
+    border: none;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
     font-size: 14px;
-    background: var(--bg-card);
+    background: transparent;
     color: var(--text-primary);
     transition: var(--transition);
 }
 
 .input:focus {
     outline: none;
-    border-color: var(--primary);
-    box-shadow: 0 0 0 3px var(--primary-glow);
+    border-color: var(--text-primary);
 }
 
 .input::placeholder {
@@ -580,7 +545,7 @@ textarea.input {
 .preview-box {
     background: var(--bg-card);
     border: 1px solid var(--border);
-    border-radius: 16px;
+    border-radius: 0;
     padding: 24px;
     min-height: 300px;
     max-height: 70vh;
@@ -611,7 +576,7 @@ textarea.input {
     max-width: 100%;
     max-height: 250px;
     object-fit: cover;
-    border-radius: 12px;
+    border-radius: 0;
     margin-bottom: 16px;
     display: block;
 }
@@ -622,7 +587,7 @@ textarea.input {
 
 .original-content img {
     max-width: 100%;
-    border-radius: 8px;
+    border-radius: 0;
     margin-bottom: 16px;
 }
 
@@ -651,7 +616,7 @@ textarea.input {
     padding: 4px 12px;
     background: var(--primary);
     color: var(--bg-dark);
-    border-radius: 100px;
+    border-radius: 0;
     font-size: 11px;
     font-weight: 600;
     margin-bottom: 16px;
@@ -671,7 +636,7 @@ textarea.input {
 
 .linkedin-image {
     width: 100%;
-    border-radius: 12px;
+    border-radius: 0;
     margin: 16px 0;
 }
 
@@ -697,7 +662,7 @@ textarea.input {
     font-size: 13px;
     background: var(--bg-dark);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 0;
     color: var(--text-primary);
     transition: var(--transition);
 }
@@ -705,7 +670,6 @@ textarea.input {
 .inline-adjustment input:focus {
     outline: none;
     border-color: var(--primary);
-    box-shadow: 0 0 10px var(--primary-glow);
 }
 
 .inline-adjustment input::placeholder {
@@ -718,7 +682,7 @@ textarea.input {
     background: var(--primary);
     color: var(--bg-dark);
     border: none;
-    border-radius: 8px;
+    border-radius: 0;
     font-weight: 600;
     font-size: 13px;
     cursor: pointer;
@@ -728,7 +692,6 @@ textarea.input {
 
 .inline-adjustment button:hover {
     background: var(--primary-light);
-    box-shadow: 0 0 15px var(--primary-glow);
 }
 
 .inline-adjustment button:disabled {
@@ -760,7 +723,7 @@ textarea.input {
     max-height: 350px;
     background: var(--bg-card);
     border: 2px dashed var(--border);
-    border-radius: 16px;
+    border-radius: 0;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -772,7 +735,7 @@ textarea.input {
 .video-preview video {
     max-width: 100%;
     max-height: 350px;
-    border-radius: 12px;
+    border-radius: 0;
 }
 
 .video-preview.has-video {
@@ -832,7 +795,7 @@ textarea.input {
     max-height: 350px;
     background: var(--bg-card);
     border: 2px dashed var(--border);
-    border-radius: 16px;
+    border-radius: 0;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -845,7 +808,7 @@ textarea.input {
     max-width: 100%;
     max-height: 350px;
     object-fit: contain;
-    border-radius: 12px;
+    border-radius: 0;
 }
 
 .selected-image-preview.has-image {
@@ -855,8 +818,7 @@ textarea.input {
 }
 
 .selected-image-preview.loading {
-    background: linear-gradient(90deg, var(--bg-card) 25%, var(--bg-elevated) 50%, var(--bg-card) 75%);
-    background-size: 200% 100%;
+    background: var(--bg-elevated);
     animation: shimmer 1.5s infinite;
 }
 
@@ -928,7 +890,7 @@ textarea.input {
 .image-option {
     position: relative;
     aspect-ratio: 1;
-    border-radius: 12px;
+    border-radius: 0;
     overflow: hidden;
     cursor: pointer;
     border: 2px solid transparent;
@@ -943,7 +905,6 @@ textarea.input {
 
 .image-option.selected {
     border-color: var(--primary);
-    box-shadow: 0 0 20px var(--primary-glow);
 }
 
 .image-option img {
@@ -957,10 +918,10 @@ textarea.input {
     bottom: 0;
     left: 0;
     right: 0;
-    background: linear-gradient(transparent, rgba(0,0,0,0.9));
+    background: rgba(0,0,0,0.85);
     color: white;
     font-size: 9px;
-    padding: 16px 6px 6px;
+    padding: 6px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -992,7 +953,7 @@ textarea.input {
     color: var(--text-muted);
     font-size: 13px;
     background: var(--bg-card);
-    border-radius: 12px;
+    border-radius: 0;
     border: 1px solid var(--border);
 }
 
@@ -1048,16 +1009,19 @@ textarea.input {
     position: fixed;
     bottom: 32px;
     right: 32px;
-    background: var(--success);
-    color: var(--bg-dark);
-    padding: 16px 24px;
-    border-radius: 12px;
+    background: var(--text-primary);
+    color: var(--bg-primary);
+    padding: 12px 20px;
+    border-radius: 0;
     box-shadow: var(--shadow-lg);
     transform: translateY(100px);
     opacity: 0;
     transition: var(--transition);
     z-index: 2000;
     font-weight: 500;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
 }
 
 .toast.show {
@@ -1074,7 +1038,7 @@ textarea.input {
 .image-error-placeholder {
     padding: 24px;
     background: var(--bg-card);
-    border-radius: 12px;
+    border-radius: 0;
     text-align: center;
     color: var(--text-muted);
     font-size: 13px;
@@ -1084,18 +1048,16 @@ textarea.input {
 
 /* Scrollbar Styling */
 ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 6px;
+    height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-    background: var(--bg-card);
-    border-radius: 4px;
+    background: var(--bg-secondary);
 }
 
 ::-webkit-scrollbar-thumb {
-    background: var(--border-light);
-    border-radius: 4px;
+    background: var(--border);
 }
 
 ::-webkit-scrollbar-thumb:hover {
@@ -1163,7 +1125,7 @@ textarea.input {
     color: var(--text-primary);
     background: var(--bg-secondary);
     border: 2px solid var(--primary);
-    border-radius: 8px;
+    border-radius: 0;
     resize: vertical;
     outline: none;
     transition: var(--transition);
@@ -1171,7 +1133,6 @@ textarea.input {
 
 .linkedin-editor:focus {
     border-color: var(--primary-light);
-    box-shadow: 0 0 0 3px var(--primary-glow);
 }
 
 .edit-toggle {
@@ -1239,7 +1200,6 @@ textarea.input {
 
 .status-dot.connected {
     background: var(--success);
-    box-shadow: 0 0 6px var(--success);
 }
 
 .status-dot.disconnected {
@@ -1247,8 +1207,7 @@ textarea.input {
 }
 
 .status-dot.loading {
-    background: var(--warning);
-    animation: pulse 1s infinite;
+    background: var(--text-muted);
 }
 
 @keyframes pulse {
@@ -1303,7 +1262,7 @@ textarea.input {
     margin-bottom: 16px;
     padding: 12px;
     background: var(--bg-elevated);
-    border-radius: 12px;
+    border-radius: 0;
 }
 
 .ai-model-selector label {
@@ -1316,7 +1275,7 @@ textarea.input {
     padding: 8px 12px;
     background: var(--bg-card);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 0;
     color: var(--text-primary);
     font-size: 14px;
     cursor: pointer;
@@ -1349,7 +1308,7 @@ textarea.input {
     padding: 4px 12px;
     background: var(--primary);
     color: var(--bg-dark);
-    border-radius: 100px;
+    border-radius: 0;
     font-size: 11px;
     font-weight: 600;
     text-transform: uppercase;
@@ -1366,7 +1325,7 @@ textarea.input {
     margin-bottom: 16px;
     padding: 16px;
     background: var(--bg-elevated);
-    border-radius: 12px;
+    border-radius: 0;
     flex-wrap: wrap;
 }
 
@@ -1389,7 +1348,7 @@ textarea.input {
     padding: 10px 14px;
     background: var(--bg-card);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 0;
     color: var(--text-primary);
     font-size: 14px;
     cursor: pointer;
@@ -1403,7 +1362,6 @@ textarea.input {
 .setting-group select:focus {
     outline: none;
     border-color: var(--primary);
-    box-shadow: 0 0 0 3px var(--primary-glow);
 }
 
 /* Prompt Section */
@@ -1416,7 +1374,7 @@ textarea.input {
     padding: 14px;
     background: var(--bg-card);
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: 0;
     color: var(--text-primary);
     font-size: 14px;
     line-height: 1.5;
@@ -1428,7 +1386,6 @@ textarea.input {
 .prompt-textarea:focus {
     outline: none;
     border-color: var(--primary);
-    box-shadow: 0 0 0 3px var(--primary-glow);
 }
 
 .prompt-actions {
@@ -1449,7 +1406,7 @@ textarea.input {
     aspect-ratio: 16/9;
     background: var(--bg-elevated);
     border: 2px dashed var(--border);
-    border-radius: 12px;
+    border-radius: 0;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1458,7 +1415,7 @@ textarea.input {
 .video-preview-item {
     position: relative;
     aspect-ratio: 16/9;
-    border-radius: 12px;
+    border-radius: 0;
     overflow: hidden;
     cursor: pointer;
     border: 2px solid transparent;
@@ -1471,7 +1428,6 @@ textarea.input {
 
 .video-preview-item.selected {
     border-color: var(--primary);
-    box-shadow: 0 0 20px var(--primary-glow);
 }
 
 .video-preview-item video {
@@ -1510,7 +1466,7 @@ textarea.input {
 .image-selection-item {
     position: relative;
     aspect-ratio: 1;
-    border-radius: 10px;
+    border-radius: 0;
     overflow: hidden;
     cursor: pointer;
     border: 2px solid transparent;
@@ -1524,7 +1480,6 @@ textarea.input {
 
 .image-selection-item.selected {
     border-color: var(--primary);
-    box-shadow: 0 0 15px var(--primary-glow);
 }
 
 .image-selection-item img {
@@ -1564,7 +1519,7 @@ textarea.input {
 .generated-image-item {
     position: relative;
     aspect-ratio: 1;
-    border-radius: 12px;
+    border-radius: 0;
     overflow: hidden;
     cursor: pointer;
     border: 3px solid transparent;
@@ -1579,7 +1534,6 @@ textarea.input {
 
 .generated-image-item.selected {
     border-color: var(--success);
-    box-shadow: 0 0 20px rgba(16, 185, 129, 0.4);
 }
 
 .generated-image-item img {
@@ -1629,7 +1583,7 @@ textarea.input {
     left: 0;
     background: var(--bg-card);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 0;
     overflow: hidden;
     box-shadow: var(--shadow);
     min-width: 150px;

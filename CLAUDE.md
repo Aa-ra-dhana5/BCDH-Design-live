@@ -490,28 +490,43 @@ cp .env.template .env
 # Run
 python main.py
 
-# Or with web interface
+# Or with web interface (Windows)
+START.bat
+
+# Or manually
 python web_interface.py
-# Open http://localhost:5000
+# Open http://localhost:5050
 ```
+
+**Note:** Bryzant CMS runs on port 5050 to avoid conflicts with LinkedIn Automation (port 5000).
 
 ---
 
 ## Git Repository
 
-```bash
-# Initialize
-git init
-git remote add origin https://github.com/USERNAME/bryzant-cms.git
+**Status:** Local git initialized, remote not yet configured.
 
-# Ignore sensitive files
-# See .gitignore
+### Setup GitHub Remote (from Windows PowerShell)
+```powershell
+cd "C:\Users\bryza\Dropbox\Christian fischer\Musik\Website\Bryzant_Conent_Management_System"
+
+# Create repo on GitHub first, then:
+git remote add origin https://github.com/Bryzant-Labs/bryzant-cms.git
 
 # Push
 git add .
-git commit -m "Initial commit: Bryzant CMS"
-git push -u origin main
+git commit -m "Initial commit: Bryzant CMS with UNVRS design"
+git push -u origin dev
 ```
+
+### Current Branch
+- Working on `dev` branch
+
+### Protected Files (in .gitignore)
+- `.env` - API keys
+- `data/` - SQLite database
+- `venv/` - Virtual environment
+- `logs/` - Application logs
 
 ---
 
@@ -600,6 +615,84 @@ See: `DJPACK/Links Summary.txt` for complete list of all platform links
 3. After template changes → Refresh and visually verify
 
 ### Dev URLs
-- **Web Interface**: http://localhost:5000
-- **Calendar**: http://localhost:5000/calendar
-- **Settings**: http://localhost:5000/settings
+- **Web Interface**: http://localhost:5050
+- **Calendar**: http://localhost:5050/calendar
+- **Settings**: http://localhost:5050/settings
+
+---
+
+## Design System: UNVRS-Inspired Minimal Light Theme
+
+### Core Principles
+- **Monochrome only** - No colors except grey scale (#212121 to #888888)
+- **Sharp corners** - `border-radius: 0` on all elements
+- **Minimal decoration** - No gradients, no shadows unless subtle
+- **Typography focus** - Clean, uppercase labels with letter-spacing
+
+### Color Palette
+```css
+:root {
+    /* Primary - UNVRS Monochrome */
+    --primary: #212121;
+    --primary-light: #333333;
+    --primary-dark: #111111;
+
+    /* Neutrals - Light Theme */
+    --bg-dark: #f5f5f5;
+    --bg-primary: #ffffff;
+    --bg-secondary: #fafafa;
+    --bg-card: #ffffff;
+    --bg-elevated: #f8f8f8;
+
+    /* Text Colors */
+    --text-primary: #212121;
+    --text-secondary: rgba(33, 33, 33, 0.7);
+    --text-muted: rgba(33, 33, 33, 0.5);
+
+    /* Borders */
+    --border: #e5e5e5;
+    --border-light: #ebebeb;
+
+    /* Status Colors - Monochrome */
+    --success: #444444;
+    --warning: #666666;
+    --danger: #777777;
+}
+```
+
+### Button Styling
+```css
+.btn {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 0;
+    font-size: 12px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+}
+
+.btn-primary {
+    background: var(--text-primary);
+    color: var(--bg-primary);
+}
+
+.btn-primary:hover {
+    background: #000000;
+}
+```
+
+### Rules
+1. Never use `border-radius` with values other than 0
+2. Never use `linear-gradient()` backgrounds
+3. Never use colored status indicators - use grey tones
+4. Buttons must have `text-transform: uppercase` and `letter-spacing: 0.5px`
+5. No emojis in UI elements
+6. Hover states should change border color or background, not add colors
+
+### Don'ts
+- No colored badges (grey text only)
+- No emoji icons
+- No colored stars or scores
+- No pulse/shimmer animations
