@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Preview Post - Bryzant CMS</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=8">
+</head>
+<body class="preview-page">
+    <!-- Header -->
+    <header class="header">
+        <div class="container">
+            <div class="header-content">
+                <h1>Bryzant</h1>
+                <p>Post Preview</p>
+            </div>
+            <div class="header-actions">
+                <a href="/" class="btn btn-secondary">Back to Dashboard</a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="wrap preview-main">
+        <!-- Loading State -->
+        <div class="loading-state" id="loading-state">
+            <div class="spinner"></div>
+            <p>Loading content...</p>
+        </div>
+
+        <!-- Preview Content (hidden until loaded) -->
+        <div class="preview-content-wrapper" id="preview-content" style="display: none;">
+
+            <!-- Two Column Layout: Original + AI Rewritten -->
+            <div class="preview-columns">
+                <!-- Original Content -->
+                <div class="preview-panel">
+                    <div class="panel-header">
+                        <h2>ORIGINAL</h2>
+                        <div class="content-meta-bar">
+                            <span id="original-source">Source</span>
+                            <span id="original-score">Score</span>
+                        </div>
+                    </div>
+                    <div class="panel-body preview-box-scrollable">
+                        <div id="original-content"></div>
+                    </div>
+                </div>
+
+                <!-- AI Version -->
+                <div class="preview-panel">
+                    <div class="panel-header">
+                        <h2>AI VERSION</h2>
+                        <!-- AI Model Selector -->
+                        <div class="ai-model-selector">
+                            <select id="ai-model-select" onchange="switchAIModel()">
+                                <option value="claude" selected>Claude</option>
+                                <option value="chatgpt">ChatGPT</option>
+                            </select>
+                            <button onclick="regenerateBothModels()" class="btn btn-sm btn-secondary" title="Generate with both models">
+                                Compare Both
+                            </button>
+                        </div>
+                    </div>
+                    <div class="panel-body">
+                        <!-- AI Versions Container -->
+                        <div class="ai-versions-container" id="ai-versions-container">
+                            <!-- Claude Version -->
+                            <div class="ai-version active" id="claude-version" data-model="claude">
+                                <div class="ai-version-header">
+                                    <span class="ai-version-badge">CLAUDE</span>
+                                    <button onclick="selectAIVersion('claude')" class="btn btn-sm btn-primary">Use This</button>
+                                </div>
+                                <div class="preview-box linkedin-preview">
+                                    <div class="linkedin-content" id="linkedin-content-claude">
+                                        <div class="loading-small">
+                                            <div class="spinner-small"></div>
+                                            <p>AI is rewriting...</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- ChatGPT Version -->
+                            <div class="ai-version" id="chatgpt-version" data-model="chatgpt" style="display: none;">
+                                <div class="ai-version-header">
+                                    <span class="ai-version-badge">CHATGPT</span>
+                                    <button onclick="selectAIVersion('chatgpt')" class="btn btn-sm btn-primary">Use This</button>
+                                </div>
+                                <div class="preview-box linkedin-preview">
+                                    <div class="linkedin-content" id="linkedin-content-chatgpt">
+                                        <p class="no-content-text">Click "Compare Both" to generate</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Edit Mode -->
+                        <textarea id="linkedin-editor" class="linkedin-editor" style="display: none;" placeholder="Edit text here..."></textarea>
+
+                        <!-- Edit Controls -->
+                        <div class="edit-controls">
+                            <button onclick="toggleEditMode()" id="edit-toggle-btn" class="btn btn-secondary btn-sm">
+                                Edit
+                            </button>
+                            <span class="char-count" id="char-count">0 characters</span>
+                        </div>
+
+                        <!-- Adjustment Input -->
+                        <div class="inline-adjustment" id="ai-adjustment-section">
+                            <input type="text" id="ai-adjustment" placeholder="Adjustment: e.g. shorter, more emojis, more formal..." />
+                            <button onclick="regenerateWithAdjustments()" id="regenerate-btn" class="btn btn-primary">Apply</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Media Section: Video + Image side by side -->
+            <div class="media-columns">
+                <!-- Video Section -->
+                <div class="media-panel">
+                    <div class="panel-header">
+                        <h2>VIDEO</h2>
+                    </div>
+                    <div class="panel-body">
+                        <!-- Video Settings -->
+                        <div class="generation-settings">
+                            <div class="setting-group">
+                                <label>ASPECT RATIO</label>
+                                <select id="video-aspect-ratio">
+                                    <option value="9:16">Portrait (9:16)</option>
+                                    <option value="16:9" selected>Landscape (16:9)</option>
+                                    <option value="1:1">Square (1:1)</option>
+                                </select>
+                            </div>
+                            <div class="setting-group">
+                                <label>OUTPUTS</label>
+                                <select id="video-output-count">
+                                    <option value="1">1 Video</option>
+                                    <option value="2" selected>2 Videos</option>
+                                    <option value="4">4 Videos</option>
+                                </select>
+                            </div>
+                            <div class="setting-group">
+                                <label>MODEL</label>
+                                <select id="video-model">
+                                    <option value="veo-3.1-generate-preview" selected>Veo 3.1</option>
+                                    <option value="veo-3.1-fast-generate-preview">Veo 3.1 Fast</option>
+                                    <option value="veo-3.0-generate-preview">Veo 3.0</option>
+                                    <option value="veo-2.0-generate-001">Veo 2.0</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Video Prompt -->
+                        <div class="prompt-section">
+                            <label class="section-label">VIDEO PROMPT</label>
+                            <textarea id="video-prompt" class="prompt-textarea" rows="3" placeholder="Describe the video..."></textarea>
+                            <div class="prompt-actions">
+                                <button onclick="loadDefaultVideoPrompt()" class="btn btn-sm btn-secondary">Default</button>
+                                <button onclick="generateVideoPromptFromContent()" class="btn btn-sm btn-secondary">Auto-Generate</button>
+                            </div>
+                        </div>
+
+                        <!-- Video Preview -->
+                        <div class="video-preview-grid" id="video-preview-grid">
+                            <div class="video-preview-placeholder">
+                                <p class="no-video-text">No video generated</p>
+                            </div>
+                        </div>
+
+                        <!-- Video Actions -->
+                        <div class="media-action-buttons">
+                            <button class="btn btn-primary" onclick="generateVideo()" id="generate-video-btn">
+                                Generate Videos
+                            </button>
+                            <button class="btn btn-secondary" onclick="removeVideo()" id="remove-video-btn" style="display:none;">
+                                Remove
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Image Section -->
+                <div class="media-panel">
+                    <div class="panel-header">
+                        <h2>IMAGE</h2>
+                    </div>
+                    <div class="panel-body">
+                        <!-- Selected Image Preview -->
+                        <div class="selected-image-container">
+                            <div class="selected-image-preview" id="selected-image-preview">
+                                <p class="no-image-text">No image selected</p>
+                            </div>
+                        </div>
+
+                        <!-- Image Settings -->
+                        <div class="generation-settings">
+                            <div class="setting-group">
+                                <label>ASPECT RATIO</label>
+                                <select id="image-aspect-ratio">
+                                    <option value="1:1" selected>Square (1:1)</option>
+                                    <option value="16:9">Landscape (16:9)</option>
+                                    <option value="9:16">Portrait (9:16)</option>
+                                </select>
+                            </div>
+                            <div class="setting-group">
+                                <label>OUTPUTS</label>
+                                <select id="image-output-count">
+                                    <option value="1">1 Image</option>
+                                    <option value="2" selected>2 Images</option>
+                                    <option value="4">4 Images</option>
+                                </select>
+                            </div>
+                            <div class="setting-group">
+                                <label>MODEL</label>
+                                <select id="image-model">
+                                    <option value="dall-e-3" selected>DALL-E 3</option>
+                                    <option value="imagen-3">Imagen 3</option>
+                                    <option value="imagen-3-fast">Imagen 3 Fast</option>
+                                </select>
+                            </div>
+                            <div class="setting-group">
+                                <label>STYLE</label>
+                                <select id="image-style">
+                                    <option value="vivid" selected>Vivid</option>
+                                    <option value="natural">Natural</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Image Prompt -->
+                        <div class="prompt-section">
+                            <label class="section-label">IMAGE PROMPT</label>
+                            <textarea id="image-prompt" class="prompt-textarea" rows="3" placeholder="Describe the image..."></textarea>
+                            <div class="prompt-actions">
+                                <button onclick="loadDefaultImagePrompt()" class="btn btn-sm btn-secondary">Default</button>
+                                <button onclick="generateImagePromptFromContent()" class="btn btn-sm btn-secondary">Auto-Generate</button>
+                            </div>
+                        </div>
+
+                        <!-- Generated Images -->
+                        <div class="generated-images-section" id="generated-images-section" style="display: none;">
+                            <label class="section-label">GENERATED IMAGES</label>
+                            <div class="image-selection-grid" id="generated-images-grid"></div>
+                        </div>
+
+                        <!-- Image Actions -->
+                        <div class="media-action-buttons">
+                            <button class="btn btn-primary" onclick="generateAIImage()" id="generate-image-btn">
+                                Generate Images
+                            </button>
+                            <button class="btn btn-secondary" onclick="removeSelectedImage()" id="remove-image-btn" style="display:none;">
+                                Remove
+                            </button>
+                        </div>
+
+                        <!-- Suggested Images -->
+                        <div class="suggested-images-section" id="suggested-images-section">
+                            <label class="section-label">SUGGESTED IMAGES</label>
+                            <div class="image-selection-grid" id="suggested-images-grid">
+                                <div class="loading-small">
+                                    <div class="spinner-small"></div>
+                                    <p>Loading...</p>
+                                </div>
+                            </div>
+                            <button onclick="loadMoreSuggestedImages()" class="btn btn-sm btn-secondary">Load More</button>
+                        </div>
+
+                        <!-- Original Post Image -->
+                        <div class="original-image-section" id="original-image-section" style="display: none;">
+                            <label class="section-label">ORIGINAL IMAGE</label>
+                            <div class="image-selection-grid" id="original-image-grid"></div>
+                        </div>
+
+                        <!-- Custom URL -->
+                        <div class="custom-url-section">
+                            <label class="section-label">CUSTOM URL</label>
+                            <div class="url-input-row">
+                                <input type="url" id="custom-image-url" class="input" placeholder="https://...">
+                                <button class="btn btn-secondary btn-sm" onclick="setCustomImageUrl()">Use</button>
+                            </div>
+                        </div>
+
+                        <!-- RSS Images -->
+                        <div class="available-images" id="available-images">
+                            <label class="section-label">RSS IMAGES</label>
+                            <div class="image-selection-grid" id="image-grid">
+                                <div class="loading-small">
+                                    <div class="spinner-small"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Post Actions Bar -->
+            <div class="post-actions-bar">
+                <div class="media-selection">
+                    <span class="selection-label">POST WITH:</span>
+                    <label class="media-option">
+                        <input type="radio" name="post-media" value="none" checked onchange="updateMediaSelection()">
+                        <span>Text Only</span>
+                    </label>
+                    <label class="media-option" id="media-option-image" style="opacity: 0.5;">
+                        <input type="radio" name="post-media" value="image" disabled onchange="updateMediaSelection()">
+                        <span>Image</span>
+                    </label>
+                    <label class="media-option" id="media-option-video" style="opacity: 0.5;">
+                        <input type="radio" name="post-media" value="video" disabled onchange="updateMediaSelection()">
+                        <span>Video</span>
+                    </label>
+                    <span id="media-selection-preview" class="media-preview-text"></span>
+                </div>
+                <div class="post-buttons">
+                    <a href="/" class="btn btn-secondary">Cancel</a>
+                    <div class="repost-dropdown">
+                        <button class="btn btn-secondary" onclick="toggleRepostMenu()" id="repost-btn">
+                            Repost
+                        </button>
+                        <div class="repost-menu" id="repost-menu" style="display: none;">
+                            <button onclick="repostOriginal(false)">Text Only</button>
+                            <button onclick="repostOriginal(true)">With Image</button>
+                        </div>
+                    </div>
+                    <button class="btn btn-secondary" onclick="schedulePost()" id="schedule-btn">Schedule</button>
+                    <button class="btn btn-primary" onclick="postToX()" id="post-x-btn" style="background: #000;">X</button>
+                    <button class="btn btn-primary" onclick="postToLinkedIn()" id="post-btn">LI</button>
+                    <button class="btn btn-primary" onclick="postToMetricool('instagram')" id="post-ig-btn" style="background: #E4405F;">IG</button>
+                    <button class="btn btn-primary" onclick="postToMetricool('tiktok')" id="post-tt-btn" style="background: #000;">TT</button>
+                    <button class="btn btn-primary" onclick="postToMetricool('youtube')" id="post-yt-btn" style="background: #FF0000;">YT</button>
+                    <button class="btn btn-primary" onclick="postToMetricool('facebook')" id="post-fb-btn" style="background: #1877F2;">FB</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Success Toast -->
+    <div class="toast" id="toast"></div>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}?v=8"></script>
+    <script>
+        // Load content on page load - from sessionStorage (instant!)
+        document.addEventListener('DOMContentLoaded', async function() {
+            const storedContent = sessionStorage.getItem('previewContent');
+
+            if (!storedContent) {
+                document.getElementById('loading-state').innerHTML = '<p>No content available. <a href="/">Go back</a></p>';
+                return;
+            }
+
+            try {
+                const content = JSON.parse(storedContent);
+                document.getElementById('loading-state').style.display = 'none';
+                document.getElementById('preview-content').style.display = 'block';
+                await loadPreviewContent(content);
+            } catch (error) {
+                document.getElementById('loading-state').innerHTML = `<p>Error loading content. <a href="/">Go back</a></p>`;
+            }
+        });
+
+        // Load preview content
+        async function loadPreviewContent(item) {
+            currentPreviewContent = item;
+            linkedinContent = null;
+            selectedImageUrl = item.image_url || null;
+
+            // Build original content
+            let originalHtml = '';
+            if (item.image_url) {
+                originalHtml += `<img src="${escapeHtml(item.image_url)}" class="original-image" alt="" onerror="this.style.display='none'">`;
+            }
+            if (item.title && item.title !== item.source) {
+                originalHtml += `<strong class="original-title">${escapeHtml(item.title)}</strong>`;
+            }
+            originalHtml += escapeHtml(item.text).replace(/\n/g, '<br>');
+            if (item.url) {
+                originalHtml += `<br><br><a href="${escapeHtml(item.url)}" target="_blank" class="source-link">View original</a>`;
+            }
+
+            document.getElementById('original-content').innerHTML = originalHtml;
+            document.getElementById('original-source').textContent = item.source;
+            document.getElementById('original-score').textContent = `${(item.score * 100).toFixed(0)}%`;
+
+            // Update image preview
+            updateSelectedImagePreview();
+            loadAvailableImages(item);
+            loadSuggestedImages();
+            showOriginalPostImage();
+
+            // Reset state
+            claudeContent = null;
+            chatgptContent = null;
+            selectedAIModel = 'claude';
+            generatedImages = [];
+            generatedVideos = [];
+
+            // Generate AI content
+            const linkedinContentClaude = document.getElementById('linkedin-content-claude');
+            try {
+                const response = await fetch('/api/rewrite', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ content: item, model: 'claude' })
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    linkedinContent = data.content;
+                    claudeContent = data.content;
+                    linkedinContentClaude.innerHTML = formatLinkedInContent(data.content);
+                    updateCharCount();
+                    document.getElementById('edit-toggle-btn').disabled = false;
+                } else {
+                    linkedinContentClaude.innerHTML = `<p class="error">Error: ${data.error}</p>`;
+                }
+            } catch (error) {
+                linkedinContentClaude.innerHTML = `<p class="error">Network error</p>`;
+            }
+        }
+    </script>
+</body>
+</html>

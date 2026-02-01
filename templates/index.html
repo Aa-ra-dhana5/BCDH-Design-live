@@ -3,41 +3,33 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Bryzant Content Management System</title>
+    <title>Bryzant CMS</title>
     <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=2">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=8">
 </head>
 <body>
     <!-- Header -->
     <header class="header">
         <div class="container">
             <div class="header-content">
-                <h1>Bryzant Music CMS</h1>
-                <p>Electronic Music News Dashboard</p>
+                <h1>Bryzant</h1>
+                <p>Content Management System</p>
                 <!-- Service Status Indicators -->
                 <div class="service-status" id="service-status">
-                    <span class="status-item" id="status-rss" title="RSS Feeds">📰 <span class="status-dot loading"></span></span>
-                    <span class="status-item" id="status-linkedin" title="LinkedIn">🔗 <span class="status-dot loading"></span></span>
-                    <span class="status-item" id="status-twitter" title="X">𝕏 <span class="status-dot loading"></span></span>
-                    <span class="status-item" id="status-veo" title="Google Veo">🎬 <span class="status-dot loading"></span></span>
+                    <span class="status-item" id="status-rss" title="RSS Feeds">RSS <span class="status-dot loading"></span></span>
+                    <span class="status-item" id="status-linkedin" title="LinkedIn">LI <span class="status-dot loading"></span></span>
+                    <span class="status-item" id="status-twitter" title="X">X <span class="status-dot loading"></span></span>
+                    <span class="status-item" id="status-veo" title="Google Veo">VEO <span class="status-dot loading"></span></span>
                 </div>
             </div>
             <div class="header-actions">
-                <a href="/calendar" class="btn btn-secondary">
-                    Calendar
-                </a>
-                <a href="/settings" class="btn btn-secondary">
-                    Settings
-                </a>
-                <button class="btn btn-secondary" onclick="refreshContent()">
-                    Refresh
-                </button>
-                <button class="btn btn-primary" onclick="showAddModal()">
-                    + Add Content
-                </button>
+                <a href="/calendar" class="btn btn-secondary">Calendar</a>
+                <a href="/settings" class="btn btn-secondary">Settings</a>
+                <button class="btn btn-secondary" onclick="refreshContent()">Refresh</button>
+                <button class="btn btn-primary" onclick="showAddModal()">Add</button>
             </div>
         </div>
     </header>
@@ -47,31 +39,27 @@
         <!-- Stats Section -->
         <div class="stats-grid">
             <div class="stat-card">
-                <div class="stat-icon">📊</div>
                 <div class="stat-info">
                     <h3 id="total-content">0</h3>
-                    <p>Available Content</p>
+                    <p>Content</p>
                 </div>
             </div>
             <div class="stat-card">
-                <div class="stat-icon">✅</div>
                 <div class="stat-info">
                     <h3 id="total-posts">0</h3>
-                    <p>Published Posts</p>
+                    <p>Published</p>
                 </div>
             </div>
             <div class="stat-card">
-                <div class="stat-icon">📈</div>
                 <div class="stat-info">
                     <h3 id="avg-score">0.0</h3>
-                    <p>Avg. Trending Score</p>
+                    <p>Score</p>
                 </div>
             </div>
             <div class="stat-card">
-                <div class="stat-icon">📅</div>
                 <div class="stat-info">
                     <h3 id="next-post">Tue, 09:00</h3>
-                    <p>Next Post</p>
+                    <p>Next</p>
                 </div>
             </div>
         </div>
@@ -79,22 +67,20 @@
         <!-- Filters -->
         <div class="filters">
             <button class="filter-btn active" onclick="filterContent('all')">All</button>
-            <button class="filter-btn" onclick="filterContent('rss')">📰 Music News</button>
-            <button class="filter-btn" onclick="filterContent('twitter')">𝕏 Music Posts</button>
-            <button class="filter-btn" onclick="filterContent('release')">🎵 Releases</button>
-            <button class="filter-btn" onclick="filterContent('event')">🎪 Events</button>
-            <button class="filter-btn" onclick="filterContent('chart')">📊 Charts</button>
-            <button class="filter-btn" onclick="filterContent('manual')">✍️ Manual</button>
-            <button class="filter-btn" onclick="filterContent('research')">🔬 Research</button>
-            <button class="filter-btn btn-fetch-x" onclick="fetchXContent()" id="fetch-x-btn" title="Load music posts from X">
-                🔄 Load X
-            </button>
-            <button class="filter-btn" onclick="showDeepResearchModal()" id="deep-research-btn" title="Start Music Research" style="background: linear-gradient(135deg, #7be3a2, #4285f4);">
-                🔍 Music Research
-            </button>
-            <button class="filter-btn" onclick="clearXPosts()" id="clear-x-btn" title="Clear all X posts" style="color: var(--danger);">
-                🗑️ Clear X
-            </button>
+            <button class="filter-btn" onclick="filterContent('rss')">News</button>
+            <button class="filter-btn" onclick="filterContent('twitter')">X Posts</button>
+            <button class="filter-btn" onclick="filterContent('release')">Releases</button>
+            <button class="filter-btn" onclick="filterContent('event')">Events</button>
+            <button class="filter-btn" onclick="filterContent('chart')">Charts</button>
+            <button class="filter-btn" onclick="filterContent('manual')">Manual</button>
+            <button class="filter-btn" onclick="filterContent('research')">Research</button>
+        </div>
+
+        <!-- Action Buttons Row -->
+        <div class="action-buttons-row">
+            <button class="btn btn-secondary" onclick="fetchXContent()" id="fetch-x-btn" title="Load posts from X">Load X Posts</button>
+            <button class="btn btn-secondary" onclick="showDeepResearchModal()" id="deep-research-btn" title="Start AI Research">Start Research</button>
+            <button class="btn btn-secondary" onclick="clearXPosts()" id="clear-x-btn" title="Clear X posts">Clear X</button>
         </div>
 
         <!-- Content Grid -->
@@ -143,7 +129,7 @@
     <div class="modal" id="preview-modal">
         <div class="modal-content modal-large">
             <div class="modal-header">
-                <h2>LinkedIn Post Preview</h2>
+                <h2>Post Preview</h2>
                 <button class="close-btn" onclick="closePreviewModal()">×</button>
             </div>
             <div class="modal-body">
@@ -160,9 +146,9 @@
                         </div>
                     </div>
 
-                    <!-- LinkedIn Version -->
+                    <!-- AI Rewritten Version -->
                     <div class="preview-section">
-                        <h3>✨ LinkedIn Version</h3>
+                        <h3>AI VERSION</h3>
 
                         <!-- AI Model Selector -->
                         <div class="ai-model-selector">
@@ -322,8 +308,8 @@
                             <label>Model</label>
                             <select id="image-model">
                                 <option value="dall-e-3" selected>DALL-E 3</option>
-                                <option value="nano-banana">Nano Banana (Google)</option>
-                                <option value="nano-banana-pro">Nano Banana Pro</option>
+                                <option value="imagen-3">Imagen 3 (Google)</option>
+                                <option value="imagen-3-fast">Imagen 3 Fast</option>
                             </select>
                         </div>
                         <div class="setting-group">
@@ -441,7 +427,7 @@
                     𝕏 Post
                 </button>
                 <button class="btn btn-success" onclick="postToLinkedIn()" id="post-btn">
-                    🔗 LinkedIn
+                    LI
                 </button>
             </div>
         </div>
@@ -486,6 +472,6 @@
     <!-- Success Toast -->
     <div class="toast" id="toast"></div>
 
-    <script src="{{ url_for('static', filename='js/app.js') }}?v=3"></script>
+    <script src="{{ url_for('static', filename='js/app.js') }}?v=8"></script>
 </body>
 </html>

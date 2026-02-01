@@ -93,7 +93,14 @@ music_accounts:
   - @timewaborofficial
 ```
 
-### 3. Web Scrapers
+### 3. Web Scrapers (via Apify)
+- Any website without RSS feed
+- Intelligent article extraction
+- Configurable scraping schedules
+- Types: news, blog, events, releases
+- Uses Apify Website Content Crawler actor
+
+**Legacy scrapers (if configured):**
 - 1001Tracklists trending
 - Beatport Top 100
 - Spotify Viral Charts (electronic)
@@ -136,7 +143,8 @@ music_accounts:
                           ▼
 ┌─────────────────────────────────────────────────────────────┐
 │                   DISTRIBUTION                               │
-│  LinkedIn │ Instagram │ Twitter │ Newsletter                │
+│  LinkedIn │ Twitter/X │ Instagram* │ YouTube* │ TikTok*     │
+│                        (* via Metricool API)                 │
 └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -148,7 +156,7 @@ music_accounts:
 Bryzant_Conent_Management_System/
 ├── main.py                    # Main orchestrator
 ├── main_free.py               # Free tier version
-├── web_interface.py           # Flask dashboard
+├── web_interface.py           # Flask dashboard (112KB)
 ├── config.yaml                # Full configuration
 ├── config_free.yaml           # Free tier configuration
 ├── .env                       # Secrets (API keys)
@@ -156,13 +164,15 @@ Bryzant_Conent_Management_System/
 ├── modules/
 │   ├── __init__.py            # Module init
 │   ├── linkedin_client.py     # LinkedIn posting
-│   ├── twitter_client.py      # Twitter/X API client
-│   ├── x_client.py            # Alternative X client
+│   ├── twitter_client.py      # Twitter/X API client (tweepy)
+│   ├── x_client.py            # Alternative X client (XDK)
 │   ├── content_processor.py   # AI rewriting (GPT-4/Claude)
 │   ├── database.py            # SQLite storage
 │   ├── rss_client.py          # RSS feed aggregation
 │   ├── veo_client.py          # Google Veo video generation
 │   ├── manual_input.py        # Manual content handling
+│   ├── metricool_client.py    # Instagram/YouTube/TikTok via Metricool API
+│   ├── apify_client.py        # Web scraping via Apify (no RSS needed)
 │   └── logger.py              # Centralized logging
 │
 ├── data/
@@ -355,6 +365,15 @@ TWITTER_BEARER_TOKEN=...
 # Google (optional - for Veo video generation)
 GOOGLE_API_KEY=...
 # or GEMINI_API_KEY=...
+
+# Metricool (optional - for Instagram/YouTube/TikTok posting)
+# Requires Metricool Advanced or Custom plan
+METRICOOL_API_TOKEN=...            # From app.metricool.com → Account Settings → API
+METRICOOL_USER_ID=...              # Found in URL: ?userId=XXXXX
+METRICOOL_BLOG_ID=...              # Found in URL: ?blogId=XXXXX
+
+# Apify (optional - for web scraping without RSS)
+APIFY_API_TOKEN=apify_api_...      # From console.apify.com → Settings → Integrations
 ```
 
 ---
@@ -414,7 +433,7 @@ GET  /                          # Main dashboard
 GET  /calendar                  # Content calendar
 GET  /settings                  # Configuration
 
-# API Endpoints
+# Content API
 GET  /api/content               # List collected content
 GET  /api/content/trending      # Get trending content
 POST /api/content/process       # Process content with AI
@@ -422,10 +441,40 @@ GET  /api/posts/scheduled       # Get scheduled posts
 POST /api/posts/schedule        # Schedule a post
 POST /api/posts/approve/{id}    # Approve post
 POST /api/posts/reject/{id}     # Reject post
+
+# Sources API
 GET  /api/sources               # List all sources
 POST /api/sources/rss           # Add RSS source
 POST /api/sources/twitter       # Add Twitter account
+GET  /api/feeds                 # Get RSS feeds
+POST /api/feeds                 # Add RSS feed
+DELETE /api/feeds               # Delete RSS feed
+
+# API Keys Management
+GET  /api/keys/status           # Check all API keys status (with masked values)
+POST /api/keys/save             # Save API keys to .env
+
+# Metricool Integration (Instagram/YouTube/TikTok)
+GET  /api/metricool/status      # Check Metricool connection
+GET  /api/metricool/best-times/{platform}  # Get best posting times
+POST /api/metricool/post        # Post via Metricool
+GET  /api/config/metricool      # Get Metricool config (masked)
+POST /api/config/metricool      # Save Metricool config
+POST /api/config/metricool/test # Test Metricool connection
+
+# Apify Integration (Web Scraping)
+GET  /api/apify/status          # Check Apify connection
+GET  /api/config/apify          # Get Apify config (masked)
+POST /api/config/apify          # Save Apify config
+POST /api/config/apify/test     # Test Apify connection
+GET  /api/website-sources       # List website sources
+POST /api/website-sources       # Add website source
+DELETE /api/website-sources/{id}  # Delete website source
+POST /api/website-sources/{id}/scrape  # Scrape website now
+
+# Statistics
 GET  /api/stats                 # Dashboard statistics
+GET  /api/status                # API connection status
 ```
 
 ---
@@ -466,14 +515,71 @@ GET  /api/stats                 # Dashboard statistics
 
 ## Current Features
 
-- **Multi-source content**: RSS feeds, Twitter/X, manual input
+- **Multi-source content**: RSS feeds, Twitter/X, manual input, web scraping (Apify)
 - **AI rewriting**: GPT-4 or Claude with Bryzant voice
 - **Image generation**: DALL-E integration
 - **Video generation**: Google Veo integration
-- **Multi-platform posting**: LinkedIn + Twitter/X
+- **Multi-platform posting**: LinkedIn, Twitter/X, Instagram, YouTube, TikTok (via Metricool)
 - **Web dashboard**: Full content management
 - **Content calendar**: Visual scheduling
 - **Manual approval**: Review before posting
+- **API key management**: In-app configuration with masked display
+
+---
+
+## Recent Updates (2026-02-02)
+
+### New Integrations
+
+**Metricool API** (`modules/metricool_client.py`)
+- Post to Instagram, YouTube, TikTok, Facebook via Metricool
+- Requires Metricool Advanced or Custom plan
+- Features:
+  - `schedule_post()` - Schedule posts with platform-specific options
+  - `post_now()` - Immediate posting
+  - `get_best_times()` - Optimal posting times per platform
+  - `get_analytics()` - Platform analytics
+  - Instagram types: FEED, REEL, STORY
+  - TikTok privacy settings
+  - YouTube Shorts support
+
+**Apify API** (`modules/apify_client.py`)
+- Web scraping for sites without RSS feeds
+- Features:
+  - `scrape_website()` - Extract articles from any website
+  - `extract_articles()` - Parse content with selectors
+  - `generate_rss_from_website()` - Create virtual RSS from pages
+  - Uses Website Content Crawler actor
+
+### Bug Fixes
+
+1. **Anthropic SDK 'proxies' error**
+   - Newer anthropic package rejects proxy environment variables
+   - Fixed: Uses explicit `httpx.Client()` as fallback
+   - Location: `modules/content_processor.py:164-180`
+
+2. **XDK 'api_key' error**
+   - X Development Kit changed parameter names
+   - Fixed: Tries `bearer_token`, `consumer_key/secret` patterns
+   - Location: `modules/x_client.py:38-60`
+
+3. **Apify endpoint error**
+   - Wrong endpoint `/user/me` → Fixed to `/users/me`
+   - Location: `modules/apify_client.py`
+
+4. **Environment file path issue**
+   - `update_env_file()` used relative path
+   - Fixed: Now uses `Path(__file__).parent / '.env'`
+   - Location: `web_interface.py:2867`
+
+### UI Improvements
+
+1. **Post Review Modal** - Original content now fully scrollable
+   - `max-height: calc(70vh - 100px)` with `overflow-y: auto`
+
+2. **Settings Page** - Clickable API configuration
+   - Metricool/Apify modals with test connection
+   - Unified API keys management with "Save All"
 
 ---
 

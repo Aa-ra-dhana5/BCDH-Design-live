@@ -38,13 +38,26 @@ class XClient:
         if not XDK_AVAILABLE:
             raise ImportError("XDK not installed. Run: pip install xdk")
 
-        # Initialize XDK client
-        self.client = XDKClient(
-            api_key=api_key,
-            api_secret=api_secret,
-            access_token=access_token,
-            access_token_secret=access_token_secret
-        )
+        # Initialize XDK client - try different parameter patterns for compatibility
+        try:
+            # Try newer XDK with bearer_token
+            self.client = XDKClient(
+                bearer_token=config.get('bearer_token') if config else None,
+                consumer_key=api_key,
+                consumer_secret=api_secret,
+                access_token=access_token,
+                access_token_secret=access_token_secret
+            )
+        except TypeError:
+            try:
+                # Try with just bearer token
+                bearer = config.get('bearer_token') if config else None
+                if bearer:
+                    self.client = XDKClient(bearer_token=bearer)
+                else:
+                    raise ValueError("No valid authentication method for XDK")
+            except Exception as e:
+                raise ValueError(f"XDK initialization failed: {e}")
 
         logger.info("X client initialized with XDK")
 

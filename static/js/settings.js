@@ -43,13 +43,18 @@ const RECOMMENDED_FEEDS = {
 };
 
 // Initialize page
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', async function() {
     loadCurrentFeeds();
     loadXKeywords();
     loadSettings();
     loadXSettings();
-    checkAPIStatus();
     renderRecommendedFeeds();
+    checkMetricoolStatus();
+    checkApifyStatus();
+    loadWebsiteSources();
+
+    // Load API keys last - this is the authoritative source for all API status badges
+    await loadApiKeys();
 
     // Range input value display
     const rangeInput = document.getElementById('min-score');
@@ -577,6 +582,24 @@ async function checkAPIStatus() {
     } catch (error) {
         console.error('Error checking API status:', error);
     }
+
+    // Check Metricool status
+    try {
+        const metricoolResponse = await fetch('/api/metricool/status');
+        const metricoolData = await metricoolResponse.json();
+        updateAPIBadge('metricool-api-status', metricoolData.connected);
+    } catch (error) {
+        updateAPIBadge('metricool-api-status', false);
+    }
+
+    // Check Apify status
+    try {
+        const apifyResponse = await fetch('/api/apify/status');
+        const apifyData = await apifyResponse.json();
+        updateAPIBadge('apify-api-status', apifyData.connected);
+    } catch (error) {
+        updateAPIBadge('apify-api-status', false);
+    }
 }
 
 function updateAPIBadge(elementId, connected) {
@@ -633,7 +656,7 @@ document.addEventListener('keypress', function(e) {
 function loadDefaultPrompts() {
     // Load from localStorage
     const imagePrompt = localStorage.getItem('defaultImagePrompt') ||
-        'Professional, high quality image for electronic music industry. Vibrant colors, modern aesthetic, DJ/club atmosphere, suitable for LinkedIn.';
+        'Professional, high quality image for electronic music industry. Vibrant colors, modern aesthetic, DJ/club atmosphere, suitable for social media.';
     const videoPrompt = localStorage.getItem('defaultVideoPrompt') ||
         'Cinematic footage of electronic music scene - club atmosphere, DJ performance, festival vibes. Smooth camera movement, professional lighting, 4K quality.';
     const aiModel = localStorage.getItem('defaultAIModel') || 'claude';
@@ -688,3 +711,582 @@ async function savePromptsToServer(imagePrompt, videoPrompt, aiModel) {
 document.addEventListener('DOMContentLoaded', function() {
     loadDefaultPrompts();
 });
+
+// =====================
+// METRICOOL FUNCTIONS
+// =====================
+
+let metricoolConnected = false;
+
+async function checkMetricoolStatus() {
+    const indicator = document.getElementById('metricool-indicator');
+    if (!indicator) return;
+
+    try {
+        const response = await fetch('/api/metricool/status');
+        const data = await response.json();
+
+        if (data.connected) {
+            indicator.textContent = 'Connected';
+            indicator.classList.remove('loading', 'disconnected');
+            indicator.classList.add('connected');
+            metricoolConnected = true;
+        } else {
+            indicator.textContent = 'Not configured';
+            indicator.classList.remove('loading', 'connected');
+            indicator.classList.add('disconnected');
+            metricoolConnected = false;
+        }
+    } catch (error) {
+        indicator.textContent = 'Error';
+        indicator.classList.remove('loading', 'connected');
+        indicator.classList.add('disconnected');
+        metricoolConnected = false;
+    }
+}
+
+async function testMetricoolConnection() {
+    const indicator = document.getElementById('metricool-indicator');
+    indicator.textContent = 'Testing...';
+    indicator.classList.add('loading');
+
+    try {
+        const response = await fetch('/api/metricool/status');
+        const data = await response.json();
+
+        if (data.connected) {
+            showToast('Metricool connected successfully!', 'success');
+            indicator.textContent = 'Connected';
+            indicator.classList.remove('loading', 'disconnected');
+            indicator.classList.add('connected');
+        } else {
+            showToast('Metricool not configured: ' + (data.error || 'Check API credentials'), 'error');
+            indicator.textContent = 'Not connected';
+            indicator.classList.remove('loading', 'connected');
+            indicator.classList.add('disconnected');
+        }
+    } catch (error) {
+        showToast('Connection error: ' + error.message, 'error');
+        indicator.textContent = 'Error';
+        indicator.classList.remove('loading', 'connected');
+        indicator.classList.add('disconnected');
+    }
+}
+
+async function showMetricoolBestTimes() {
+    if (!metricoolConnected) {
+        showToast('Metricool not connected', 'error');
+        return;
+    }
+
+    try {
+        const response = await fetch('/api/metricool/best-times/instagram');
+        const data = await response.json();
+
+        if (data.success) {
+            showToast('Best times loaded - check console for details', 'success');
+            console.log('Best posting times:', data);
+        } else {
+            showToast('Could not load best times', 'error');
+        }
+    } catch (error) {
+        showToast('Error loading best times', 'error');
+    }
+}
+
+function getSelectedMetricoolPlatforms() {
+    const platforms = [];
+    if (document.getElementById('metricool-instagram')?.checked) platforms.push('instagram');
+    if (document.getElementById('metricool-tiktok')?.checked) platforms.push('tiktok');
+    if (document.getElementById('metricool-youtube')?.checked) platforms.push('youtube');
+    return platforms;
+}
+
+function getMetricoolInstaType() {
+    return document.getElementById('metricool-insta-type')?.value || 'FEED';
+}
+
+// =====================
+// APIFY / WEBSITE SOURCES FUNCTIONS
+// =====================
+
+let apifyConnected = false;
+let websiteSources = [];
+
+async function checkApifyStatus() {
+    const indicator = document.getElementById('apify-indicator');
+    if (!indicator) return;
+
+    try {
+        const response = await fetch('/api/apify/status');
+        const data = await response.json();
+
+        if (data.connected) {
+            indicator.textContent = `Connected (${data.username || 'user'})`;
+            indicator.classList.remove('loading', 'disconnected');
+            indicator.classList.add('connected');
+            apifyConnected = true;
+        } else {
+            indicator.textContent = 'Not configured';
+            indicator.classList.remove('loading', 'connected');
+            indicator.classList.add('disconnected');
+            apifyConnected = false;
+        }
+    } catch (error) {
+        indicator.textContent = 'Error';
+        indicator.classList.remove('loading', 'connected');
+        indicator.classList.add('disconnected');
+        apifyConnected = false;
+    }
+}
+
+async function loadWebsiteSources() {
+    const container = document.getElementById('website-sources-list');
+    if (!container) return;
+
+    try {
+        const response = await fetch('/api/website-sources');
+        const data = await response.json();
+
+        if (data.success) {
+            websiteSources = data.sources || [];
+            renderWebsiteSources();
+        } else {
+            container.innerHTML = '<p class="no-feeds">Could not load sources</p>';
+        }
+    } catch (error) {
+        container.innerHTML = '<p class="no-feeds">Error loading sources</p>';
+    }
+}
+
+function renderWebsiteSources() {
+    const container = document.getElementById('website-sources-list');
+
+    if (websiteSources.length === 0) {
+        container.innerHTML = `
+            <div class="no-feeds">
+                <p>No website sources configured.</p>
+                <p>Add websites to scrape for content without RSS.</p>
+            </div>
+        `;
+        return;
+    }
+
+    container.innerHTML = websiteSources.map(source => `
+        <div class="feed-item">
+            <div class="feed-info">
+                <div class="feed-name">${escapeHtml(source.name)}</div>
+                <div class="feed-url">${escapeHtml(source.url)}</div>
+                <div class="feed-meta">
+                    <span class="feed-category">${source.type}</span>
+                    <span class="feed-schedule">${source.schedule}</span>
+                    ${source.last_scraped ? `<span>Last: ${new Date(source.last_scraped).toLocaleDateString()}</span>` : ''}
+                </div>
+            </div>
+            <div class="feed-actions">
+                <button class="btn btn-small" onclick="scrapeWebsiteSource('${source.id}')">Scrape Now</button>
+                <button class="btn btn-small btn-danger" onclick="deleteWebsiteSource('${source.id}')">Delete</button>
+            </div>
+        </div>
+    `).join('');
+}
+
+function showAddWebsiteModal() {
+    document.getElementById('add-website-modal').classList.add('active');
+    document.getElementById('website-name').value = '';
+    document.getElementById('website-url').value = '';
+    document.getElementById('website-name').focus();
+}
+
+function closeAddWebsiteModal() {
+    document.getElementById('add-website-modal').classList.remove('active');
+}
+
+async function addNewWebsite() {
+    const name = document.getElementById('website-name').value.trim();
+    const url = document.getElementById('website-url').value.trim();
+    const type = document.getElementById('website-type').value;
+    const schedule = document.getElementById('website-schedule').value;
+
+    if (!url) {
+        showToast('Please enter a URL', 'error');
+        return;
+    }
+
+    try {
+        const response = await fetch('/api/website-sources', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url, name: name || url, type, schedule })
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            showToast('Website source added!', 'success');
+            closeAddWebsiteModal();
+            loadWebsiteSources();
+        } else {
+            showToast(data.error || 'Failed to add source', 'error');
+        }
+    } catch (error) {
+        showToast('Error adding source', 'error');
+    }
+}
+
+async function deleteWebsiteSource(sourceId) {
+    if (!confirm('Delete this website source?')) return;
+
+    try {
+        const response = await fetch(`/api/website-sources/${sourceId}`, {
+            method: 'DELETE'
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            showToast('Source deleted', 'success');
+            loadWebsiteSources();
+        } else {
+            showToast('Failed to delete', 'error');
+        }
+    } catch (error) {
+        showToast('Error deleting source', 'error');
+    }
+}
+
+async function scrapeWebsiteSource(sourceId) {
+    if (!apifyConnected) {
+        showToast('Apify not configured', 'error');
+        return;
+    }
+
+    showToast('Starting scrape...', 'info');
+
+    try {
+        const response = await fetch(`/api/website-sources/${sourceId}/scrape`, {
+            method: 'POST'
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            showToast(`Scraped ${data.items_found} items, added ${data.items_added} to queue`, 'success');
+            loadWebsiteSources();
+        } else {
+            showToast(data.error || 'Scrape failed', 'error');
+        }
+    } catch (error) {
+        showToast('Scrape error: ' + error.message, 'error');
+    }
+}
+
+// =====================
+// METRICOOL CONFIG MODAL
+// =====================
+
+function showMetricoolConfigModal() {
+    document.getElementById('metricool-config-modal').classList.add('active');
+    loadMetricoolConfig();
+}
+
+function closeMetricoolConfigModal() {
+    document.getElementById('metricool-config-modal').classList.remove('active');
+}
+
+async function loadMetricoolConfig() {
+    try {
+        const response = await fetch('/api/config/metricool');
+        const data = await response.json();
+        if (data.success && data.config) {
+            document.getElementById('metricool-token').value = data.config.token || '';
+            document.getElementById('metricool-user-id').value = data.config.user_id || '';
+            document.getElementById('metricool-blog-id').value = data.config.blog_id || '';
+        }
+    } catch (error) {
+        // Config not loaded yet, that's fine
+    }
+}
+
+async function saveMetricoolConfig() {
+    const token = document.getElementById('metricool-token').value.trim();
+    const userId = document.getElementById('metricool-user-id').value.trim();
+    const blogId = document.getElementById('metricool-blog-id').value.trim();
+
+    if (!token) {
+        showToast('API Token is required', 'error');
+        return;
+    }
+
+    try {
+        const response = await fetch('/api/config/metricool', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token, user_id: userId, blog_id: blogId })
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            showToast('Metricool connected!', 'success');
+            closeMetricoolConfigModal();
+            // Wait a moment then refresh status
+            setTimeout(() => {
+                checkAPIStatus();
+                checkMetricoolStatus();
+            }, 500);
+        } else {
+            showToast(data.error || 'Failed to save', 'error');
+        }
+    } catch (error) {
+        showToast('Error saving config', 'error');
+    }
+}
+
+async function testMetricoolConfig() {
+    const token = document.getElementById('metricool-token').value.trim();
+    const userId = document.getElementById('metricool-user-id').value.trim();
+    const blogId = document.getElementById('metricool-blog-id').value.trim();
+
+    if (!token) {
+        showToast('Enter API Token first', 'error');
+        return;
+    }
+
+    showToast('Testing connection...', 'info');
+
+    try {
+        const response = await fetch('/api/config/metricool/test', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token, user_id: userId, blog_id: blogId })
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            showToast('Connection successful!', 'success');
+        } else {
+            showToast('Connection failed: ' + (data.error || 'Check credentials'), 'error');
+        }
+    } catch (error) {
+        showToast('Test failed: ' + error.message, 'error');
+    }
+}
+
+// =====================
+// APIFY CONFIG MODAL
+// =====================
+
+function showApifyConfigModal() {
+    document.getElementById('apify-config-modal').classList.add('active');
+    loadApifyConfig();
+}
+
+function closeApifyConfigModal() {
+    document.getElementById('apify-config-modal').classList.remove('active');
+}
+
+async function loadApifyConfig() {
+    try {
+        const response = await fetch('/api/config/apify');
+        const data = await response.json();
+        if (data.success && data.config) {
+            document.getElementById('apify-token').value = data.config.token || '';
+        }
+    } catch (error) {
+        // Config not loaded yet
+    }
+}
+
+async function saveApifyConfig() {
+    const token = document.getElementById('apify-token').value.trim();
+
+    if (!token) {
+        showToast('API Token is required', 'error');
+        return;
+    }
+
+    console.log('[Apify] Saving config...');
+
+    try {
+        const response = await fetch('/api/config/apify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token })
+        });
+
+        const data = await response.json();
+        console.log('[Apify] Save response:', data);
+
+        if (data.success) {
+            showToast('Apify connected!', 'success');
+            closeApifyConfigModal();
+            // Wait a moment then refresh status
+            setTimeout(async () => {
+                console.log('[Apify] Checking status...');
+                const statusResp = await fetch('/api/apify/status');
+                const statusData = await statusResp.json();
+                console.log('[Apify] Status response:', statusData);
+                checkAPIStatus();
+                checkApifyStatus();
+            }, 500);
+        } else {
+            showToast(data.error || 'Failed to save', 'error');
+        }
+    } catch (error) {
+        console.error('[Apify] Save error:', error);
+        showToast('Error saving config', 'error');
+    }
+}
+
+async function testApifyConfig() {
+    const token = document.getElementById('apify-token').value.trim();
+
+    if (!token) {
+        showToast('Enter API Token first', 'error');
+        return;
+    }
+
+    showToast('Testing connection...', 'info');
+
+    try {
+        const response = await fetch('/api/config/apify/test', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token })
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            showToast(`Connected as: ${data.username || 'user'}`, 'success');
+        } else {
+            showToast('Connection failed: ' + (data.error || 'Invalid token'), 'error');
+        }
+    } catch (error) {
+        showToast('Test failed: ' + error.message, 'error');
+    }
+}
+
+// =====================
+// API KEYS MANAGEMENT
+// =====================
+
+async function loadApiKeys() {
+    try {
+        const response = await fetch('/api/keys/status');
+        const data = await response.json();
+
+        if (data.success) {
+            // Update status badges for all services
+            updateAPIBadge('openai-status', data.openai);
+            updateAPIBadge('anthropic-status', data.anthropic);
+            updateAPIBadge('veo-status', data.google);
+            updateAPIBadge('linkedin-status', data.linkedin);
+            updateAPIBadge('x-status', data.twitter);
+            updateAPIBadge('unsplash-status', data.unsplash);
+            updateAPIBadge('pexels-status', data.pexels);
+            updateAPIBadge('pixabay-status', data.pixabay);
+            updateAPIBadge('replicate-status', data.replicate);
+            updateAPIBadge('metricool-status', data.metricool);
+            updateAPIBadge('apify-status', data.apify);
+
+            // Fill in masked values to show keys are configured
+            if (data.values) {
+                const fieldMap = {
+                    'openai': 'api-openai',
+                    'anthropic': 'api-anthropic',
+                    'google': 'api-google',
+                    'linkedin_client_id': 'api-linkedin-client-id',
+                    'linkedin_client_secret': 'api-linkedin-client-secret',
+                    'linkedin_access_token': 'api-linkedin-access-token',
+                    'twitter_api_key': 'api-twitter-key',
+                    'twitter_api_secret': 'api-twitter-secret',
+                    'twitter_access_token': 'api-twitter-access-token',
+                    'twitter_access_secret': 'api-twitter-access-secret',
+                    'twitter_bearer': 'api-twitter-bearer',
+                    'unsplash': 'api-unsplash',
+                    'pexels': 'api-pexels',
+                    'pixabay': 'api-pixabay',
+                    'replicate': 'api-replicate'
+                };
+
+                for (const [key, fieldId] of Object.entries(fieldMap)) {
+                    const el = document.getElementById(fieldId);
+                    if (el && data.values[key]) {
+                        el.placeholder = data.values[key] + ' (configured)';
+                        el.classList.add('has-value');
+                    }
+                }
+            }
+        }
+    } catch (error) {
+        console.error('Error loading API keys status:', error);
+    }
+}
+
+async function saveAllApiKeys() {
+    const keys = {
+        // AI Services
+        openai: document.getElementById('api-openai')?.value.trim(),
+        anthropic: document.getElementById('api-anthropic')?.value.trim(),
+        google: document.getElementById('api-google')?.value.trim(),
+
+        // LinkedIn
+        linkedin_client_id: document.getElementById('api-linkedin-client-id')?.value.trim(),
+        linkedin_client_secret: document.getElementById('api-linkedin-client-secret')?.value.trim(),
+        linkedin_access_token: document.getElementById('api-linkedin-access-token')?.value.trim(),
+
+        // X/Twitter
+        twitter_api_key: document.getElementById('api-twitter-key')?.value.trim(),
+        twitter_api_secret: document.getElementById('api-twitter-secret')?.value.trim(),
+        twitter_access_token: document.getElementById('api-twitter-access-token')?.value.trim(),
+        twitter_access_secret: document.getElementById('api-twitter-access-secret')?.value.trim(),
+        twitter_bearer: document.getElementById('api-twitter-bearer')?.value.trim(),
+
+        // Image Services
+        unsplash: document.getElementById('api-unsplash')?.value.trim(),
+        pexels: document.getElementById('api-pexels')?.value.trim(),
+        pixabay: document.getElementById('api-pixabay')?.value.trim(),
+
+        // Utilities
+        replicate: document.getElementById('api-replicate')?.value.trim()
+    };
+
+    // Only include non-empty values
+    const filteredKeys = {};
+    for (const [key, value] of Object.entries(keys)) {
+        if (value) {
+            filteredKeys[key] = value;
+        }
+    }
+
+    if (Object.keys(filteredKeys).length === 0) {
+        showToast('No API keys to save', 'error');
+        return;
+    }
+
+    try {
+        const response = await fetch('/api/keys/save', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(filteredKeys)
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            showToast(`Saved ${data.count} API keys`, 'success');
+            // Refresh status
+            setTimeout(() => {
+                checkAPIStatus();
+                loadApiKeys();
+            }, 500);
+        } else {
+            showToast(data.error || 'Failed to save', 'error');
+        }
+    } catch (error) {
+        showToast('Error saving API keys: ' + error.message, 'error');
+    }
+}

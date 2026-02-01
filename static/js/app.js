@@ -1,4 +1,4 @@
-// LinkedIn Automation - Web Interface JavaScript
+// Bryzant CMS - Web Interface JavaScript
 
 let currentContent = [];
 let currentFilter = 'all';
@@ -36,7 +36,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (btn) {
             const index = parseInt(btn.dataset.index, 10);
             if (!isNaN(index) && currentContent[index]) {
-                previewContent(currentContent[index]);
+                previewContent(currentContent[index], index);
             }
         }
     });
@@ -92,25 +92,25 @@ function renderContent() {
         const actualIndex = currentContent.indexOf(item);
         // Determine badge type and text
         let badgeType = item.type === 'x' ? 'twitter' : item.type;
-        let badgeText = '✍️ Manual';
+        let badgeText = 'Manual';
         if (item.type === 'rss') {
             // Show category for RSS content
             if (item.category === 'release') {
                 badgeType = 'release';
-                badgeText = '🎵 Release';
+                badgeText = 'Release';
             } else if (item.category === 'event') {
                 badgeType = 'event';
-                badgeText = '🎪 Event';
+                badgeText = 'Event';
             } else if (item.category === 'chart') {
                 badgeType = 'chart';
-                badgeText = '📊 Chart';
+                badgeText = 'Chart';
             } else {
-                badgeText = '📰 Music News';
+                badgeText = 'News';
             }
         } else if (item.type === 'x' || item.type === 'twitter') {
-            badgeText = '𝕏 Post';
+            badgeText = 'X Post';
         } else if (item.type === 'research') {
-            badgeText = '🔬 Research';
+            badgeText = 'Research';
         }
         return `
         <div class="content-card">
@@ -128,23 +128,19 @@ function renderContent() {
             <div class="content-text">${escapeHtml(item.text)}</div>
 
             <div class="content-meta">
-                <span>📅 ${formatDate(item.created_at)}</span>
-                <span class="content-score">
-                    ⭐ ${(item.score * 100).toFixed(0)}%
-                </span>
+                <span>${formatDate(item.created_at)}</span>
+                <span class="content-score">${(item.score * 100).toFixed(0)}%</span>
             </div>
 
             ${item.url ? `
                 <div style="margin-top: 12px;">
-                    <a href="${escapeHtml(item.url)}" target="_blank" style="color: var(--primary); text-decoration: none; font-size: 13px;">
-                        🔗 Open source
-                    </a>
+                    <a href="${escapeHtml(item.url)}" target="_blank" class="source-link">Source</a>
                 </div>
             ` : ''}
 
             <div class="content-actions">
                 <button class="btn-small btn-preview" data-index="${actualIndex}">
-                    👁️ Preview & Post
+                    Preview
                 </button>
             </div>
         </div>
@@ -196,8 +192,16 @@ async function loadConfig() {
     }
 }
 
-// Preview content
-async function previewContent(item) {
+// Preview content - navigate to preview page or open modal
+async function previewContent(item, index) {
+    // If on index page, store content in sessionStorage and navigate to preview
+    if (window.location.pathname === '/') {
+        // Store the item in sessionStorage so preview page loads instantly
+        sessionStorage.setItem('previewContent', JSON.stringify(item));
+        window.location.href = `/preview`;
+        return;
+    }
+
     currentPreviewContent = item;
     linkedinContent = null;
     selectedImageUrl = item.image_url || null;  // Set initial image
@@ -479,6 +483,76 @@ async function postToLinkedIn() {
     }
 
     await postContent(linkedinContent, 'post-btn', '🚀 Post Now');
+}
+
+// Post to Metricool platforms (Instagram, TikTok, YouTube, Facebook)
+async function postToMetricool(platform) {
+    const content = linkedinContent || (currentPreviewContent ? currentPreviewContent.text : null);
+    if (!content) {
+        showToast('No content to post', 'error');
+        return;
+    }
+
+    const platformNames = {
+        'instagram': { name: 'Instagram', btn: 'post-ig-btn', label: 'IG' },
+        'tiktok': { name: 'TikTok', btn: 'post-tt-btn', label: 'TT' },
+        'youtube': { name: 'YouTube', btn: 'post-yt-btn', label: 'YT' },
+        'facebook': { name: 'Facebook', btn: 'post-fb-btn', label: 'FB' }
+    };
+
+    const platformInfo = platformNames[platform];
+    if (!platformInfo) {
+        showToast('Unknown platform', 'error');
+        return;
+    }
+
+    const btn = document.getElementById(platformInfo.btn);
+    btn.disabled = true;
+    btn.textContent = '...';
+
+    try {
+        // Build post data based on selected media type
+        const postData = {
+            content: content,
+            platforms: [platform]
+        };
+
+        // Add media based on user's selection
+        const selectedMedia = getSelectedMediaForPost();
+        if (selectedMedia.type === 'image' && selectedMedia.url) {
+            postData.media_url = selectedMedia.url;
+        } else if (selectedMedia.type === 'video' && selectedMedia.url) {
+            postData.media_url = selectedMedia.url;
+        }
+
+        // Platform-specific options
+        if (platform === 'instagram') {
+            postData.instagram_type = selectedMedia.type === 'video' ? 'REEL' : 'FEED';
+        }
+        if (platform === 'youtube') {
+            postData.youtube_short = true;
+            postData.youtube_title = currentPreviewContent?.title || content.substring(0, 100);
+        }
+
+        const response = await fetch('/api/metricool/post', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(postData)
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            showToast(`✅ Posted to ${platformInfo.name}!`, 'success');
+        } else {
+            showToast(`❌ ${platformInfo.name}: ${data.error}`, 'error');
+        }
+    } catch (error) {
+        showToast(`❌ Network error: ${error.message}`, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = platformInfo.label;
+    }
 }
 
 // Repost original content without AI rewriting
@@ -1579,7 +1653,12 @@ async function loadSuggestedImages(loadMore = false) {
                     <div class="image-selection-item" onclick="selectSuggestedImage('${escapeHtml(img.url)}')" title="${escapeHtml(img.title || '')}">
                         <img src="${escapeHtml(img.thumb || img.url)}" alt="${escapeHtml(img.title || 'Suggested image')}" loading="lazy">
                         <span class="select-badge">✓</span>
-                        <span class="image-source">${escapeHtml(img.source || '')}</span>
+                        ${img.source === 'Unsplash' ? `
+                            <div class="image-attribution">
+                                Photo by <a href="${escapeHtml(img.author_url || '#')}?utm_source=bryzant&utm_medium=referral" target="_blank" onclick="event.stopPropagation()">${escapeHtml(img.author || 'Unknown')}</a>
+                                on <a href="https://unsplash.com/?utm_source=bryzant&utm_medium=referral" target="_blank" onclick="event.stopPropagation()">Unsplash</a>
+                            </div>
+                        ` : `<span class="image-source">${escapeHtml(img.source || '')}</span>`}
                     </div>
                 `).join('');
                 grid.insertAdjacentHTML('beforeend', newHtml);
@@ -1620,8 +1699,14 @@ function extractKeywords(text) {
 function renderImageGrid(container, images) {
     container.innerHTML = images.map((img, idx) => `
         <div class="image-selection-item" onclick="selectSuggestedImage('${escapeHtml(img.url)}')" title="${escapeHtml(img.title || '')}">
-            <img src="${escapeHtml(img.url)}" alt="${escapeHtml(img.title || 'Suggested image')}" onerror="this.parentElement.style.display='none'">
+            <img src="${escapeHtml(img.thumb || img.url)}" alt="${escapeHtml(img.title || 'Suggested image')}" onerror="this.parentElement.style.display='none'">
             <span class="select-badge">✓</span>
+            ${img.source === 'Unsplash' ? `
+                <div class="image-attribution">
+                    Photo by <a href="${escapeHtml(img.author_url || '#')}?utm_source=bryzant&utm_medium=referral" target="_blank" onclick="event.stopPropagation()">${escapeHtml(img.author || 'Unknown')}</a>
+                    on <a href="https://unsplash.com/?utm_source=bryzant&utm_medium=referral" target="_blank" onclick="event.stopPropagation()">Unsplash</a>
+                </div>
+            ` : (img.source ? `<span class="image-source">${escapeHtml(img.source)}</span>` : '')}
         </div>
     `).join('');
 }
@@ -1636,7 +1721,27 @@ function selectSuggestedImage(url) {
     });
     event.currentTarget.classList.add('selected');
 
+    // Trigger Unsplash download if this is an Unsplash image (required by API guidelines)
+    const selectedImage = suggestedImages.find(img => img.url === url);
+    if (selectedImage && selectedImage.source === 'Unsplash' && selectedImage.download_location) {
+        triggerUnsplashDownload(selectedImage.download_location);
+    }
+
     showToast('Image selected', 'success');
+}
+
+async function triggerUnsplashDownload(downloadLocation) {
+    // Required by Unsplash API guidelines - tracks usage for photographers
+    try {
+        await fetch('/api/unsplash/download', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ download_location: downloadLocation })
+        });
+        console.log('Unsplash download triggered');
+    } catch (e) {
+        console.warn('Failed to trigger Unsplash download:', e);
+    }
 }
 
 // ============================================
@@ -1788,7 +1893,7 @@ async function generateImagePromptFromContent() {
 function loadDefaultImagePrompt() {
     const promptEl = document.getElementById('image-prompt');
     const defaultPrompt = localStorage.getItem('defaultImagePrompt') ||
-        'Professional, modern, high quality image suitable for LinkedIn';
+        'Professional, modern, high quality image suitable for social media';
     promptEl.value = defaultPrompt;
 }
 

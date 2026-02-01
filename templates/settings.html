@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Settings - Bryzant Music CMS</title>
+    <title>Settings - Bryzant</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/settings.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=8">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/settings.css') }}?v=8">
 </head>
 <body>
     <!-- Header -->
@@ -32,9 +32,7 @@
         <section class="settings-section">
             <div class="section-header">
                 <h2>X Search Keywords</h2>
-                <button class="btn btn-primary" onclick="showAddKeywordModal()">
-                    + Add Keyword
-                </button>
+                <button class="btn btn-primary" onclick="showAddKeywordModal()">Add</button>
             </div>
 
             <p class="section-description">
@@ -53,9 +51,7 @@
         <section class="settings-section">
             <div class="section-header">
                 <h2>RSS Feeds</h2>
-                <button class="btn btn-primary" onclick="showAddFeedModal()">
-                    + Add Feed
-                </button>
+                <button class="btn btn-primary" onclick="showAddFeedModal()">Add</button>
             </div>
 
             <p class="section-description">
@@ -68,6 +64,80 @@
                     <p>Loading feeds...</p>
                 </div>
             </div>
+        </section>
+
+        <!-- Website Sources Section (Apify) -->
+        <section class="settings-section">
+            <div class="section-header">
+                <h2>Website Sources</h2>
+                <button class="btn btn-primary" onclick="showAddWebsiteModal()">Add Website</button>
+            </div>
+
+            <p class="section-description">
+                Add any website to scrape for content (no RSS required). Uses Apify for intelligent article extraction.
+            </p>
+
+            <div class="apify-status" id="apify-status">
+                <span class="status-label">Apify:</span>
+                <span class="status-indicator loading" id="apify-indicator">Checking...</span>
+            </div>
+
+            <div class="website-sources-list" id="website-sources-list">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    <p>Loading sources...</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Metricool Section -->
+        <section class="settings-section">
+            <div class="section-header">
+                <h2>Metricool (Instagram/YouTube/TikTok)</h2>
+            </div>
+
+            <p class="section-description">
+                Post to Instagram, YouTube, and TikTok via Metricool. Requires Metricool Advanced plan.
+            </p>
+
+            <div class="metricool-status" id="metricool-status">
+                <span class="status-label">Status:</span>
+                <span class="status-indicator loading" id="metricool-indicator">Checking...</span>
+            </div>
+
+            <div class="metricool-actions" style="margin-top: 16px;">
+                <button class="btn btn-secondary" onclick="testMetricoolConnection()">Test Connection</button>
+                <button class="btn btn-secondary" onclick="showMetricoolBestTimes()">Best Post Times</button>
+            </div>
+
+            <div class="settings-form" style="margin-top: 20px;">
+                <div class="form-row">
+                    <label>Default Platforms</label>
+                    <div class="checkbox-group">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="metricool-instagram" checked> Instagram
+                        </label>
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="metricool-tiktok"> TikTok
+                        </label>
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="metricool-youtube"> YouTube
+                        </label>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <label>Instagram Post Type</label>
+                    <select id="metricool-insta-type" class="input">
+                        <option value="FEED">Feed Post</option>
+                        <option value="REEL">Reel</option>
+                        <option value="STORY">Story</option>
+                    </select>
+                </div>
+            </div>
+
+            <p class="section-description" style="margin-top: 16px;">
+                Configure API credentials in .env: METRICOOL_API_TOKEN, METRICOOL_USER_ID, METRICOOL_BLOG_ID
+            </p>
         </section>
 
         <!-- Recommended Feeds Section -->
@@ -215,37 +285,179 @@
             </div>
         </section>
 
-        <!-- API Keys Status -->
+        <!-- API Keys Configuration -->
         <section class="settings-section">
             <div class="section-header">
-                <h2>API Status</h2>
+                <h2>API Configuration</h2>
+                <button class="btn btn-primary" onclick="saveAllApiKeys()">Save All</button>
             </div>
 
-            <div class="api-status" id="api-status">
-                <div class="api-item">
-                    <span class="api-name">OpenAI (ChatGPT & DALL-E)</span>
-                    <span class="api-badge" id="openai-status">Checking...</span>
+            <p class="section-description">
+                Configure your API keys below. Keys are stored securely in the .env file.
+            </p>
+
+            <!-- AI Services -->
+            <div class="api-group">
+                <h3 class="api-group-title">AI SERVICES</h3>
+
+                <div class="api-item-config">
+                    <div class="api-header">
+                        <span class="api-name">OpenAI (ChatGPT & DALL-E)</span>
+                        <span class="api-badge" id="openai-status">Checking...</span>
+                    </div>
+                    <div class="api-form">
+                        <input type="password" id="api-openai" class="input api-input" placeholder="sk-...">
+                        <a href="https://platform.openai.com/api-keys" target="_blank" class="api-link">Get Key</a>
+                    </div>
                 </div>
-                <div class="api-item">
-                    <span class="api-name">Anthropic (Claude)</span>
-                    <span class="api-badge" id="anthropic-status">Checking...</span>
+
+                <div class="api-item-config">
+                    <div class="api-header">
+                        <span class="api-name">Anthropic (Claude)</span>
+                        <span class="api-badge" id="anthropic-status">Checking...</span>
+                    </div>
+                    <div class="api-form">
+                        <input type="password" id="api-anthropic" class="input api-input" placeholder="sk-ant-...">
+                        <a href="https://console.anthropic.com/settings/keys" target="_blank" class="api-link">Get Key</a>
+                    </div>
                 </div>
-                <div class="api-item">
-                    <span class="api-name">LinkedIn API</span>
-                    <span class="api-badge" id="linkedin-status">Checking...</span>
-                </div>
-                <div class="api-item">
-                    <span class="api-name">X API</span>
-                    <span class="api-badge" id="x-status">Checking...</span>
-                </div>
-                <div class="api-item">
-                    <span class="api-name">Google Veo (Video)</span>
-                    <span class="api-badge" id="veo-status">Checking...</span>
+
+                <div class="api-item-config">
+                    <div class="api-header">
+                        <span class="api-name">Google AI (Veo Video & Imagen 3)</span>
+                        <span class="api-badge" id="veo-status">Checking...</span>
+                    </div>
+                    <div class="api-form">
+                        <input type="password" id="api-google" class="input api-input" placeholder="AIza...">
+                        <a href="https://aistudio.google.com/apikey" target="_blank" class="api-link">Get Key</a>
+                    </div>
                 </div>
             </div>
-            <p class="section-description">
-                API keys are configured in the .env file.
-            </p>
+
+            <!-- Social Platforms -->
+            <div class="api-group">
+                <h3 class="api-group-title">SOCIAL PLATFORMS</h3>
+
+                <div class="api-item-config">
+                    <div class="api-header">
+                        <span class="api-name">LinkedIn</span>
+                        <span class="api-badge" id="linkedin-status">Checking...</span>
+                    </div>
+                    <div class="api-form-grid">
+                        <div class="api-field">
+                            <label>Client ID</label>
+                            <input type="text" id="api-linkedin-client-id" class="input" placeholder="Client ID">
+                        </div>
+                        <div class="api-field">
+                            <label>Client Secret</label>
+                            <input type="password" id="api-linkedin-client-secret" class="input" placeholder="Client Secret">
+                        </div>
+                        <div class="api-field full-width">
+                            <label>Access Token</label>
+                            <input type="password" id="api-linkedin-access-token" class="input" placeholder="Access Token">
+                        </div>
+                    </div>
+                    <a href="https://www.linkedin.com/developers/apps" target="_blank" class="api-link">LinkedIn Developer Portal</a>
+                </div>
+
+                <div class="api-item-config">
+                    <div class="api-header">
+                        <span class="api-name">X (Twitter)</span>
+                        <span class="api-badge" id="x-status">Checking...</span>
+                    </div>
+                    <div class="api-form-grid">
+                        <div class="api-field">
+                            <label>API Key</label>
+                            <input type="password" id="api-twitter-key" class="input" placeholder="API Key">
+                        </div>
+                        <div class="api-field">
+                            <label>API Secret</label>
+                            <input type="password" id="api-twitter-secret" class="input" placeholder="API Secret">
+                        </div>
+                        <div class="api-field">
+                            <label>Access Token</label>
+                            <input type="password" id="api-twitter-access-token" class="input" placeholder="Access Token">
+                        </div>
+                        <div class="api-field">
+                            <label>Access Token Secret</label>
+                            <input type="password" id="api-twitter-access-secret" class="input" placeholder="Access Token Secret">
+                        </div>
+                        <div class="api-field full-width">
+                            <label>Bearer Token</label>
+                            <input type="password" id="api-twitter-bearer" class="input" placeholder="Bearer Token">
+                        </div>
+                    </div>
+                    <a href="https://developer.twitter.com/en/portal/dashboard" target="_blank" class="api-link">X Developer Portal</a>
+                </div>
+
+                <div class="api-item-config clickable" onclick="showMetricoolConfigModal()">
+                    <div class="api-header">
+                        <span class="api-name">Metricool (Instagram/YouTube/TikTok) <span class="api-configure">Configure</span></span>
+                        <span class="api-badge" id="metricool-api-status">Checking...</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Image Services -->
+            <div class="api-group">
+                <h3 class="api-group-title">IMAGE SERVICES</h3>
+
+                <div class="api-item-config">
+                    <div class="api-header">
+                        <span class="api-name">Unsplash (Stock Images)</span>
+                        <span class="api-badge" id="unsplash-status">Checking...</span>
+                    </div>
+                    <div class="api-form">
+                        <input type="password" id="api-unsplash" class="input api-input" placeholder="Access Key">
+                        <a href="https://unsplash.com/developers" target="_blank" class="api-link">Get Key</a>
+                    </div>
+                </div>
+
+                <div class="api-item-config">
+                    <div class="api-header">
+                        <span class="api-name">Pexels (Stock Images)</span>
+                        <span class="api-badge" id="pexels-status">Checking...</span>
+                    </div>
+                    <div class="api-form">
+                        <input type="password" id="api-pexels" class="input api-input" placeholder="API Key">
+                        <a href="https://www.pexels.com/api/" target="_blank" class="api-link">Get Key</a>
+                    </div>
+                </div>
+
+                <div class="api-item-config">
+                    <div class="api-header">
+                        <span class="api-name">Pixabay (Stock Images)</span>
+                        <span class="api-badge" id="pixabay-status">Checking...</span>
+                    </div>
+                    <div class="api-form">
+                        <input type="password" id="api-pixabay" class="input api-input" placeholder="API Key">
+                        <a href="https://pixabay.com/api/docs/" target="_blank" class="api-link">Get Key</a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Utilities -->
+            <div class="api-group">
+                <h3 class="api-group-title">UTILITIES</h3>
+
+                <div class="api-item-config clickable" onclick="showApifyConfigModal()">
+                    <div class="api-header">
+                        <span class="api-name">Apify (Web Scraping) <span class="api-configure">Configure</span></span>
+                        <span class="api-badge" id="apify-api-status">Checking...</span>
+                    </div>
+                </div>
+
+                <div class="api-item-config">
+                    <div class="api-header">
+                        <span class="api-name">Replicate (AI Models)</span>
+                        <span class="api-badge" id="replicate-status">Checking...</span>
+                    </div>
+                    <div class="api-form">
+                        <input type="password" id="api-replicate" class="input api-input" placeholder="r8_...">
+                        <a href="https://replicate.com/account/api-tokens" target="_blank" class="api-link">Get Key</a>
+                    </div>
+                </div>
+            </div>
         </section>
     </main>
 
@@ -287,6 +499,46 @@
         </div>
     </div>
 
+    <!-- Add Website Source Modal -->
+    <div class="modal" id="add-website-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Add Website Source</h2>
+                <button class="close-btn" onclick="closeAddWebsiteModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Website Name</label>
+                    <input type="text" id="website-name" placeholder="e.g. Beatport News, Resident Advisor..." class="input">
+                </div>
+                <div class="form-group">
+                    <label>Website URL</label>
+                    <input type="url" id="website-url" placeholder="https://example.com/news" class="input">
+                </div>
+                <div class="form-group">
+                    <label>Scrape Type</label>
+                    <select id="website-type" class="input">
+                        <option value="articles">Articles (News, Blog Posts)</option>
+                        <option value="website">Full Website</option>
+                        <option value="rss">Generate RSS</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Schedule</label>
+                    <select id="website-schedule" class="input">
+                        <option value="manual">Manual Only</option>
+                        <option value="daily">Daily</option>
+                        <option value="hourly">Hourly</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeAddWebsiteModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="addNewWebsite()">Add Website</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Add Keyword Modal -->
     <div class="modal" id="add-keyword-modal">
         <div class="modal-content">
@@ -304,6 +556,66 @@
             <div class="modal-footer">
                 <button class="btn btn-secondary" onclick="closeAddKeywordModal()">Cancel</button>
                 <button class="btn btn-primary" onclick="addNewKeyword()">Add Keyword</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Metricool Config Modal -->
+    <div class="modal" id="metricool-config-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Configure Metricool</h2>
+                <button class="close-btn" onclick="closeMetricoolConfigModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="section-description">
+                    Get your API credentials from <a href="https://app.metricool.com" target="_blank">app.metricool.com</a> → Account Settings → API.<br>
+                    <strong>Requires Advanced or Custom plan.</strong>
+                </p>
+                <div class="form-group">
+                    <label>API Token</label>
+                    <input type="password" id="metricool-token" placeholder="Your Metricool API Token" class="input">
+                </div>
+                <div class="form-group">
+                    <label>User ID</label>
+                    <input type="text" id="metricool-user-id" placeholder="Found in URL: ?userId=XXXXX" class="input">
+                    <span class="form-hint">Look at your Metricool URL when logged in</span>
+                </div>
+                <div class="form-group">
+                    <label>Blog ID (Brand ID)</label>
+                    <input type="text" id="metricool-blog-id" placeholder="Found in URL: ?blogId=XXXXX" class="input">
+                    <span class="form-hint">Each brand has a unique Blog ID</span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeMetricoolConfigModal()">Cancel</button>
+                <button class="btn btn-secondary" onclick="testMetricoolConfig()">Test Connection</button>
+                <button class="btn btn-primary" onclick="saveMetricoolConfig()">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Apify Config Modal -->
+    <div class="modal" id="apify-config-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Configure Apify</h2>
+                <button class="close-btn" onclick="closeApifyConfigModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="section-description">
+                    Get your API token from <a href="https://console.apify.com/account/integrations" target="_blank">console.apify.com</a> → Settings → Integrations.<br>
+                    Free tier includes $5 monthly credits.
+                </p>
+                <div class="form-group">
+                    <label>API Token</label>
+                    <input type="password" id="apify-token" placeholder="apify_api_XXXXX" class="input">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeApifyConfigModal()">Cancel</button>
+                <button class="btn btn-secondary" onclick="testApifyConfig()">Test Connection</button>
+                <button class="btn btn-primary" onclick="saveApifyConfig()">Save</button>
             </div>
         </div>
     </div>

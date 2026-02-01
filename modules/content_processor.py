@@ -147,6 +147,7 @@ class ContentProcessor:
 
     def __init__(self, config: dict, openai_key: Optional[str] = None, anthropic_key: Optional[str] = None):
         """Initialize content processor"""
+        print("      [ContentProcessor] __init__ starting...")
         self.config = config
 
         # Initialize AI clients
@@ -154,15 +155,39 @@ class ContentProcessor:
         self.anthropic_client = None
 
         if openai_key:
-            self.openai_client = openai.OpenAI(api_key=openai_key)
-            logger.info("OpenAI client initialized")
+            try:
+                self.openai_client = openai.OpenAI(api_key=openai_key)
+                print("      [ContentProcessor] OpenAI client OK")
+            except Exception as e:
+                print(f"      [ContentProcessor] OpenAI client FAILED: {e}")
 
         if anthropic_key:
-            self.anthropic_client = anthropic.Anthropic(api_key=anthropic_key)
-            logger.info("Anthropic client initialized")
+            try:
+                # Try standard initialization
+                self.anthropic_client = anthropic.Anthropic(api_key=anthropic_key)
+                print("      [ContentProcessor] Anthropic client OK")
+            except TypeError as e:
+                if 'proxies' in str(e):
+                    # Newer SDK doesn't accept proxies - try with explicit httpx client
+                    try:
+                        import httpx
+                        http_client = httpx.Client()
+                        self.anthropic_client = anthropic.Anthropic(
+                            api_key=anthropic_key,
+                            http_client=http_client
+                        )
+                        print("      [ContentProcessor] Anthropic client OK (with httpx)")
+                    except Exception as e2:
+                        print(f"      [ContentProcessor] Anthropic client FAILED: {e2}")
+                else:
+                    print(f"      [ContentProcessor] Anthropic client FAILED: {e}")
+            except Exception as e:
+                print(f"      [ContentProcessor] Anthropic client FAILED: {e}")
 
         if not self.openai_client and not self.anthropic_client:
-            logger.warning("No AI client initialized - falling back to template-based rewriting")
+            print("      [ContentProcessor] WARNING: No AI client initialized!")
+        else:
+            print("      [ContentProcessor] __init__ complete")
 
     def rewrite_music_for_linkedin(self, content_item: Dict, adjustments: str = None, previous_version: str = None) -> Dict:
         """Rewrite music content for LinkedIn with Bryzant's voice

@@ -31,9 +31,11 @@ from modules.twitter_client import TwitterClient
 from modules.x_client import XClient
 from modules.veo_client import VeoClient
 from modules.database import Database
+from modules.metricool_client import MetricoolClient
+from modules.apify_client import ApifyClient
 from dotenv import load_dotenv
 
-load_dotenv()
+load_dotenv(override=True)  # Always use .env file values
 
 app = Flask(__name__)
 app.secret_key = 'linkedin-automation-secret-key'
@@ -47,7 +49,7 @@ current_config = None
 
 class AutomationManager:
     """Manages the automation system"""
-    
+
     def __init__(self):
         self.load_config()
         self.setup_components()
@@ -121,17 +123,9 @@ class AutomationManager:
                 print("   Content rewriting will not work without API keys.")
                 print("   Please add ANTHROPIC_API_KEY or OPENAI_API_KEY to .env\n")
             
-            try:
-                self.content_processor = ContentProcessor(
-                    config=content_config,
-                    openai_key=openai_key,
-                    anthropic_key=anthropic_key
-                )
-                print("[OK] Content processor initialized\n")
-            except Exception as e:
-                print(f"[X] Content processor failed to initialize: {e}\n")
-                self.content_processor = None
-            
+            self._init_content_processor(content_config, openai_key, anthropic_key)
+
+            # Initialize LinkedIn client
             linkedin_config = self.config.get('linkedin', {})
             self.linkedin_client = LinkedInClient(
                 client_id=os.getenv('LINKEDIN_CLIENT_ID'),
@@ -147,11 +141,8 @@ class AutomationManager:
             twitter_access_secret = os.getenv('TWITTER_ACCESS_TOKEN_SECRET')
             twitter_bearer = os.getenv('TWITTER_BEARER_TOKEN')
 
-            # Need at least API key + secret + access tokens for posting
             if twitter_api_key and twitter_api_secret and twitter_access_token and twitter_access_secret:
                 twitter_config = self.config.get('x', self.config.get('twitter', {}))
-
-                # Try new XDK client first
                 self.x_client = None
                 try:
                     self.x_client = XClient(
@@ -164,9 +155,8 @@ class AutomationManager:
                     print("[OK] X client initialized (XDK)")
                 except Exception as e:
                     self.x_client = None
-                    print(f"[!] XDK client failed: {e}, falling back to tweepy")
+                    print(f"[!] XDK client failed: {e}")
 
-                # Always init tweepy client as fallback
                 self.twitter_client = None
                 try:
                     self.twitter_client = TwitterClient(
@@ -184,40 +174,116 @@ class AutomationManager:
             else:
                 self.twitter_client = None
                 self.x_client = None
-                missing = []
-                if not twitter_api_key: missing.append('TWITTER_API_KEY')
-                if not twitter_api_secret: missing.append('TWITTER_API_SECRET')
-                if not twitter_access_token: missing.append('TWITTER_ACCESS_TOKEN')
-                if not twitter_access_secret: missing.append('TWITTER_ACCESS_TOKEN_SECRET')
-                print(f"[!] X credentials not configured. Missing: {', '.join(missing)}")
+                print("[!] X credentials not configured")
 
-            # Initialize Google Veo client for video generation
+            # Initialize Google Veo client
             google_api_key = os.getenv('GOOGLE_API_KEY') or os.getenv('GEMINI_API_KEY')
             if google_api_key:
                 try:
                     self.veo_client = VeoClient(api_key=google_api_key)
-                    print("[OK] Google Veo/Flow client initialized")
+                    print("[OK] Google Veo client initialized")
                 except Exception as e:
                     print(f"[X] Veo client failed: {e}")
                     self.veo_client = None
             else:
                 self.veo_client = None
-                print("[!] Google API key not configured for video generation")
+                print("[!] Google API key not configured")
+
+            # Initialize Metricool client
+            metricool_token = os.getenv('METRICOOL_API_TOKEN')
+            if metricool_token:
+                try:
+                    self.metricool_client = MetricoolClient(
+                        api_token=metricool_token,
+                        user_id=os.getenv('METRICOOL_USER_ID'),
+                        blog_id=os.getenv('METRICOOL_BLOG_ID')
+                    )
+                    print("[OK] Metricool client initialized")
+                except Exception as e:
+                    print(f"[X] Metricool client failed: {e}")
+                    self.metricool_client = None
+            else:
+                self.metricool_client = None
+                print("[!] Metricool not configured")
+
+            # Initialize Apify client
+            apify_token = os.getenv('APIFY_API_TOKEN')
+            if apify_token:
+                try:
+                    self.apify_client = ApifyClient(api_token=apify_token)
+                    print("[OK] Apify client initialized")
+                except Exception as e:
+                    print(f"[X] Apify client failed: {e}")
+                    self.apify_client = None
+            else:
+                self.apify_client = None
+                print("[!] Apify not configured")
+
         except Exception as e:
-            print(f"Error setting up components: {e}")
+            print(f"[X] Error in setup_components: {e}")
             import traceback
             traceback.print_exc()
-    
+
+    def _init_content_processor(self, content_config=None, openai_key=None, anthropic_key=None):
+        """Initialize or reinitialize the content processor"""
+        print("\n[DEBUG] _init_content_processor called")
+
+        if content_config is None:
+            content_config = self.config.get('content', {})
+        if openai_key is None:
+            openai_key = os.getenv('OPENAI_API_KEY')
+        if anthropic_key is None:
+            anthropic_key = os.getenv('ANTHROPIC_API_KEY')
+
+        print(f"   Config: {content_config}")
+        print(f"   OpenAI key: {'Yes (' + openai_key[:15] + '...)' if openai_key else 'NO'}")
+        print(f"   Anthropic key: {'Yes (' + anthropic_key[:15] + '...)' if anthropic_key else 'NO'}")
+
+        try:
+            print("   Creating ContentProcessor...")
+            self.content_processor = ContentProcessor(
+                config=content_config,
+                openai_key=openai_key,
+                anthropic_key=anthropic_key
+            )
+            print("[OK] Content processor initialized\n")
+        except Exception as e:
+            import traceback
+            print(f"[X] Content processor failed to initialize: {e}")
+            print(f"    Full traceback:\n{traceback.format_exc()}")
+            self.content_processor = None
+
+    def ensure_content_processor(self):
+        """Ensure content processor is available, reinitialize if needed"""
+        if self.content_processor is None:
+            print("\n[!] Content processor is None, attempting to reinitialize...")
+            # Reload .env and try again
+            load_dotenv(override=True)
+
+            # Debug: show loaded keys
+            anthropic_key = os.getenv('ANTHROPIC_API_KEY')
+            openai_key = os.getenv('OPENAI_API_KEY')
+            print(f"   Anthropic key: {'Found (' + anthropic_key[:20] + '...)' if anthropic_key else 'MISSING'}")
+            print(f"   OpenAI key: {'Found (' + openai_key[:20] + '...)' if openai_key else 'MISSING'}")
+
+            self._init_content_processor()
+
+            if self.content_processor is None:
+                print("   [X] Reinitialization FAILED")
+            else:
+                print("   [OK] Reinitialization SUCCESS")
+
+        return self.content_processor is not None
+
     def get_all_content(self):
         """Get all available content"""
         content = []
-        
+
         # RSS content
         if self.rss_client:
             try:
                 rss_entries = self.rss_client.get_trending_entries(limit=20)
                 for entry in rss_entries:
-                    # Categorize content (release, event, chart, artist, industry, news)
                     category = categorize_music_content(entry)
                     content.append({
                         'id': entry['id'],
@@ -233,19 +299,16 @@ class AutomationManager:
                     })
             except Exception as e:
                 print(f"Error fetching RSS: {e}")
-        
+
         # Manual content (includes X posts stored via manual handler)
         if self.manual_handler:
             try:
                 manual_entries = self.manual_handler.get_unprocessed()
                 for entry in manual_entries:
-                    # Check metadata for actual content type (x, twitter, research, or manual)
                     metadata = entry.get('metadata', {})
                     content_type = metadata.get('type', 'manual')
-                    # Normalize twitter to x
                     if content_type == 'twitter':
                         content_type = 'x'
-                    # Only allow known types
                     if content_type not in ['x', 'manual', 'research']:
                         content_type = 'manual'
 
@@ -262,7 +325,7 @@ class AutomationManager:
                     })
             except Exception as e:
                 print(f"Error fetching manual content: {e}")
-        
+
         # Sort by score
         content.sort(key=lambda x: x['score'], reverse=True)
         return content
@@ -284,9 +347,12 @@ class AutomationManager:
                 return error_msg
 
             if self.content_processor is None:
-                error_msg = "Error: content_processor is None. Check terminal for initialization errors."
-                print(f"   [X] {error_msg}")
-                return error_msg
+                print(f"   [!] content_processor is None, attempting to reinitialize...")
+                if not self.ensure_content_processor():
+                    error_msg = "Error: Could not initialize content processor. Check API keys in Settings."
+                    print(f"   [X] {error_msg}")
+                    return error_msg
+                print(f"   [OK] Content processor reinitialized!")
 
             print(f"   [OK] Content processor looks good, calling rewrite...")
             result = self.content_processor.rewrite_for_linkedin(
@@ -572,12 +638,40 @@ def calendar():
     return render_template('calendar.html')
 
 
+@app.route('/preview')
+def preview():
+    """Full-width preview page for content"""
+    return render_template('preview.html')
+
+
+@app.route('/api/content/by-index/<int:index>')
+def get_content_by_index(index):
+    """Get a single content item by index"""
+    try:
+        content = automation.get_all_content()
+        if 0 <= index < len(content):
+            return jsonify({'success': True, 'content': content[index]})
+        return jsonify({'success': False, 'error': 'Content not found'})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
 @app.route('/api/content')
 def get_content():
-    """Get all available content"""
+    """Get all available content (uses cache)"""
     try:
         content = automation.get_all_content()
         return jsonify({'success': True, 'content': content})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/refresh', methods=['POST'])
+def refresh_content():
+    """Force refresh content from RSS feeds"""
+    try:
+        content = automation.refresh_content()
+        return jsonify({'success': True, 'content': content, 'message': 'Content refreshed'})
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)})
 
@@ -753,7 +847,9 @@ def generate_image():
             image_prompt = generate_image_prompt(content, title)
 
         # Route to appropriate model
-        if model.startswith('nano-banana'):
+        if model.startswith('imagen'):
+            return generate_imagen_image(image_prompt, aspect_ratio, output_count, model)
+        elif model.startswith('nano-banana'):
             return generate_nano_banana_image(image_prompt, aspect_ratio, output_count, model)
         else:
             return generate_dalle_image(image_prompt, aspect_ratio, output_count, model)
@@ -834,8 +930,79 @@ def generate_dalle_image(prompt: str, aspect_ratio: str, count: int, model: str)
     })
 
 
+def generate_imagen_image(prompt: str, aspect_ratio: str, count: int, model: str):
+    """Generate images using Google Imagen 3 via Generative AI API"""
+    google_key = os.getenv('GOOGLE_API_KEY') or os.getenv('GEMINI_API_KEY')
+    if not google_key:
+        return jsonify({'success': False, 'error': 'Google API key not configured. Add GOOGLE_API_KEY to .env'})
+
+    try:
+        from google import genai
+        from google.genai import types
+    except ImportError:
+        return jsonify({'success': False, 'error': 'Google GenAI package not installed. Run: pip install google-genai'})
+
+    # Map model names to Imagen models
+    model_map = {
+        'imagen-3': 'imagen-3.0-generate-002',
+        'imagen-3-fast': 'imagen-3.0-fast-generate-001'
+    }
+    imagen_model = model_map.get(model, 'imagen-3.0-generate-002')
+
+    logger.info(f"[IMAGEN] Generating {count} image(s) with {imagen_model}: {prompt[:80]}...")
+
+    try:
+        client = genai.Client(api_key=google_key)
+
+        # Generate images
+        response = client.models.generate_images(
+            model=imagen_model,
+            prompt=prompt,
+            config=types.GenerateImagesConfig(
+                number_of_images=count,
+                aspect_ratio=aspect_ratio,
+                safety_filter_level="BLOCK_MEDIUM_AND_ABOVE",
+                person_generation="ALLOW_ADULT"
+            )
+        )
+
+        if not response.generated_images:
+            return jsonify({'success': False, 'error': 'No images generated - content may have been blocked by safety filter'})
+
+        # Save images and return URLs
+        images = []
+        import base64
+        import uuid
+        from pathlib import Path
+
+        # Create static images folder if it doesn't exist
+        images_dir = Path(__file__).parent / 'static' / 'generated_images'
+        images_dir.mkdir(parents=True, exist_ok=True)
+
+        for i, img in enumerate(response.generated_images):
+            # Save image to file
+            filename = f"imagen_{uuid.uuid4().hex[:8]}.png"
+            filepath = images_dir / filename
+            img.image.save(filepath)
+
+            # Return relative URL
+            images.append(f"/static/generated_images/{filename}")
+            logger.info(f"[IMAGEN] Generated image {i+1}/{count}")
+
+        return jsonify({
+            'success': True,
+            'images': images,
+            'image_url': images[0] if images else None,
+            'prompt_used': prompt
+        })
+
+    except Exception as e:
+        logger.error(f"[IMAGEN] Error: {e}")
+        return jsonify({'success': False, 'error': str(e)})
+
+
 def generate_nano_banana_image(prompt: str, aspect_ratio: str, count: int, model: str):
-    """Generate images using Nano Banana on Replicate"""
+    """Generate images using Nano Banana on Replicate (deprecated - use Imagen instead)"""
     replicate_key = os.getenv('REPLICATE_API_TOKEN')
     if not replicate_key:
         return jsonify({'success': False, 'error': 'Replicate API token not configured. Add REPLICATE_API_TOKEN to .env'})
@@ -923,7 +1090,10 @@ def get_image_suggestions():
                         'thumb': photo['urls']['thumb'],
                         'title': photo.get('description') or photo.get('alt_description', ''),
                         'source': 'Unsplash',
-                        'author': photo['user']['name']
+                        'author': photo['user']['name'],
+                        'author_url': photo['user']['links']['html'],  # Link to photographer
+                        'unsplash_url': photo['links']['html'],  # Link to photo on Unsplash
+                        'download_location': photo['links']['download_location']  # For download trigger
                     })
 
         # Fallback: Use Pexels
@@ -1043,6 +1213,42 @@ def get_image_suggestions():
 
     except Exception as e:
         logger.error(f"Error getting image suggestions: {e}")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/unsplash/download', methods=['POST'])
+def trigger_unsplash_download():
+    """
+    Trigger Unsplash download endpoint (required by API guidelines).
+    Must be called when a user uses/selects an Unsplash image.
+    This is just a tracking ping - doesn't actually download anything.
+    """
+    try:
+        data = request.json
+        download_location = data.get('download_location')
+
+        if not download_location:
+            return jsonify({'success': False, 'error': 'No download_location provided'})
+
+        unsplash_key = os.getenv('UNSPLASH_ACCESS_KEY')
+        if not unsplash_key:
+            return jsonify({'success': False, 'error': 'Unsplash not configured'})
+
+        # Trigger the download endpoint (required by Unsplash API guidelines)
+        response = http_requests.get(
+            download_location,
+            headers={'Authorization': f'Client-ID {unsplash_key}'}
+        )
+
+        if response.status_code == 200:
+            logger.info(f"Unsplash download triggered: {download_location[:50]}...")
+            return jsonify({'success': True})
+        else:
+            logger.warning(f"Unsplash download trigger failed: {response.status_code}")
+            return jsonify({'success': False, 'error': f'API returned {response.status_code}'})
+
+    except Exception as e:
+        logger.error(f"Error triggering Unsplash download: {e}")
         return jsonify({'success': False, 'error': str(e)})
 
 
@@ -1623,6 +1829,142 @@ def api_status():
         return jsonify({'success': False, 'error': str(e)})
 
 
+@app.route('/api/keys/status')
+def api_keys_status():
+    """Check status of all API keys and return masked values"""
+    # Reload .env to pick up any changes
+    load_dotenv(override=True)
+
+    def mask_key(key):
+        """Return masked version of key for display"""
+        if not key:
+            return None
+        if len(key) <= 8:
+            return '****'
+        return key[:4] + '****' + key[-4:]
+
+    try:
+        return jsonify({
+            'success': True,
+            # Status flags
+            'openai': bool(os.getenv('OPENAI_API_KEY')),
+            'anthropic': bool(os.getenv('ANTHROPIC_API_KEY')),
+            'google': bool(os.getenv('GOOGLE_API_KEY') or os.getenv('GEMINI_API_KEY')),
+            'linkedin': bool(os.getenv('LINKEDIN_ACCESS_TOKEN')),
+            'twitter': bool(os.getenv('TWITTER_API_KEY')),
+            'unsplash': bool(os.getenv('UNSPLASH_ACCESS_KEY')),
+            'pexels': bool(os.getenv('PEXELS_API_KEY')),
+            'pixabay': bool(os.getenv('PIXABAY_API_KEY')),
+            'replicate': bool(os.getenv('REPLICATE_API_TOKEN')),
+            'metricool': bool(os.getenv('METRICOOL_API_TOKEN')),
+            'apify': bool(os.getenv('APIFY_API_TOKEN')),
+            # Masked values for display
+            'values': {
+                'openai': mask_key(os.getenv('OPENAI_API_KEY')),
+                'anthropic': mask_key(os.getenv('ANTHROPIC_API_KEY')),
+                'google': mask_key(os.getenv('GOOGLE_API_KEY') or os.getenv('GEMINI_API_KEY')),
+                'linkedin_client_id': mask_key(os.getenv('LINKEDIN_CLIENT_ID')),
+                'linkedin_client_secret': mask_key(os.getenv('LINKEDIN_CLIENT_SECRET')),
+                'linkedin_access_token': mask_key(os.getenv('LINKEDIN_ACCESS_TOKEN')),
+                'twitter_api_key': mask_key(os.getenv('TWITTER_API_KEY')),
+                'twitter_api_secret': mask_key(os.getenv('TWITTER_API_SECRET')),
+                'twitter_access_token': mask_key(os.getenv('TWITTER_ACCESS_TOKEN')),
+                'twitter_access_secret': mask_key(os.getenv('TWITTER_ACCESS_TOKEN_SECRET')),
+                'twitter_bearer': mask_key(os.getenv('TWITTER_BEARER_TOKEN')),
+                'unsplash': mask_key(os.getenv('UNSPLASH_ACCESS_KEY')),
+                'pexels': mask_key(os.getenv('PEXELS_API_KEY')),
+                'pixabay': mask_key(os.getenv('PIXABAY_API_KEY')),
+                'replicate': mask_key(os.getenv('REPLICATE_API_TOKEN')),
+                'metricool': mask_key(os.getenv('METRICOOL_API_TOKEN')),
+                'metricool_user_id': os.getenv('METRICOOL_USER_ID', ''),
+                'metricool_blog_id': os.getenv('METRICOOL_BLOG_ID', ''),
+                'apify': mask_key(os.getenv('APIFY_API_TOKEN'))
+            }
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/keys/save', methods=['POST'])
+def save_api_keys():
+    """Save API keys to .env file"""
+    try:
+        data = request.json
+        if not data:
+            return jsonify({'success': False, 'error': 'No data provided'})
+
+        # Map frontend key names to .env variable names
+        key_map = {
+            'openai': 'OPENAI_API_KEY',
+            'anthropic': 'ANTHROPIC_API_KEY',
+            'google': 'GOOGLE_API_KEY',
+            'linkedin_client_id': 'LINKEDIN_CLIENT_ID',
+            'linkedin_client_secret': 'LINKEDIN_CLIENT_SECRET',
+            'linkedin_access_token': 'LINKEDIN_ACCESS_TOKEN',
+            'twitter_api_key': 'TWITTER_API_KEY',
+            'twitter_api_secret': 'TWITTER_API_SECRET',
+            'twitter_access_token': 'TWITTER_ACCESS_TOKEN',
+            'twitter_access_secret': 'TWITTER_ACCESS_TOKEN_SECRET',
+            'twitter_bearer': 'TWITTER_BEARER_TOKEN',
+            'unsplash': 'UNSPLASH_ACCESS_KEY',
+            'pexels': 'PEXELS_API_KEY',
+            'pixabay': 'PIXABAY_API_KEY',
+            'replicate': 'REPLICATE_API_TOKEN',
+            'metricool': 'METRICOOL_API_TOKEN',
+            'metricool_user_id': 'METRICOOL_USER_ID',
+            'metricool_blog_id': 'METRICOOL_BLOG_ID',
+            'apify': 'APIFY_API_TOKEN'
+        }
+
+        # Read existing .env file
+        env_path = Path(__file__).parent / '.env'
+        env_lines = []
+        existing_keys = {}
+
+        if env_path.exists():
+            with open(env_path, 'r') as f:
+                for line in f:
+                    line = line.strip()
+                    if line and not line.startswith('#') and '=' in line:
+                        key = line.split('=', 1)[0].strip()
+                        existing_keys[key] = line
+                    env_lines.append(line)
+
+        # Update or add new keys
+        count = 0
+        for frontend_key, value in data.items():
+            if frontend_key in key_map and value:
+                env_key = key_map[frontend_key]
+                new_line = f'{env_key}={value}'
+
+                if env_key in existing_keys:
+                    # Update existing key
+                    for i, line in enumerate(env_lines):
+                        if line.startswith(f'{env_key}='):
+                            env_lines[i] = new_line
+                            break
+                else:
+                    # Add new key
+                    env_lines.append(new_line)
+
+                # Also update in current environment
+                os.environ[env_key] = value
+                count += 1
+
+        # Write back to .env file
+        with open(env_path, 'w') as f:
+            f.write('\n'.join(env_lines))
+            if not env_lines[-1].endswith('\n'):
+                f.write('\n')
+
+        logger.info(f"Saved {count} API keys to .env")
+        return jsonify({'success': True, 'count': count})
+
+    except Exception as e:
+        logger.error(f"Error saving API keys: {e}")
+        return jsonify({'success': False, 'error': str(e)})
+
+
 @app.route('/api/fetch-x', methods=['POST'])
 def fetch_x_content():
     """Fetch ORIGINAL posts from followers on X (no replies, no retweets)"""
@@ -1944,7 +2286,7 @@ def open_browser():
     """Open browser after a short delay"""
     import time
     time.sleep(1.5)
-    webbrowser.open('http://localhost:5000')
+    webbrowser.open('http://localhost:5050')
 
 # ============================================
 # Deep Research Pro (Google Gemini)
@@ -2142,20 +2484,585 @@ def check_research_status():
         return jsonify({'success': False, 'error': str(e)})
 
 
+# =====================
+# METRICOOL API ROUTES
+# =====================
+
+@app.route('/api/metricool/status', methods=['GET'])
+def metricool_status():
+    """Check Metricool connection status"""
+    if not automation.metricool_client:
+        return jsonify({'success': False, 'connected': False, 'error': 'Metricool not configured'})
+
+    result = automation.metricool_client.test_connection()
+    return jsonify({
+        'success': result.get('success', False),
+        'connected': result.get('success', False),
+        'message': result.get('message', result.get('error', 'Unknown error'))
+    })
+
+
+@app.route('/api/metricool/post', methods=['POST'])
+def metricool_post():
+    """Post to Instagram/YouTube/TikTok/Facebook via Metricool"""
+    if not automation.metricool_client:
+        return jsonify({'success': False, 'error': 'Metricool not configured'})
+
+    data = request.get_json()
+    content = data.get('content', '')
+    platforms = data.get('platforms', [])  # ['instagram', 'youtube', 'tiktok', 'facebook']
+    media_url = data.get('media_url')
+    scheduled_time = data.get('scheduled_time')  # ISO format or None for immediate
+
+    if not content:
+        return jsonify({'success': False, 'error': 'Content is required'})
+    if not platforms:
+        return jsonify({'success': False, 'error': 'At least one platform is required'})
+
+    # Parse scheduled time if provided
+    schedule_dt = None
+    if scheduled_time:
+        try:
+            schedule_dt = datetime.fromisoformat(scheduled_time.replace('Z', '+00:00'))
+        except:
+            return jsonify({'success': False, 'error': 'Invalid scheduled_time format'})
+
+    # Platform-specific options
+    kwargs = {}
+    if 'instagram' in platforms:
+        kwargs['instagram_type'] = data.get('instagram_type', 'FEED')  # FEED, REEL, STORY
+        kwargs['instagram_first_comment'] = data.get('instagram_first_comment', '')
+    if 'tiktok' in platforms:
+        kwargs['tiktok_privacy'] = data.get('tiktok_privacy', 'PUBLIC')
+    if 'youtube' in platforms:
+        kwargs['youtube_title'] = data.get('youtube_title', content[:100])
+        kwargs['youtube_short'] = data.get('youtube_short', False)
+        kwargs['youtube_tags'] = data.get('youtube_tags', [])
+    if 'facebook' in platforms:
+        kwargs['facebook_page'] = data.get('facebook_page', True)  # Post to page (not personal profile)
+
+    if schedule_dt:
+        result = automation.metricool_client.schedule_post(
+            content=content,
+            platforms=platforms,
+            scheduled_time=schedule_dt,
+            media_url=media_url,
+            **kwargs
+        )
+    else:
+        result = automation.metricool_client.post_now(
+            content=content,
+            platforms=platforms,
+            media_url=media_url,
+            **kwargs
+        )
+
+    return jsonify(result)
+
+
+@app.route('/api/metricool/scheduled', methods=['GET'])
+def metricool_scheduled():
+    """Get scheduled Metricool posts"""
+    if not automation.metricool_client:
+        return jsonify({'success': False, 'error': 'Metricool not configured'})
+
+    result = automation.metricool_client.get_scheduled_posts()
+    return jsonify(result)
+
+
+@app.route('/api/metricool/analytics/<platform>', methods=['GET'])
+def metricool_analytics(platform):
+    """Get analytics for a platform"""
+    if not automation.metricool_client:
+        return jsonify({'success': False, 'error': 'Metricool not configured'})
+
+    days = request.args.get('days', 30, type=int)
+    result = automation.metricool_client.get_analytics(platform, days)
+    return jsonify(result)
+
+
+@app.route('/api/metricool/best-times/<platform>', methods=['GET'])
+def metricool_best_times(platform):
+    """Get best posting times for a platform"""
+    if not automation.metricool_client:
+        return jsonify({'success': False, 'error': 'Metricool not configured'})
+
+    result = automation.metricool_client.get_best_times(platform)
+    return jsonify(result)
+
+
+# =====================
+# APIFY API ROUTES
+# =====================
+
+@app.route('/api/apify/status', methods=['GET'])
+def apify_status():
+    """Check Apify connection status"""
+    if not automation.apify_client:
+        return jsonify({'success': False, 'connected': False, 'error': 'Apify not configured'})
+
+    if not automation.apify_client.is_configured():
+        return jsonify({'success': False, 'connected': False, 'error': 'Apify token not set'})
+
+    try:
+        result = automation.apify_client.test_connection()
+        return jsonify({
+            'success': result.get('success', False),
+            'connected': result.get('success', False),
+            'username': result.get('username'),
+            'plan': result.get('plan'),
+            'message': result.get('message', result.get('error', 'Unknown error'))
+        })
+    except Exception as e:
+        logger.exception("Apify status check failed")
+        return jsonify({'success': False, 'connected': False, 'error': str(e)})
+
+
+@app.route('/api/apify/scrape', methods=['POST'])
+def apify_scrape():
+    """Scrape a website for content"""
+    if not automation.apify_client:
+        return jsonify({'success': False, 'error': 'Apify not configured'})
+
+    data = request.get_json()
+    url = data.get('url')
+    scrape_type = data.get('type', 'articles')  # articles, website, rss
+    max_pages = data.get('max_pages', 20)
+    days_back = data.get('days_back', 7)
+    add_to_queue = data.get('add_to_queue', True)
+
+    if not url:
+        return jsonify({'success': False, 'error': 'URL is required'})
+
+    try:
+        if scrape_type == 'articles':
+            result = automation.apify_client.extract_articles(url, max_pages, days_back)
+        elif scrape_type == 'rss':
+            result = automation.apify_client.generate_rss_from_website(url)
+        else:  # website
+            result = automation.apify_client.scrape_website(url, max_pages)
+
+        if result['success'] and add_to_queue:
+            items = result.get('items', [])
+            added_count = 0
+
+            for item in items:
+                # Convert to content queue format
+                title = item.get('title', item.get('h1', 'Scraped Content'))
+                text = item.get('text', item.get('content', item.get('description', '')))
+                source_url = item.get('url', url)
+                image = item.get('image', item.get('images', [None])[0] if isinstance(item.get('images'), list) else None)
+
+                if text and automation.manual_handler:
+                    automation.manual_handler.add_content(
+                        content=text[:2000],  # Limit length
+                        source=f"Apify: {title[:50]}",
+                        url=source_url,
+                        image_url=image,
+                        metadata={
+                            'type': 'rss',  # Treat as RSS content
+                            'apify_source': url,
+                            'scraped_at': datetime.now().isoformat()
+                        }
+                    )
+                    added_count += 1
+
+            return jsonify({
+                'success': True,
+                'items_found': len(items),
+                'items_added': added_count,
+                'items': items[:5]  # Return first 5 as preview
+            })
+
+        return jsonify(result)
+
+    except Exception as e:
+        logger.exception("Apify scrape failed")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/apify/actors', methods=['GET'])
+def apify_actors():
+    """Get available Apify actors"""
+    if not automation.apify_client:
+        return jsonify({'success': False, 'error': 'Apify not configured'})
+
+    return jsonify({
+        'success': True,
+        'actors': [
+            {'id': 'articles', 'name': 'Article Extractor', 'description': 'Extract news articles from any website'},
+            {'id': 'website', 'name': 'Website Crawler', 'description': 'Crawl entire websites for content'},
+            {'id': 'rss', 'name': 'RSS Generator', 'description': 'Generate RSS feed from any website'},
+        ]
+    })
+
+
+@app.route('/api/apify/quick-scrape', methods=['POST'])
+def apify_quick_scrape():
+    """Quick scrape a single URL (fast, for static pages)"""
+    if not automation.apify_client:
+        return jsonify({'success': False, 'error': 'Apify not configured'})
+
+    data = request.get_json()
+    url = data.get('url')
+
+    if not url:
+        return jsonify({'success': False, 'error': 'URL is required'})
+
+    result = automation.apify_client.quick_scrape(url)
+    return jsonify(result)
+
+
+# =====================
+# WEBSITE SOURCES MANAGEMENT
+# =====================
+
+@app.route('/api/website-sources', methods=['GET'])
+def get_website_sources():
+    """Get manually added website sources for scraping"""
+    try:
+        sources_file = Path('./data/website_sources.json')
+        if sources_file.exists():
+            with open(sources_file, 'r') as f:
+                sources = json.load(f)
+        else:
+            sources = []
+        return jsonify({'success': True, 'sources': sources})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/website-sources', methods=['POST'])
+def add_website_source():
+    """Add a new website source for scraping"""
+    data = request.get_json()
+    url = data.get('url')
+    name = data.get('name', url)
+    scrape_type = data.get('type', 'articles')
+    schedule = data.get('schedule', 'daily')  # daily, hourly, manual
+
+    if not url:
+        return jsonify({'success': False, 'error': 'URL is required'})
+
+    try:
+        sources_file = Path('./data/website_sources.json')
+        if sources_file.exists():
+            with open(sources_file, 'r') as f:
+                sources = json.load(f)
+        else:
+            sources = []
+
+        # Check for duplicates
+        if any(s['url'] == url for s in sources):
+            return jsonify({'success': False, 'error': 'Source already exists'})
+
+        sources.append({
+            'id': f"src_{datetime.now().strftime('%Y%m%d%H%M%S')}",
+            'url': url,
+            'name': name,
+            'type': scrape_type,
+            'schedule': schedule,
+            'added_at': datetime.now().isoformat(),
+            'last_scraped': None
+        })
+
+        with open(sources_file, 'w') as f:
+            json.dump(sources, f, indent=2)
+
+        return jsonify({'success': True, 'message': f'Added source: {name}'})
+
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/website-sources/<source_id>', methods=['DELETE'])
+def delete_website_source(source_id):
+    """Delete a website source"""
+    try:
+        sources_file = Path('./data/website_sources.json')
+        if sources_file.exists():
+            with open(sources_file, 'r') as f:
+                sources = json.load(f)
+
+            sources = [s for s in sources if s.get('id') != source_id]
+
+            with open(sources_file, 'w') as f:
+                json.dump(sources, f, indent=2)
+
+            return jsonify({'success': True})
+        return jsonify({'success': False, 'error': 'Sources file not found'})
+
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/website-sources/<source_id>/scrape', methods=['POST'])
+def scrape_website_source(source_id):
+    """Manually trigger scrape for a website source"""
+    if not automation.apify_client:
+        return jsonify({'success': False, 'error': 'Apify not configured'})
+
+    try:
+        sources_file = Path('./data/website_sources.json')
+        if not sources_file.exists():
+            return jsonify({'success': False, 'error': 'No sources configured'})
+
+        with open(sources_file, 'r') as f:
+            sources = json.load(f)
+
+        source = next((s for s in sources if s.get('id') == source_id), None)
+        if not source:
+            return jsonify({'success': False, 'error': 'Source not found'})
+
+        # Scrape the source
+        scrape_type = source.get('type', 'articles')
+        url = source['url']
+
+        if scrape_type == 'articles':
+            result = automation.apify_client.extract_articles(url, max_articles=20)
+        elif scrape_type == 'rss':
+            result = automation.apify_client.generate_rss_from_website(url)
+        else:
+            result = automation.apify_client.scrape_website(url, max_pages=20)
+
+        # Update last_scraped
+        for s in sources:
+            if s.get('id') == source_id:
+                s['last_scraped'] = datetime.now().isoformat()
+                break
+
+        with open(sources_file, 'w') as f:
+            json.dump(sources, f, indent=2)
+
+        # Add results to content queue
+        if result['success']:
+            items = result.get('items', [])
+            added_count = 0
+
+            for item in items:
+                title = item.get('title', item.get('h1', 'Scraped Content'))
+                text = item.get('text', item.get('content', item.get('description', '')))
+                source_url = item.get('url', url)
+                image = item.get('image')
+
+                if text and automation.manual_handler:
+                    automation.manual_handler.add_content(
+                        content=text[:2000],
+                        source=f"{source['name']}: {title[:30]}",
+                        url=source_url,
+                        image_url=image,
+                        metadata={'type': 'rss', 'source_id': source_id}
+                    )
+                    added_count += 1
+
+            return jsonify({
+                'success': True,
+                'items_found': len(items),
+                'items_added': added_count
+            })
+
+        return jsonify(result)
+
+    except Exception as e:
+        logger.exception("Website source scrape failed")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+# =====================
+# API CONFIGURATION ROUTES
+# =====================
+
+def update_env_file(key: str, value: str):
+    """Update a key in the .env file"""
+    env_path = Path(__file__).parent / '.env'
+    if not env_path.exists():
+        env_path.write_text('')
+
+    lines = env_path.read_text().splitlines()
+    key_found = False
+    new_lines = []
+
+    for line in lines:
+        if line.startswith(f'{key}='):
+            new_lines.append(f'{key}={value}')
+            key_found = True
+        else:
+            new_lines.append(line)
+
+    if not key_found:
+        new_lines.append(f'{key}={value}')
+
+    env_path.write_text('\n'.join(new_lines) + '\n')
+
+
+def get_env_value(key: str) -> str:
+    """Get a value from .env file (masked for security)"""
+    value = os.getenv(key, '')
+    if value and len(value) > 8:
+        return value[:4] + '****' + value[-4:]
+    return value
+
+
+@app.route('/api/config/metricool', methods=['GET'])
+def get_metricool_config():
+    """Get Metricool configuration (masked)"""
+    return jsonify({
+        'success': True,
+        'config': {
+            'token': get_env_value('METRICOOL_API_TOKEN'),
+            'user_id': os.getenv('METRICOOL_USER_ID', ''),
+            'blog_id': os.getenv('METRICOOL_BLOG_ID', '')
+        }
+    })
+
+
+@app.route('/api/config/metricool', methods=['POST'])
+def save_metricool_config():
+    """Save Metricool configuration to .env and reload client"""
+    data = request.get_json()
+    token = data.get('token', '')
+    user_id = data.get('user_id', '')
+    blog_id = data.get('blog_id', '')
+
+    try:
+        # Only update if value is provided and not masked
+        if token and '****' not in token:
+            update_env_file('METRICOOL_API_TOKEN', token)
+            os.environ['METRICOOL_API_TOKEN'] = token
+        if user_id:
+            update_env_file('METRICOOL_USER_ID', user_id)
+            os.environ['METRICOOL_USER_ID'] = user_id
+        if blog_id:
+            update_env_file('METRICOOL_BLOG_ID', blog_id)
+            os.environ['METRICOOL_BLOG_ID'] = blog_id
+
+        # Reinitialize the client with new credentials
+        new_token = os.environ.get('METRICOOL_API_TOKEN', token)
+        new_user_id = os.environ.get('METRICOOL_USER_ID', user_id)
+        new_blog_id = os.environ.get('METRICOOL_BLOG_ID', blog_id)
+
+        if new_token:
+            automation.metricool_client = MetricoolClient(
+                api_token=new_token,
+                user_id=new_user_id,
+                blog_id=new_blog_id
+            )
+            logger.info("Metricool client reinitialized with new credentials")
+
+        return jsonify({'success': True, 'message': 'Configuration saved and applied!'})
+    except Exception as e:
+        logger.exception("Failed to save Metricool config")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/config/metricool/test', methods=['POST'])
+def test_metricool_config():
+    """Test Metricool connection with provided credentials"""
+    data = request.get_json()
+    token = data.get('token', '')
+    user_id = data.get('user_id', '')
+    blog_id = data.get('blog_id', '')
+
+    if not token or '****' in token:
+        # Use existing token from env
+        token = os.getenv('METRICOOL_API_TOKEN', '')
+
+    if not token:
+        return jsonify({'success': False, 'error': 'No API token provided'})
+
+    try:
+        client = MetricoolClient(api_token=token, user_id=user_id, blog_id=blog_id)
+        result = client.test_connection()
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/config/apify', methods=['GET'])
+def get_apify_config():
+    """Get Apify configuration (masked)"""
+    return jsonify({
+        'success': True,
+        'config': {
+            'token': get_env_value('APIFY_API_TOKEN')
+        }
+    })
+
+
+@app.route('/api/config/apify', methods=['POST'])
+def save_apify_config():
+    """Save Apify configuration to .env and reload client"""
+    data = request.get_json()
+    token = data.get('token', '')
+
+    logger.info(f"[Apify Save] Received token (length: {len(token) if token else 0}, masked: {'****' in token if token else False})")
+
+    try:
+        # Get the actual token (either new or from env)
+        actual_token = token if (token and '****' not in token) else os.environ.get('APIFY_API_TOKEN', '')
+
+        if token and '****' not in token:
+            logger.info("[Apify Save] Updating .env file...")
+            update_env_file('APIFY_API_TOKEN', token)
+            os.environ['APIFY_API_TOKEN'] = token
+            actual_token = token
+            logger.info("[Apify Save] .env updated and os.environ set")
+
+        # Always try to reinitialize the client if we have a token
+        if actual_token:
+            logger.info(f"[Apify Save] Reinitializing client with token length: {len(actual_token)}")
+            automation.apify_client = ApifyClient(api_token=actual_token)
+
+            # Verify it works
+            if automation.apify_client.is_configured():
+                logger.info("[Apify Save] Client reinitialized and configured!")
+                return jsonify({'success': True, 'message': 'Configuration saved and applied!'})
+            else:
+                logger.error("[Apify Save] Client reinitialized but not configured!")
+                return jsonify({'success': False, 'error': 'Client initialization failed'})
+        else:
+            logger.warning("[Apify Save] No valid token provided")
+            return jsonify({'success': False, 'error': 'No valid token provided'})
+
+    except Exception as e:
+        logger.exception("Failed to save Apify config")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/config/apify/test', methods=['POST'])
+def test_apify_config():
+    """Test Apify connection with provided credentials"""
+    data = request.get_json()
+    token = data.get('token', '')
+
+    if not token or '****' in token:
+        token = os.getenv('APIFY_API_TOKEN', '')
+
+    if not token:
+        return jsonify({'success': False, 'error': 'No API token provided'})
+
+    try:
+        client = ApifyClient(api_token=token)
+        result = client.test_connection()
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
 if __name__ == '__main__':
     print("\n" + "="*70)
-    print("  LinkedIn Automation - Web Interface")
+    print("  Bryzant CMS - Content Management")
     print("="*70)
     print("\n  Starting web server...")
-    print("  Opening browser at: http://localhost:5000")
+    print("  Opening browser at: http://localhost:5050")
     print(f"  Log file: {LOG_FILE}")
-    print("  View logs at: http://localhost:5000/logs")
+    print("  View logs at: http://localhost:5050/logs")
     print("\n  Press Ctrl+C to stop")
     print("="*70 + "\n")
     logger.info("Web server starting...")
-    
+
     # Open browser in background
     threading.Thread(target=open_browser, daemon=True).start()
-    
+
     # Start Flask server (debug=True for auto-reload of templates)
-    app.run(debug=True, host='0.0.0.0', port=5000, use_reloader=True)
+    app.run(debug=True, host='0.0.0.0', port=5050, use_reloader=True)

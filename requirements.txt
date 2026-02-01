@@ -16,6 +16,7 @@ linkedin-api==2.2.0
 # AI/LLM APIs
 anthropic==0.39.0
 openai==1.59.4
+google-genai>=1.0.0
 
 # Scheduling
 schedule==1.2.0

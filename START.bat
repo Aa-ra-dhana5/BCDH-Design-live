@@ -1,6 +1,6 @@
 @echo off
 echo ========================================
-echo  LinkedIn Automation - Web Interface
+echo  Bryzant CMS - Content Management
 echo ========================================
 echo.
 
@@ -33,7 +33,7 @@ if exist "requirements.txt" (
 echo.
 echo ========================================
 echo Starting web interface...
-echo Opening browser at: http://localhost:5000
+echo Opening browser at: http://localhost:5050
 echo.
 echo Press Ctrl+C to stop the server
 echo ========================================

@@ -37,22 +37,51 @@
     line-height: 1.6;
 }
 
-/* Feeds List */
+/* Feeds List - Responsive Grid */
 .feeds-list {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
     gap: 1px;
     background: var(--border);
+    border: 1px solid var(--border);
+}
+
+/* Ultrawide: 4 columns */
+@media (min-width: 2560px) {
+    .feeds-list {
+        grid-template-columns: repeat(4, 1fr);
+    }
+}
+
+/* Large: 3 columns */
+@media (min-width: 1600px) and (max-width: 2559px) {
+    .feeds-list {
+        grid-template-columns: repeat(3, 1fr);
+    }
+}
+
+/* Medium: 2 columns */
+@media (min-width: 1024px) and (max-width: 1599px) {
+    .feeds-list {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+/* Small: 1 column */
+@media (max-width: 1023px) {
+    .feeds-list {
+        grid-template-columns: 1fr;
+    }
 }
 
 .feed-item {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 16px 20px;
+    flex-direction: column;
+    padding: 12px 16px;
     background: var(--bg-primary);
     border: none;
     transition: var(--transition);
+    min-height: 80px;
 }
 
 .feed-item:hover {
@@ -62,44 +91,50 @@
 .feed-info {
     flex: 1;
     min-width: 0;
+    margin-bottom: 8px;
 }
 
 .feed-name {
     font-weight: 500;
     color: var(--text-primary);
-    margin-bottom: 4px;
-    font-size: 14px;
+    margin-bottom: 2px;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .feed-url {
-    font-size: 11px;
+    font-size: 10px;
     color: var(--text-muted);
-    word-break: break-all;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-family: 'Monaco', 'Consolas', monospace;
 }
 
 .feed-category-badge {
     display: inline-block;
-    padding: 2px 0;
-    background: transparent;
+    padding: 2px 6px;
+    background: var(--bg-elevated);
     color: var(--text-muted);
-    font-size: 10px;
+    font-size: 9px;
     font-weight: 500;
-    margin-left: 10px;
+    margin-top: 4px;
     text-transform: uppercase;
     letter-spacing: 0.5px;
-    border-bottom: 1px solid var(--border);
+    border: 1px solid var(--border);
 }
 
 .feed-actions {
     display: flex;
-    gap: 10px;
-    margin-left: 20px;
+    gap: 6px;
+    margin-top: auto;
 }
 
 .feed-actions button {
-    padding: 6px 12px;
-    font-size: 11px;
+    padding: 4px 8px;
+    font-size: 10px;
     border-radius: 0;
     cursor: pointer;
     border: 1px solid var(--border);
@@ -108,6 +143,7 @@
     font-weight: 500;
     text-transform: uppercase;
     letter-spacing: 0.5px;
+    flex: 1;
 }
 
 .feed-actions .btn-test {
@@ -193,19 +229,55 @@
     border-color: var(--text-primary);
 }
 
-/* Recommended Feeds */
+/* Recommended Feeds - Responsive Grid */
 .recommended-feeds {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
     gap: 1px;
     background: var(--border);
+    border: 1px solid var(--border);
+}
+
+/* Ultrawide: 5 columns */
+@media (min-width: 2560px) {
+    .recommended-feeds {
+        grid-template-columns: repeat(5, 1fr);
+    }
+}
+
+/* Large: 4 columns */
+@media (min-width: 1600px) and (max-width: 2559px) {
+    .recommended-feeds {
+        grid-template-columns: repeat(4, 1fr);
+    }
+}
+
+/* Medium: 3 columns */
+@media (min-width: 1200px) and (max-width: 1599px) {
+    .recommended-feeds {
+        grid-template-columns: repeat(3, 1fr);
+    }
+}
+
+/* Small: 2 columns */
+@media (min-width: 768px) and (max-width: 1199px) {
+    .recommended-feeds {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+/* Mobile: 1 column */
+@media (max-width: 767px) {
+    .recommended-feeds {
+        grid-template-columns: 1fr;
+    }
 }
 
 .recommended-feed {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 16px 20px;
+    padding: 12px 16px;
     background: var(--bg-primary);
     border: none;
     cursor: pointer;
@@ -227,12 +299,16 @@
 
 .recommended-feed-info {
     flex: 1;
+    min-width: 0;
 }
 
 .recommended-feed-name {
     font-weight: 500;
-    font-size: 13px;
+    font-size: 12px;
     color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .recommended-feed-category {
@@ -454,43 +530,308 @@
     padding: 12px !important;
 }
 
-/* Responsive */
+/* Responsive - Mobile */
 @media (max-width: 768px) {
     .settings-section {
-        padding: 24px;
+        padding: 16px;
     }
 
     .section-header {
         flex-direction: column;
         align-items: flex-start;
-    }
-
-    .feed-item {
-        flex-direction: column;
-        align-items: flex-start;
+        gap: 12px;
     }
 
     .feed-actions {
-        margin-left: 0;
-        margin-top: 16px;
         width: 100%;
-    }
-
-    .feed-actions button {
-        flex: 1;
-    }
-
-    .recommended-feeds {
-        grid-template-columns: 1fr;
     }
 
     .category-tabs {
         overflow-x: auto;
         flex-wrap: nowrap;
         padding-bottom: 8px;
+        -webkit-overflow-scrolling: touch;
     }
 
     .category-tab {
         white-space: nowrap;
+    }
+}
+
+/* =====================
+   Metricool & Apify Status
+   ===================== */
+
+.metricool-status,
+.apify-status {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    margin-bottom: 16px;
+}
+
+.status-label {
+    font-size: 12px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+}
+
+.status-indicator {
+    font-size: 12px;
+    font-weight: 500;
+    padding: 4px 10px;
+}
+
+.status-indicator.loading {
+    color: var(--text-muted);
+}
+
+.status-indicator.connected {
+    color: var(--success);
+    background: rgba(68, 68, 68, 0.1);
+}
+
+.status-indicator.disconnected {
+    color: var(--danger);
+    background: rgba(119, 119, 119, 0.1);
+}
+
+.metricool-actions {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+/* Checkbox Group */
+.checkbox-group {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+.checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.checkbox-label input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--primary);
+}
+
+/* Website Sources List */
+.website-sources-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    background: var(--border);
+}
+
+.website-sources-list .feed-item {
+    background: var(--bg-card);
+}
+
+.feed-schedule {
+    font-size: 11px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+}
+
+/* Small button variant */
+.btn-small {
+    padding: 6px 12px;
+    font-size: 11px;
+}
+
+.btn-danger {
+    color: var(--danger);
+    border-color: var(--danger);
+}
+
+.btn-danger:hover {
+    background: var(--danger);
+    color: white;
+}
+
+/* v5 */
+
+/* Clickable API Items */
+.api-item.clickable {
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.api-item.clickable:hover {
+    background: var(--bg-elevated);
+}
+
+.api-configure {
+    font-size: 10px;
+    color: var(--primary);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-left: 12px;
+    opacity: 0;
+    transition: opacity 0.15s;
+    font-weight: 400;
+}
+
+.api-item.clickable:hover .api-configure {
+    opacity: 1;
+}
+
+/* Form hints */
+.form-hint {
+    display: block;
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 4px;
+}
+
+/* =====================
+   API Configuration v6
+   ===================== */
+
+.api-group {
+    margin-bottom: var(--spacing-lg);
+    border: 1px solid var(--border);
+}
+
+.api-group-title {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+    padding: 12px 16px;
+    background: var(--bg-elevated);
+    border-bottom: 1px solid var(--border);
+    margin: 0;
+}
+
+.api-item-config {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-primary);
+}
+
+.api-item-config:last-child {
+    border-bottom: none;
+}
+
+.api-item-config.clickable {
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.api-item-config.clickable:hover {
+    background: var(--bg-elevated);
+}
+
+.api-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.api-item-config.clickable .api-header {
+    margin-bottom: 0;
+}
+
+.api-form {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+
+.api-input {
+    flex: 1;
+    max-width: 400px;
+}
+
+.api-link {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--primary);
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.api-link:hover {
+    text-decoration: underline;
+}
+
+.api-form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.api-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.api-field.full-width {
+    grid-column: 1 / -1;
+}
+
+.api-field label {
+    font-size: 10px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+}
+
+.api-field .input {
+    width: 100%;
+    max-width: none;
+}
+
+/* Input with configured value */
+.api-input.has-value,
+.api-field .input.has-value {
+    border-color: var(--success);
+    background: rgba(68, 68, 68, 0.05);
+}
+
+.api-input.has-value::placeholder,
+.api-field .input.has-value::placeholder {
+    color: var(--success);
+    opacity: 1;
+}
+
+/* Responsive API Config */
+@media (max-width: 768px) {
+    .api-form {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .api-input {
+        max-width: none;
+    }
+
+    .api-form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .api-field.full-width {
+        grid-column: 1;
     }
 }

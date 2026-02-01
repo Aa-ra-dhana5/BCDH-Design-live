@@ -6,6 +6,7 @@ FREE alternative to Twitter API
 
 import feedparser
 import logging
+import socket
 from typing import List, Dict, Optional
 from datetime import datetime, timedelta
 from urllib.parse import urlparse
@@ -15,16 +16,19 @@ logger = logging.getLogger(__name__)
 
 class RSSClient:
     """RSS feed monitoring client"""
-    
+
     def __init__(self, config: dict):
         """Initialize RSS client"""
         self.config = config
         self.feeds = config.get('feeds', [])
-        logger.info(f"RSS client initialized with {len(self.feeds)} feeds")
+        self.timeout = config.get('timeout_seconds', 10)
+        logger.info(f"RSS client initialized with {len(self.feeds)} feeds (timeout: {self.timeout}s)")
     
     def fetch_feed(self, feed_url: str, days_back: int = 7) -> List[Dict]:
         """Fetch entries from a single RSS feed"""
+        old_timeout = socket.getdefaulttimeout()
         try:
+            socket.setdefaulttimeout(self.timeout)
             logger.info(f"Fetching feed: {feed_url}")
             feed = feedparser.parse(feed_url)
             
@@ -122,10 +126,15 @@ class RSSClient:
             
             logger.info(f"Fetched {len(entries)} entries from {feed_url}")
             return entries
-            
+
+        except socket.timeout:
+            logger.warning(f"Timeout fetching feed {feed_url} (>{self.timeout}s)")
+            return []
         except Exception as e:
             logger.error(f"Error fetching feed {feed_url}: {e}")
             return []
+        finally:
+            socket.setdefaulttimeout(old_timeout)
     
     def fetch_all_feeds(self, days_back: int = 7) -> List[Dict]:
         """Fetch entries from all configured feeds"""
