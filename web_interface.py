@@ -1210,7 +1210,7 @@ def proxy_video():
 
         # Download video from Google
         logger.info(f"Fetching video from Google...")
-        response = requests.get(video_url, timeout=120, stream=True)
+        response = http_requests.get(video_url, timeout=120, stream=True)
         logger.info(f"Google response status: {response.status_code}")
 
         if response.status_code != 200:
