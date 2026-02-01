@@ -512,3 +512,75 @@ git add .
 git commit -m "Initial commit: Bryzant CMS"
 git push -u origin main
 ```
+
+---
+
+## DJPACK Reference (Brand Assets)
+
+Located at: `C:\Users\bryza\Dropbox\Christian fischer\Musik\DJPACK`
+
+### Brand Logos
+
+| Brand | Path | Formats |
+|-------|------|---------|
+| Bryzant | `DJPACK/bryzant/` | .ai, .eps, .jpg, .pdf, .png, .psd |
+| Christian Fischer | `DJPACK/CF Logos/` | .eps (Illustrator), .psd (Photoshop) |
+| INSCT | `DJPACK/INSCT/Logo/` | Various |
+| Deckmonsters | `DJPACK/Deckmonsters/` | Various |
+| Definition Records | `DJPACK/Definition Records/` | Various |
+| Blackrox | `DJPACK/Blackrox/` | Various |
+
+### Key Logo Files
+
+- **Bryzant Signet**: `DJPACK/bryzant/signet.bryzant.jpg` (face with finger to lips)
+- **Bryzant Logo**: `DJPACK/bryzant/logo.bryzant.jpg`
+- **Social Logo (black, transparent)**: `DJPACK/bryzant/social schwarz transparent.png`
+
+### Artist Projects
+
+- **Bryzant** - Main DJ/Producer brand
+- **INSCT** - Chill/Deep House project
+- **Deckmonsters** - Techno project
+- **Blackrox** - Electro/Tech House project
+- **Definition Records** - Record label
+
+### Social Media Links
+
+**Instagram:**
+- Christian Fischer: https://instagram.com/christian_r_fischer
+- INSCT: https://instagram.com/insct_music
+- Blackrox: https://instagram.com/blackrox_neversleeps
+- Deckmonsters: https://instagram.com/therealdeckmonsters
+- Definition Records: https://instagram.com/definitionrecords_
+
+**YouTube:**
+- Best Chill & Deep House: https://youtube.com/@BestChillandDeepHouseVibes
+- INSCT Music: https://youtube.com/@INSCT-Music
+- BryzantTV: https://youtube.com/@BryzantTV
+
+**SoundCloud:**
+- Bryzant: https://soundcloud.com/bryzant
+
+**Spotify Artists:**
+- Christian Fischer: https://open.spotify.com/artist/2dh4y2ynmgpHCShQGLZgcM
+- INSCT: https://open.spotify.com/artist/3E8rZvnMp8RdRqQ4IV76eh
+- Deckmonsters: https://open.spotify.com/artist/6VFiLgWcrmrY76UkmYhs4R
+- Blackrox: https://open.spotify.com/artist/1OLM8Q67sJInchN5RiIkUu
+
+**Beatport:**
+- Christian Fischer: https://beatport.com/artist/christian-fischer/12443
+- INSCT: https://beatport.com/artist/insct/911526
+- Deckmonsters: https://beatport.com/artist/deckmonsters/59516
+- Blackrox: https://beatport.com/artist/blackrox/1284613
+- Definition Records: https://beatport.com/label/definition-records/1961
+
+### Bio & Press
+
+- Bio files: `DJPACK/Bio and Disco/` (German, English, Spanish, Portuguese)
+- Magazine clippings: `DJPACK/Magazine/` (2001-2010)
+- Press photos: `DJPACK/PICS/` (by year)
+- Record covers: `DJPACK/platten cover/`
+
+### Full Links Reference
+
+See: `DJPACK/Links Summary.txt` for complete list of all platform links
