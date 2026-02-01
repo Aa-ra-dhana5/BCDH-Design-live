@@ -23,7 +23,7 @@ from modules.logger import setup_logging, get_logger
 LOG_FILE = setup_logging()
 logger = get_logger(__name__)
 
-from modules.rss_client import RSSClient
+from modules.rss_client import RSSClient, categorize_music_content
 from modules.manual_input import ManualInputHandler
 from modules.content_processor import ContentProcessor
 from modules.linkedin_client import LinkedInClient
@@ -217,6 +217,8 @@ class AutomationManager:
             try:
                 rss_entries = self.rss_client.get_trending_entries(limit=20)
                 for entry in rss_entries:
+                    # Categorize content (release, event, chart, artist, industry, news)
+                    category = categorize_music_content(entry)
                     content.append({
                         'id': entry['id'],
                         'title': entry['title'],
@@ -226,6 +228,7 @@ class AutomationManager:
                         'created_at': entry['published'].isoformat(),
                         'score': entry['trending_score'],
                         'type': 'rss',
+                        'category': category,
                         'image_url': entry.get('image_url')
                     })
             except Exception as e:

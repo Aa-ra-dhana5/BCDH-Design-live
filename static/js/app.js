@@ -69,6 +69,10 @@ function renderContent() {
         if (currentFilter === 'twitter') {
             return item.type === 'x' || item.type === 'twitter';
         }
+        // Handle category-based filters (release, event, chart)
+        if (['release', 'event', 'chart'].includes(currentFilter)) {
+            return item.category === currentFilter;
+        }
         return item.type === currentFilter;
     });
     
@@ -86,15 +90,35 @@ function renderContent() {
     grid.innerHTML = filtered.map((item, idx) => {
         // Find the actual index in currentContent array
         const actualIndex = currentContent.indexOf(item);
+        // Determine badge type and text
+        let badgeType = item.type === 'x' ? 'twitter' : item.type;
+        let badgeText = '✍️ Manual';
+        if (item.type === 'rss') {
+            // Show category for RSS content
+            if (item.category === 'release') {
+                badgeType = 'release';
+                badgeText = '🎵 Release';
+            } else if (item.category === 'event') {
+                badgeType = 'event';
+                badgeText = '🎪 Event';
+            } else if (item.category === 'chart') {
+                badgeType = 'chart';
+                badgeText = '📊 Chart';
+            } else {
+                badgeText = '📰 Music News';
+            }
+        } else if (item.type === 'x' || item.type === 'twitter') {
+            badgeText = '𝕏 Post';
+        } else if (item.type === 'research') {
+            badgeText = '🔬 Research';
+        }
         return `
         <div class="content-card">
             <div class="content-header">
                 <div>
                     <div class="content-title">${escapeHtml(item.title || item.source)}</div>
-                    <span class="content-badge badge-${item.type === 'x' ? 'twitter' : item.type}">
-                        ${item.type === 'rss' ? '📰 RSS Feed' :
-                          (item.type === 'x' || item.type === 'twitter') ? 'X' :
-                          item.type === 'research' ? '🔬 Research' : '✍️ Manual'}
+                    <span class="content-badge badge-${badgeType}">
+                        ${badgeText}
                     </span>
                 </div>
             </div>

@@ -348,6 +348,21 @@ a:hover {
     color: #4285f4;
 }
 
+.badge-release {
+    background: rgba(147, 51, 234, 0.15);
+    color: #9333ea;
+}
+
+.badge-event {
+    background: rgba(249, 115, 22, 0.15);
+    color: #f97316;
+}
+
+.badge-chart {
+    background: rgba(234, 179, 8, 0.15);
+    color: #ca8a04;
+}
+
 .content-text {
     color: var(--text-secondary);
     font-size: 14px;
