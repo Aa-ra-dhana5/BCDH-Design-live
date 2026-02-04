@@ -7,7 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=5">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=10">
     <style>
         .calendar-container {
             margin-top: 32px;
@@ -168,22 +168,84 @@
     <header class="header">
         <div class="container">
             <div class="header-content">
-                <h1>Calendar</h1>
-                <p>Manage scheduled posts</p>
+                <h1>Bryzant</h1>
+                <p>Calendar</p>
             </div>
             <div class="header-actions">
-                <a href="/" class="btn btn-secondary">
-                    Back to Dashboard
-                </a>
-                <a href="/settings" class="btn btn-secondary">
-                    Settings
-                </a>
+                <a href="/" class="btn btn-secondary">Dashboard</a>
+                <a href="/social" class="btn btn-secondary">Social</a>
+                <a href="/shorts" class="btn btn-secondary">Shorts</a>
+                <a href="/tasks" class="btn btn-secondary">Tasks</a>
+                <a href="/analytics" class="btn btn-secondary">Analytics</a>
+                <a href="/settings" class="btn btn-secondary">Settings</a>
             </div>
         </div>
     </header>
 
     <!-- Main Content -->
     <main class="container">
+        <!-- Daily Posting Schedule Configuration -->
+        <div class="calendar-container" style="margin-bottom: 32px;">
+            <div class="calendar-header">
+                <h2>Daily Posting Schedule</h2>
+                <button class="btn btn-primary" onclick="saveScheduleConfig()">Save Settings</button>
+            </div>
+            <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; padding: 24px; margin-top: 16px;">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px;">
+                    <div>
+                        <label style="display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase;">Post Time</label>
+                        <input type="time" id="post-time" value="09:00" style="width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text-primary); font-size: 14px;">
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase;">Timezone</label>
+                        <select id="timezone" style="width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text-primary); font-size: 14px;">
+                            <option value="Europe/Berlin">Europe/Berlin (CET)</option>
+                            <option value="Europe/London">Europe/London (GMT)</option>
+                            <option value="America/New_York">America/New York (EST)</option>
+                            <option value="America/Los_Angeles">America/Los Angeles (PST)</option>
+                            <option value="Asia/Tokyo">Asia/Tokyo (JST)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase;">Max Posts/Day</label>
+                        <select id="max-posts" style="width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text-primary); font-size: 14px;">
+                            <option value="1">1 post</option>
+                            <option value="2" selected>2 posts</option>
+                            <option value="3">3 posts</option>
+                            <option value="5">5 posts</option>
+                        </select>
+                    </div>
+                </div>
+                <div style="margin-top: 20px;">
+                    <label style="display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 12px; text-transform: uppercase;">Posting Days</label>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                        <label class="day-checkbox" style="display: flex; align-items: center; gap: 8px; padding: 10px 16px; background: var(--bg-elevated); border-radius: 8px; cursor: pointer; border: 1px solid var(--border);">
+                            <input type="checkbox" id="day-mon" value="Monday"> Mon
+                        </label>
+                        <label class="day-checkbox" style="display: flex; align-items: center; gap: 8px; padding: 10px 16px; background: var(--bg-elevated); border-radius: 8px; cursor: pointer; border: 1px solid var(--border);">
+                            <input type="checkbox" id="day-tue" value="Tuesday" checked> Tue
+                        </label>
+                        <label class="day-checkbox" style="display: flex; align-items: center; gap: 8px; padding: 10px 16px; background: var(--bg-elevated); border-radius: 8px; cursor: pointer; border: 1px solid var(--border);">
+                            <input type="checkbox" id="day-wed" value="Wednesday"> Wed
+                        </label>
+                        <label class="day-checkbox" style="display: flex; align-items: center; gap: 8px; padding: 10px 16px; background: var(--bg-elevated); border-radius: 8px; cursor: pointer; border: 1px solid var(--border);">
+                            <input type="checkbox" id="day-thu" value="Thursday" checked> Thu
+                        </label>
+                        <label class="day-checkbox" style="display: flex; align-items: center; gap: 8px; padding: 10px 16px; background: var(--bg-elevated); border-radius: 8px; cursor: pointer; border: 1px solid var(--border);">
+                            <input type="checkbox" id="day-fri" value="Friday"> Fri
+                        </label>
+                        <label class="day-checkbox" style="display: flex; align-items: center; gap: 8px; padding: 10px 16px; background: var(--bg-elevated); border-radius: 8px; cursor: pointer; border: 1px solid var(--border);">
+                            <input type="checkbox" id="day-sat" value="Saturday"> Sat
+                        </label>
+                        <label class="day-checkbox" style="display: flex; align-items: center; gap: 8px; padding: 10px 16px; background: var(--bg-elevated); border-radius: 8px; cursor: pointer; border: 1px solid var(--border);">
+                            <input type="checkbox" id="day-sun" value="Sunday"> Sun
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Scheduled Posts Section -->
         <div class="calendar-container">
             <div class="calendar-header">
                 <h2>Scheduled Posts</h2>
@@ -212,7 +274,10 @@
     <div class="toast" id="toast"></div>
 
     <script>
-        document.addEventListener('DOMContentLoaded', loadScheduledPosts);
+        document.addEventListener('DOMContentLoaded', function() {
+            loadScheduledPosts();
+            loadScheduleConfig();
+        });
 
         async function loadScheduledPosts() {
             try {
@@ -236,7 +301,7 @@
             if (posts.length === 0) {
                 container.innerHTML = `
                     <div class="empty-calendar">
-                        <div class="empty-calendar-icon">📅</div>
+                        <div class="empty-calendar-icon"></div>
                         <h3>No scheduled posts</h3>
                         <p>Schedule posts from the Dashboard via "Preview & Post"</p>
                     </div>
@@ -321,6 +386,103 @@
             toast.className = 'toast show';
             if (type === 'error') toast.classList.add('error');
             setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        // Load schedule configuration
+        async function loadScheduleConfig() {
+            try {
+                const response = await fetch('/api/schedule/config');
+                const data = await response.json();
+
+                if (data.success && data.config) {
+                    const config = data.config;
+
+                    // Set post time
+                    document.getElementById('post-time').value = config.post_time || '09:00';
+
+                    // Set timezone
+                    document.getElementById('timezone').value = config.timezone || 'Europe/Berlin';
+
+                    // Set max posts
+                    document.getElementById('max-posts').value = config.max_posts_per_day || 2;
+
+                    // Set posting days
+                    const days = config.post_days || ['Tuesday', 'Thursday'];
+                    const dayMap = {
+                        'Monday': 'day-mon',
+                        'Tuesday': 'day-tue',
+                        'Wednesday': 'day-wed',
+                        'Thursday': 'day-thu',
+                        'Friday': 'day-fri',
+                        'Saturday': 'day-sat',
+                        'Sunday': 'day-sun'
+                    };
+
+                    // Uncheck all first
+                    Object.values(dayMap).forEach(id => {
+                        document.getElementById(id).checked = false;
+                    });
+
+                    // Check configured days
+                    days.forEach(day => {
+                        if (dayMap[day]) {
+                            document.getElementById(dayMap[day]).checked = true;
+                        }
+                    });
+                }
+            } catch (error) {
+                console.error('Error loading schedule config:', error);
+            }
+        }
+
+        // Save schedule configuration
+        async function saveScheduleConfig() {
+            const postTime = document.getElementById('post-time').value;
+            const timezone = document.getElementById('timezone').value;
+            const maxPosts = parseInt(document.getElementById('max-posts').value);
+
+            // Get selected days
+            const dayCheckboxes = [
+                { id: 'day-mon', day: 'Monday' },
+                { id: 'day-tue', day: 'Tuesday' },
+                { id: 'day-wed', day: 'Wednesday' },
+                { id: 'day-thu', day: 'Thursday' },
+                { id: 'day-fri', day: 'Friday' },
+                { id: 'day-sat', day: 'Saturday' },
+                { id: 'day-sun', day: 'Sunday' }
+            ];
+
+            const postDays = dayCheckboxes
+                .filter(d => document.getElementById(d.id).checked)
+                .map(d => d.day);
+
+            if (postDays.length === 0) {
+                showToast('Please select at least one posting day', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/schedule/config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        post_time: postTime,
+                        timezone: timezone,
+                        max_posts_per_day: maxPosts,
+                        post_days: postDays
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    showToast('Schedule configuration saved!', 'success');
+                } else {
+                    showToast('Error: ' + data.error, 'error');
+                }
+            } catch (error) {
+                showToast('Network error: ' + error.message, 'error');
+            }
         }
     </script>
 </body>

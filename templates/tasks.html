@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tasks - Bryzant CMS</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=10">
+    <style>
+        /* Task items */
+        .task-item {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            padding: var(--spacing-md);
+            margin-bottom: var(--spacing-sm);
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        .task-item:hover {
+            border-color: var(--primary);
+        }
+        .task-item.priority-high {
+            border-left: 3px solid var(--text);
+        }
+        .task-item.priority-medium {
+            border-left: 3px solid var(--muted);
+        }
+        .task-item.priority-low {
+            border-left: 3px solid var(--line);
+        }
+
+        .task-title {
+            font-weight: 600;
+            font-size: 14px;
+            color: var(--text);
+            margin-bottom: 4px;
+        }
+        .task-description {
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-bottom: var(--spacing-sm);
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .task-meta {
+            display: flex;
+            gap: var(--spacing-md);
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        /* Status badges - monochrome */
+        .status-badge {
+            font-size: 10px;
+            font-weight: 600;
+            padding: 3px 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            background: var(--bg-elevated);
+            color: var(--muted);
+            border: 1px solid var(--line);
+        }
+        .status-badge.status-in_progress {
+            background: var(--primary);
+            color: var(--panel);
+            border-color: var(--primary);
+        }
+        .status-badge.status-completed {
+            background: var(--text);
+            color: var(--panel);
+            border-color: var(--text);
+        }
+
+        .task-date, .task-assignee {
+            font-size: 11px;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* Stats panel */
+        .stats-panel {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            padding: var(--spacing-lg);
+        }
+        .stats-panel h3 {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--muted);
+            margin: 0 0 var(--spacing-md) 0;
+            padding-bottom: var(--spacing-sm);
+            border-bottom: 1px solid var(--line);
+        }
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            padding: var(--spacing-sm) 0;
+            font-size: 13px;
+        }
+        .stat-row .label {
+            color: var(--muted);
+        }
+        .stat-row .value {
+            font-weight: 600;
+            color: var(--text);
+        }
+
+        /* Quick add panel */
+        .quick-add-panel {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            padding: var(--spacing-lg);
+            padding-bottom: var(--spacing-xl);
+            margin-top: var(--spacing-lg);
+        }
+        .quick-add-panel h3 {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--muted);
+            margin: 0 0 var(--spacing-md) 0;
+            padding-bottom: var(--spacing-sm);
+            border-bottom: 1px solid var(--line);
+        }
+        .quick-add-panel p {
+            font-size: 12px;
+            color: var(--muted);
+            margin-bottom: var(--spacing-md);
+        }
+        .quick-add-panel textarea {
+            width: 100%;
+            min-height: 80px;
+            resize: vertical;
+            margin-bottom: var(--spacing-md);
+        }
+        .quick-add-panel .btn {
+            width: 100%;
+        }
+
+        /* Layout */
+        .tasks-layout {
+            display: grid;
+            grid-template-columns: 1fr 300px;
+            gap: var(--spacing-lg);
+            align-items: start;
+        }
+        @media (max-width: 1024px) {
+            .tasks-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Empty state */
+        .empty-state {
+            text-align: center;
+            padding: var(--spacing-xl);
+            color: var(--muted);
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="container">
+            <div class="header-content">
+                <h1>Bryzant</h1>
+                <p>Tasks</p>
+            </div>
+            <div class="header-actions">
+                <a href="/" class="btn btn-secondary">Dashboard</a>
+                <a href="/social" class="btn btn-secondary">Social</a>
+                <a href="/shorts" class="btn btn-secondary">Shorts</a>
+                <a href="/calendar" class="btn btn-secondary">Calendar</a>
+                <a href="/analytics" class="btn btn-secondary">Analytics</a>
+                <a href="/settings" class="btn btn-secondary">Settings</a>
+                <button class="btn btn-primary" onclick="showNewTaskModal()">New Task</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="container">
+        <!-- Filters -->
+        <div class="filters">
+            <button class="filter-btn active" data-filter="all">All</button>
+            <button class="filter-btn" data-filter="pending">Pending</button>
+            <button class="filter-btn" data-filter="in_progress">In Progress</button>
+            <button class="filter-btn" data-filter="completed">Completed</button>
+            <button class="filter-btn" data-filter="blocked">Blocked</button>
+        </div>
+
+        <!-- Tasks Layout -->
+        <div class="tasks-layout">
+            <!-- Tasks List -->
+            <div id="tasks-container">
+                <div class="empty-state">
+                    <p>Loading tasks...</p>
+                </div>
+            </div>
+
+            <!-- Sidebar -->
+            <div>
+                <!-- Stats Panel -->
+                <div class="stats-panel">
+                    <h3>Overview</h3>
+                    <div class="stat-row">
+                        <span class="label">Total Tasks</span>
+                        <span class="value" id="stat-total">0</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="label">Pending</span>
+                        <span class="value" id="stat-pending">0</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="label">In Progress</span>
+                        <span class="value" id="stat-in_progress">0</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="label">Completed</span>
+                        <span class="value" id="stat-completed">0</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="label">Blocked</span>
+                        <span class="value" id="stat-blocked">0</span>
+                    </div>
+                </div>
+
+                <!-- Quick Add -->
+                <div class="quick-add-panel">
+                    <h3>Quick Add (AI)</h3>
+                    <p>Type a task in natural language and let AI parse it.</p>
+                    <textarea id="quick-add-input" class="input" rows="3"
+                        placeholder="e.g., Review mix for client by tomorrow, high priority"></textarea>
+                    <button class="btn btn-primary" onclick="quickAddTask()">
+                        Add Task with AI
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- New Task Modal -->
+    <div class="modal" id="new-task-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>New Task</h2>
+                <button class="close-btn" onclick="closeNewTaskModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Title</label>
+                    <input type="text" id="task-title" class="input" placeholder="Task title">
+                </div>
+                <div class="form-group">
+                    <label>Description</label>
+                    <textarea id="task-description" class="input" rows="3" placeholder="Task details"></textarea>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-md);">
+                    <div class="form-group">
+                        <label>Priority</label>
+                        <select id="task-priority">
+                            <option value="low">Low</option>
+                            <option value="medium" selected>Medium</option>
+                            <option value="high">High</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Due Date</label>
+                        <input type="date" id="task-due-date" class="input">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Assignee</label>
+                    <input type="text" id="task-assignee" class="input" placeholder="Who should do this?">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeNewTaskModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="createTask()">Create</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Task Modal -->
+    <div class="modal" id="edit-task-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Edit Task</h2>
+                <button class="close-btn" onclick="closeEditTaskModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="edit-task-id">
+                <div class="form-group">
+                    <label>Title</label>
+                    <input type="text" id="edit-task-title" class="input">
+                </div>
+                <div class="form-group">
+                    <label>Description</label>
+                    <textarea id="edit-task-description" class="input" rows="3"></textarea>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: var(--spacing-md);">
+                    <div class="form-group">
+                        <label>Status</label>
+                        <select id="edit-task-status">
+                            <option value="pending">Pending</option>
+                            <option value="in_progress">In Progress</option>
+                            <option value="completed">Completed</option>
+                            <option value="blocked">Blocked</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Priority</label>
+                        <select id="edit-task-priority">
+                            <option value="low">Low</option>
+                            <option value="medium">Medium</option>
+                            <option value="high">High</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Due Date</label>
+                        <input type="date" id="edit-task-due-date" class="input">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="deleteTask()" style="margin-right: auto;">Delete</button>
+                <button class="btn btn-secondary" onclick="closeEditTaskModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="updateTask()">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let allTasks = [];
+        let currentFilter = 'all';
+
+        document.addEventListener('DOMContentLoaded', loadTasks);
+
+        async function loadTasks() {
+            try {
+                const response = await fetch('/api/tasks');
+                const data = await response.json();
+
+                if (data.success) {
+                    allTasks = data.tasks;
+                    updateStats();
+                    renderTasks();
+                }
+            } catch (e) {
+                console.error('Failed to load tasks:', e);
+            }
+        }
+
+        function updateStats() {
+            const stats = {
+                total: allTasks.length,
+                pending: 0,
+                in_progress: 0,
+                completed: 0,
+                blocked: 0
+            };
+
+            allTasks.forEach(task => {
+                if (stats[task.status] !== undefined) {
+                    stats[task.status]++;
+                }
+            });
+
+            document.getElementById('stat-total').textContent = stats.total;
+            document.getElementById('stat-pending').textContent = stats.pending;
+            document.getElementById('stat-in_progress').textContent = stats.in_progress;
+            document.getElementById('stat-completed').textContent = stats.completed;
+            document.getElementById('stat-blocked').textContent = stats.blocked;
+        }
+
+        function renderTasks() {
+            const container = document.getElementById('tasks-container');
+            const filtered = currentFilter === 'all'
+                ? allTasks
+                : allTasks.filter(t => t.status === currentFilter);
+
+            if (filtered.length === 0) {
+                container.innerHTML = '<div class="empty-state"><p>No tasks found</p></div>';
+                return;
+            }
+
+            container.innerHTML = filtered.map(task => `
+                <div class="task-item priority-${task.priority}" onclick="editTask(${task.id})">
+                    <div class="task-title">${escapeHtml(task.title)}</div>
+                    ${task.description ? `<div class="task-description">${escapeHtml(task.description)}</div>` : ''}
+                    <div class="task-meta">
+                        <span class="status-badge status-${task.status}">${task.status.replace('_', ' ')}</span>
+                        ${task.due_date ? `<span class="task-date">${task.due_date}</span>` : ''}
+                        ${task.assignee ? `<span class="task-assignee">${escapeHtml(task.assignee)}</span>` : ''}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Filter handling
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentFilter = btn.dataset.filter;
+                renderTasks();
+            });
+        });
+
+        // Modal functions
+        function showNewTaskModal() {
+            document.getElementById('new-task-modal').classList.add('active');
+        }
+
+        function closeNewTaskModal() {
+            document.getElementById('new-task-modal').classList.remove('active');
+        }
+
+        function closeEditTaskModal() {
+            document.getElementById('edit-task-modal').classList.remove('active');
+        }
+
+        async function createTask() {
+            const title = document.getElementById('task-title').value.trim();
+            if (!title) {
+                alert('Enter a task title');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/tasks', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        title: title,
+                        description: document.getElementById('task-description').value,
+                        priority: document.getElementById('task-priority').value,
+                        due_date: document.getElementById('task-due-date').value || null,
+                        assignee: document.getElementById('task-assignee').value || null
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    closeNewTaskModal();
+                    document.getElementById('task-title').value = '';
+                    document.getElementById('task-description').value = '';
+                    document.getElementById('task-priority').value = 'medium';
+                    document.getElementById('task-due-date').value = '';
+                    document.getElementById('task-assignee').value = '';
+                    loadTasks();
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            } catch (e) {
+                alert('Failed to create task: ' + e.message);
+            }
+        }
+
+        async function quickAddTask() {
+            const input = document.getElementById('quick-add-input').value.trim();
+            if (!input) {
+                alert('Enter a task description');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/tasks', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        use_llm: true,
+                        message: input
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    document.getElementById('quick-add-input').value = '';
+                    loadTasks();
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            } catch (e) {
+                alert('Failed to create task: ' + e.message);
+            }
+        }
+
+        function editTask(id) {
+            const task = allTasks.find(t => t.id === id);
+            if (!task) return;
+
+            document.getElementById('edit-task-id').value = task.id;
+            document.getElementById('edit-task-title').value = task.title;
+            document.getElementById('edit-task-description').value = task.description || '';
+            document.getElementById('edit-task-status').value = task.status;
+            document.getElementById('edit-task-priority').value = task.priority;
+            document.getElementById('edit-task-due-date').value = task.due_date || '';
+
+            document.getElementById('edit-task-modal').classList.add('active');
+        }
+
+        async function updateTask() {
+            const id = document.getElementById('edit-task-id').value;
+
+            try {
+                const response = await fetch(`/api/tasks/${id}`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        title: document.getElementById('edit-task-title').value,
+                        description: document.getElementById('edit-task-description').value,
+                        status: document.getElementById('edit-task-status').value,
+                        priority: document.getElementById('edit-task-priority').value,
+                        due_date: document.getElementById('edit-task-due-date').value || null
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    closeEditTaskModal();
+                    loadTasks();
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            } catch (e) {
+                alert('Failed to update task: ' + e.message);
+            }
+        }
+
+        async function deleteTask() {
+            const id = document.getElementById('edit-task-id').value;
+
+            if (!confirm('Delete this task?')) return;
+
+            try {
+                const response = await fetch(`/api/tasks/${id}`, { method: 'DELETE' });
+                const data = await response.json();
+
+                if (data.success) {
+                    closeEditTaskModal();
+                    loadTasks();
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            } catch (e) {
+                alert('Failed to delete task: ' + e.message);
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analytics - Bryzant CMS</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=10">
+    <style>
+        .analytics-container {
+            margin-top: 24px;
+        }
+
+        .analytics-tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 24px;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 12px;
+        }
+
+        .analytics-tab {
+            padding: 10px 20px;
+            border-radius: 8px;
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            cursor: pointer;
+            font-weight: 500;
+            transition: var(--transition);
+        }
+
+        .analytics-tab:hover {
+            border-color: var(--primary);
+        }
+
+        .analytics-tab.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        .analytics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            margin-bottom: 32px;
+        }
+
+        .analytics-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 24px;
+        }
+
+        .analytics-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .analytics-card-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .analytics-card-value {
+            font-size: 36px;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .analytics-card-change {
+            font-size: 14px;
+            margin-top: 8px;
+        }
+
+        .change-positive {
+            color: var(--success);
+        }
+
+        .change-negative {
+            color: var(--danger);
+        }
+
+        .platform-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 14px;
+            color: white;
+        }
+
+        .platform-icon.instagram { background: linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888); }
+        .platform-icon.linkedin { background: #0077B5; }
+        .platform-icon.facebook { background: #1877F2; }
+        .platform-icon.twitter { background: #000; }
+        .platform-icon.tiktok { background: #000; }
+        .platform-icon.youtube { background: #FF0000; }
+
+        .posts-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .posts-table th,
+        .posts-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .posts-table th {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+
+        .posts-table tr:hover {
+            background: var(--bg-elevated);
+        }
+
+        .post-content-preview {
+            max-width: 300px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .metric-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 500;
+            background: var(--bg-elevated);
+        }
+
+        .period-selector {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 24px;
+        }
+
+        .period-btn {
+            padding: 8px 16px;
+            border-radius: 8px;
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        .period-btn.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        .chart-container {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+
+        .chart-placeholder {
+            height: 200px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+            background: var(--bg-elevated);
+            border-radius: 8px;
+        }
+
+        .demographics-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+        }
+
+        .demo-chart {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+        }
+
+        .demo-chart-title {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 16px;
+        }
+
+        .demo-bar {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .demo-bar-label {
+            width: 80px;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .demo-bar-track {
+            flex: 1;
+            height: 8px;
+            background: var(--bg-elevated);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .demo-bar-fill {
+            height: 100%;
+            background: var(--primary);
+            border-radius: 4px;
+        }
+
+        .demo-bar-value {
+            width: 50px;
+            text-align: right;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .no-data {
+            text-align: center;
+            padding: 40px;
+            color: var(--text-muted);
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="container">
+            <div class="header-content">
+                <h1>Bryzant</h1>
+                <p>Analytics</p>
+            </div>
+            <div class="header-actions">
+                <a href="/" class="btn btn-secondary">Dashboard</a>
+                <a href="/social" class="btn btn-secondary">Social</a>
+                <a href="/shorts" class="btn btn-secondary">Shorts</a>
+                <a href="/tasks" class="btn btn-secondary">Tasks</a>
+                <a href="/calendar" class="btn btn-secondary">Calendar</a>
+                <a href="/settings" class="btn btn-secondary">Settings</a>
+                <button class="btn btn-primary" onclick="refreshAnalytics()">Refresh</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="container">
+        <div class="analytics-container">
+            <!-- Platform Tabs -->
+            <div class="analytics-tabs">
+                <button class="analytics-tab active" onclick="switchPlatform('overview')">Overview</button>
+                <button class="analytics-tab" onclick="switchPlatform('instagram')">Instagram</button>
+                <button class="analytics-tab" onclick="switchPlatform('linkedin')">LinkedIn</button>
+                <button class="analytics-tab" onclick="switchPlatform('facebook')">Facebook</button>
+                <button class="analytics-tab" onclick="switchPlatform('twitter')">X/Twitter</button>
+                <button class="analytics-tab" onclick="switchPlatform('tiktok')">TikTok</button>
+                <button class="analytics-tab" onclick="switchPlatform('youtube')">YouTube</button>
+            </div>
+
+            <!-- Period Selector -->
+            <div class="period-selector">
+                <button class="period-btn" onclick="setPeriod(7)">7 Days</button>
+                <button class="period-btn active" onclick="setPeriod(30)">30 Days</button>
+                <button class="period-btn" onclick="setPeriod(90)">90 Days</button>
+            </div>
+
+            <!-- Overview Section -->
+            <div id="overview-section">
+                <!-- Summary Cards -->
+                <div class="analytics-grid" id="summary-cards">
+                    <div class="analytics-card">
+                        <div class="analytics-card-header">
+                            <span class="analytics-card-title">Total Posts</span>
+                            <div class="platform-icon linkedin">LI</div>
+                        </div>
+                        <div class="analytics-card-value" id="total-posts">-</div>
+                        <div class="analytics-card-change change-positive" id="posts-change">Loading...</div>
+                    </div>
+                    <div class="analytics-card">
+                        <div class="analytics-card-header">
+                            <span class="analytics-card-title">Total Engagement</span>
+                            <div class="platform-icon instagram">IG</div>
+                        </div>
+                        <div class="analytics-card-value" id="total-engagement">-</div>
+                        <div class="analytics-card-change" id="engagement-change">Loading...</div>
+                    </div>
+                    <div class="analytics-card">
+                        <div class="analytics-card-header">
+                            <span class="analytics-card-title">Total Impressions</span>
+                            <div class="platform-icon facebook">FB</div>
+                        </div>
+                        <div class="analytics-card-value" id="total-impressions">-</div>
+                        <div class="analytics-card-change" id="impressions-change">Loading...</div>
+                    </div>
+                    <div class="analytics-card">
+                        <div class="analytics-card-header">
+                            <span class="analytics-card-title">Engagement Rate</span>
+                            <div class="platform-icon tiktok">TT</div>
+                        </div>
+                        <div class="analytics-card-value" id="engagement-rate">-</div>
+                        <div class="analytics-card-change" id="rate-change">Loading...</div>
+                    </div>
+                </div>
+
+                <!-- Recent Posts Table -->
+                <div class="analytics-card">
+                    <div class="analytics-card-header">
+                        <span class="analytics-card-title">Recent Posts Performance</span>
+                    </div>
+                    <table class="posts-table" id="posts-table">
+                        <thead>
+                            <tr>
+                                <th>Platform</th>
+                                <th>Content</th>
+                                <th>Date</th>
+                                <th>Likes</th>
+                                <th>Comments</th>
+                                <th>Impressions</th>
+                                <th>Engagement</th>
+                            </tr>
+                        </thead>
+                        <tbody id="posts-tbody">
+                            <tr>
+                                <td colspan="7" class="no-data">Loading analytics data...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Platform-Specific Sections (hidden by default) -->
+            <div id="platform-section" style="display: none;">
+                <div class="analytics-grid" id="platform-metrics"></div>
+                <div class="analytics-card">
+                    <div class="analytics-card-header">
+                        <span class="analytics-card-title" id="platform-posts-title">Posts</span>
+                    </div>
+                    <table class="posts-table">
+                        <thead>
+                            <tr>
+                                <th>Content</th>
+                                <th>Date</th>
+                                <th>Likes</th>
+                                <th>Comments</th>
+                                <th>Shares</th>
+                                <th>Impressions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="platform-posts-tbody"></tbody>
+                    </table>
+                </div>
+
+                <!-- Demographics -->
+                <div class="demographics-grid" id="demographics-section" style="margin-top: 24px;">
+                    <div class="demo-chart">
+                        <div class="demo-chart-title">Gender Distribution</div>
+                        <div id="gender-chart"></div>
+                    </div>
+                    <div class="demo-chart">
+                        <div class="demo-chart-title">Age Groups</div>
+                        <div id="age-chart"></div>
+                    </div>
+                    <div class="demo-chart">
+                        <div class="demo-chart-title">Top Countries</div>
+                        <div id="country-chart"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+
+    <script>
+        let currentPlatform = 'overview';
+        let currentPeriod = 30;
+        let analyticsData = {};
+
+        document.addEventListener('DOMContentLoaded', loadAnalytics);
+
+        async function loadAnalytics() {
+            try {
+                const response = await fetch(`/api/analytics/overview?days=${currentPeriod}`);
+                const data = await response.json();
+
+                if (data.success) {
+                    analyticsData = data.data;
+                    renderOverview();
+                } else {
+                    showToast('Error loading analytics: ' + data.error, 'error');
+                    document.getElementById('posts-tbody').innerHTML =
+                        `<tr><td colspan="7" class="no-data">${data.error || 'Failed to load analytics'}</td></tr>`;
+                }
+            } catch (error) {
+                showToast('Network error: ' + error.message, 'error');
+                document.getElementById('posts-tbody').innerHTML =
+                    '<tr><td colspan="7" class="no-data">Failed to connect to Metricool API</td></tr>';
+            }
+        }
+
+        function renderOverview() {
+            // Calculate totals
+            let totalPosts = 0;
+            let totalEngagement = 0;
+            let totalImpressions = 0;
+            let allPosts = [];
+
+            for (const [platform, data] of Object.entries(analyticsData)) {
+                if (data && !data.error) {
+                    totalPosts += data.total_posts || 0;
+                    totalEngagement += data.total_engagement || 0;
+                    totalImpressions += data.total_impressions || 0;
+
+                    if (data.posts) {
+                        data.posts.forEach(post => {
+                            allPosts.push({...post, platform});
+                        });
+                    }
+                }
+            }
+
+            // Update summary cards
+            document.getElementById('total-posts').textContent = formatNumber(totalPosts);
+            document.getElementById('total-engagement').textContent = formatNumber(totalEngagement);
+            document.getElementById('total-impressions').textContent = formatNumber(totalImpressions);
+
+            const engagementRate = totalImpressions > 0 ? ((totalEngagement / totalImpressions) * 100).toFixed(2) : 0;
+            document.getElementById('engagement-rate').textContent = engagementRate + '%';
+
+            // Update change indicators
+            document.getElementById('posts-change').textContent = `${currentPeriod} day period`;
+            document.getElementById('engagement-change').textContent = `Across all platforms`;
+            document.getElementById('impressions-change').textContent = `Total reach`;
+            document.getElementById('rate-change').textContent = `Engagement / Impressions`;
+
+            // Sort posts by date and render
+            allPosts.sort((a, b) => new Date(b.created || b.date || 0) - new Date(a.created || a.date || 0));
+            renderPostsTable(allPosts.slice(0, 20));
+        }
+
+        function renderPostsTable(posts) {
+            const tbody = document.getElementById('posts-tbody');
+
+            if (!posts || posts.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="no-data">No posts data available</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = posts.map(post => {
+                const content = post.content || post.text || post.caption || 'N/A';
+                const date = post.created || post.date || post.publishedAt || 'N/A';
+                const formattedDate = date !== 'N/A' ? new Date(date).toLocaleDateString() : date;
+
+                return `
+                    <tr>
+                        <td><span class="platform-icon ${post.platform}" style="width:24px;height:24px;font-size:10px;">${getPlatformLabel(post.platform)}</span></td>
+                        <td class="post-content-preview" title="${escapeHtml(content)}">${escapeHtml(content.substring(0, 80))}...</td>
+                        <td>${formattedDate}</td>
+                        <td><span class="metric-badge">${formatNumber(post.likes || post.favorites || 0)}</span></td>
+                        <td><span class="metric-badge">${formatNumber(post.comments || post.replies || 0)}</span></td>
+                        <td><span class="metric-badge">${formatNumber(post.impressions || post.reach || 0)}</span></td>
+                        <td><span class="metric-badge">${formatNumber(post.engagement || 0)}</span></td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function switchPlatform(platform) {
+            currentPlatform = platform;
+
+            // Update tab styles
+            document.querySelectorAll('.analytics-tab').forEach(tab => {
+                tab.classList.remove('active');
+                if (tab.textContent.toLowerCase().includes(platform) ||
+                    (platform === 'overview' && tab.textContent === 'Overview')) {
+                    tab.classList.add('active');
+                }
+            });
+
+            if (platform === 'overview') {
+                document.getElementById('overview-section').style.display = 'block';
+                document.getElementById('platform-section').style.display = 'none';
+            } else {
+                document.getElementById('overview-section').style.display = 'none';
+                document.getElementById('platform-section').style.display = 'block';
+                loadPlatformAnalytics(platform);
+            }
+        }
+
+        async function loadPlatformAnalytics(platform) {
+            try {
+                const [postsResponse, demographicsResponse] = await Promise.all([
+                    fetch(`/api/analytics/posts/${platform}?limit=50`),
+                    fetch(`/api/analytics/demographics/${platform}`)
+                ]);
+
+                const postsData = await postsResponse.json();
+                const demographicsData = await demographicsResponse.json();
+
+                document.getElementById('platform-posts-title').textContent = `${platform.charAt(0).toUpperCase() + platform.slice(1)} Posts`;
+
+                if (postsData.success && postsData.data) {
+                    const posts = Array.isArray(postsData.data) ? postsData.data : [];
+                    renderPlatformPosts(posts);
+                    renderPlatformMetrics(posts, platform);
+                } else {
+                    document.getElementById('platform-posts-tbody').innerHTML =
+                        `<tr><td colspan="6" class="no-data">${postsData.error || 'No data available'}</td></tr>`;
+                }
+
+                if (demographicsData.success && demographicsData.data) {
+                    renderDemographics(demographicsData.data);
+                }
+
+            } catch (error) {
+                showToast('Error loading platform analytics: ' + error.message, 'error');
+            }
+        }
+
+        function renderPlatformPosts(posts) {
+            const tbody = document.getElementById('platform-posts-tbody');
+
+            if (!posts || posts.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="no-data">No posts data available</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = posts.map(post => {
+                const content = post.content || post.text || post.caption || 'N/A';
+                const date = post.created || post.date || post.publishedAt || 'N/A';
+                const formattedDate = date !== 'N/A' ? new Date(date).toLocaleDateString() : date;
+
+                return `
+                    <tr>
+                        <td class="post-content-preview" title="${escapeHtml(content)}">${escapeHtml(content.substring(0, 100))}...</td>
+                        <td>${formattedDate}</td>
+                        <td><span class="metric-badge">${formatNumber(post.likes || post.favorites || 0)}</span></td>
+                        <td><span class="metric-badge">${formatNumber(post.comments || post.replies || 0)}</span></td>
+                        <td><span class="metric-badge">${formatNumber(post.shares || post.retweets || 0)}</span></td>
+                        <td><span class="metric-badge">${formatNumber(post.impressions || post.reach || 0)}</span></td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderPlatformMetrics(posts, platform) {
+            const totalLikes = posts.reduce((sum, p) => sum + (p.likes || p.favorites || 0), 0);
+            const totalComments = posts.reduce((sum, p) => sum + (p.comments || p.replies || 0), 0);
+            const totalImpressions = posts.reduce((sum, p) => sum + (p.impressions || p.reach || 0), 0);
+            const avgEngagement = posts.length > 0 ? ((totalLikes + totalComments) / posts.length).toFixed(1) : 0;
+
+            document.getElementById('platform-metrics').innerHTML = `
+                <div class="analytics-card">
+                    <div class="analytics-card-header">
+                        <span class="analytics-card-title">Total Posts</span>
+                    </div>
+                    <div class="analytics-card-value">${posts.length}</div>
+                </div>
+                <div class="analytics-card">
+                    <div class="analytics-card-header">
+                        <span class="analytics-card-title">Total Likes</span>
+                    </div>
+                    <div class="analytics-card-value">${formatNumber(totalLikes)}</div>
+                </div>
+                <div class="analytics-card">
+                    <div class="analytics-card-header">
+                        <span class="analytics-card-title">Total Comments</span>
+                    </div>
+                    <div class="analytics-card-value">${formatNumber(totalComments)}</div>
+                </div>
+                <div class="analytics-card">
+                    <div class="analytics-card-header">
+                        <span class="analytics-card-title">Avg Engagement</span>
+                    </div>
+                    <div class="analytics-card-value">${avgEngagement}</div>
+                </div>
+            `;
+        }
+
+        function renderDemographics(data) {
+            // Gender chart
+            if (data.gender) {
+                document.getElementById('gender-chart').innerHTML = renderBarChart(data.gender);
+            }
+
+            // Age chart
+            if (data.age) {
+                document.getElementById('age-chart').innerHTML = renderBarChart(data.age);
+            }
+
+            // Country chart
+            if (data.country) {
+                const countries = Array.isArray(data.country) ? data.country.slice(0, 5) : [];
+                document.getElementById('country-chart').innerHTML = renderBarChart(
+                    countries.reduce((acc, c) => ({ ...acc, [c.country || c.name]: c.value || c.count }), {})
+                );
+            }
+        }
+
+        function renderBarChart(data) {
+            if (!data || typeof data !== 'object') return '<div class="no-data">No data</div>';
+
+            const entries = Object.entries(data);
+            const max = Math.max(...entries.map(([_, v]) => v || 0));
+
+            return entries.map(([label, value]) => {
+                const percentage = max > 0 ? ((value / max) * 100).toFixed(0) : 0;
+                return `
+                    <div class="demo-bar">
+                        <span class="demo-bar-label">${label}</span>
+                        <div class="demo-bar-track">
+                            <div class="demo-bar-fill" style="width: ${percentage}%"></div>
+                        </div>
+                        <span class="demo-bar-value">${formatNumber(value)}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function setPeriod(days) {
+            currentPeriod = days;
+            document.querySelectorAll('.period-btn').forEach(btn => {
+                btn.classList.remove('active');
+                if (btn.textContent.includes(days)) {
+                    btn.classList.add('active');
+                }
+            });
+            loadAnalytics();
+        }
+
+        function refreshAnalytics() {
+            loadAnalytics();
+            showToast('Analytics refreshed', 'success');
+        }
+
+        function formatNumber(num) {
+            if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
+            if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
+            return num.toString();
+        }
+
+        function getPlatformLabel(platform) {
+            const labels = {
+                instagram: 'IG',
+                linkedin: 'LI',
+                facebook: 'FB',
+                twitter: 'X',
+                tiktok: 'TT',
+                youtube: 'YT'
+            };
+            return labels[platform] || platform.substring(0, 2).toUpperCase();
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = 'toast show';
+            if (type === 'error') toast.classList.add('error');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+    </script>
+</body>
+</html>

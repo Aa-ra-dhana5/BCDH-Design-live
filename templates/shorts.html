@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily Mood Shorts - Bryzant CMS</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=10">
+    <style>
+        /* Mood badges - monochrome */
+        .mood-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            font-weight: 600;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            background: var(--primary);
+            color: var(--panel);
+        }
+
+        /* Calendar grid */
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: var(--spacing-sm);
+            margin-top: var(--spacing-md);
+        }
+        .calendar-day {
+            text-align: center;
+            padding: var(--spacing-md) var(--spacing-sm);
+            background: var(--bg-elevated);
+            border: 1px solid var(--line);
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        .calendar-day:hover {
+            border-color: var(--primary);
+        }
+        .calendar-day.today {
+            border-color: var(--primary);
+            border-width: 2px;
+        }
+        .calendar-day .day-name {
+            font-size: 10px;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 4px;
+        }
+        .calendar-day .day-mood {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            color: var(--text);
+        }
+
+        /* Render list items */
+        .render-item {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-md);
+            padding: var(--spacing-md);
+            background: var(--bg-elevated);
+            border: 1px solid var(--line);
+            margin-bottom: var(--spacing-sm);
+        }
+        .render-status {
+            width: 8px;
+            height: 8px;
+            background: var(--muted);
+        }
+        .render-status.ready { background: var(--text); }
+        .render-status.posted { background: var(--primary); }
+        .render-status.pending { background: var(--muted); }
+        .render-status.failed { background: var(--muted); border: 1px solid var(--text); }
+        .render-status.rendering { background: var(--primary); animation: pulse 1s infinite; }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        .render-info {
+            flex: 1;
+        }
+        .render-date {
+            font-weight: 600;
+            font-size: 14px;
+            color: var(--text);
+        }
+        .render-mood {
+            font-size: 12px;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* Coverage bar */
+        .coverage-bar {
+            height: 4px;
+            background: var(--line);
+            margin-top: 6px;
+            overflow: hidden;
+        }
+        .coverage-fill {
+            height: 100%;
+            background: var(--primary);
+            transition: width 0.3s;
+        }
+
+        /* Stat rows */
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            padding: var(--spacing-sm) 0;
+            border-bottom: 1px solid var(--line);
+        }
+        .stat-row:last-child {
+            border-bottom: none;
+        }
+        .stat-label {
+            color: var(--muted);
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .stat-value {
+            font-weight: 600;
+            color: var(--text);
+        }
+
+        /* Status banner */
+        .status-banner {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-left: 3px solid var(--primary);
+            padding: var(--spacing-md);
+            margin-bottom: var(--spacing-lg);
+            display: none;
+        }
+        .status-banner.warning {
+            border-left-color: var(--warning);
+        }
+        .status-banner.error {
+            border-left-color: var(--danger);
+        }
+
+        /* Empty state */
+        .empty-state {
+            text-align: center;
+            padding: var(--spacing-xl) var(--spacing-md);
+            color: var(--muted);
+        }
+
+        /* Section spacing */
+        .section-panel {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            margin-bottom: var(--spacing-lg);
+        }
+        .section-header {
+            padding: var(--spacing-md);
+            border-bottom: 1px solid var(--line);
+            background: var(--bg-elevated);
+        }
+        .section-header h3 {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--muted);
+            margin: 0;
+        }
+        .section-body {
+            padding: var(--spacing-md);
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="container">
+            <div class="header-content">
+                <h1>Bryzant</h1>
+                <p>Daily Mood Shorts</p>
+            </div>
+            <div class="header-actions">
+                <a href="/" class="btn btn-secondary">Dashboard</a>
+                <a href="/social" class="btn btn-secondary">Social</a>
+                <a href="/shorts/assets" class="btn btn-secondary">Assets</a>
+                <a href="/tasks" class="btn btn-secondary">Tasks</a>
+                <a href="/calendar" class="btn btn-secondary">Calendar</a>
+                <a href="/settings" class="btn btn-secondary">Settings</a>
+                <button class="btn btn-primary" onclick="createRender()">Create Short</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="container">
+        <!-- Status Banner -->
+        <div id="status-banner" class="status-banner">
+            <strong id="status-title">Loading...</strong>
+            <p id="status-message" style="margin: 4px 0 0 0; color: var(--muted); font-size: 13px;"></p>
+        </div>
+
+        <!-- Stats Grid -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-info">
+                    <h3 id="today-mood-display">-</h3>
+                    <p>Today's Mood</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-info">
+                    <h3 id="total-assets">0</h3>
+                    <p>Assets</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-info">
+                    <h3 id="tagged-assets">0</h3>
+                    <p>Tagged</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-info">
+                    <h3 id="ffmpeg-status">-</h3>
+                    <p>FFmpeg</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="action-buttons-row">
+            <a href="/shorts/assets" class="btn btn-secondary">Manage Assets</a>
+            <button class="btn btn-secondary" onclick="showScanModal()">Scan Folder</button>
+            <button class="btn btn-secondary" onclick="showCalendarModal()">Edit Calendar</button>
+        </div>
+
+        <!-- Content Grid -->
+        <div class="content-grid">
+            <!-- Today's Mood -->
+            <div class="section-panel">
+                <div class="section-header">
+                    <h3>Today's Mood</h3>
+                </div>
+                <div class="section-body" style="text-align: center; padding: var(--spacing-lg);">
+                    <span class="mood-badge" id="today-mood">Loading...</span>
+                    <p style="margin-top: var(--spacing-md); color: var(--muted); font-size: 13px;">
+                        Scene: <span id="today-scene" style="color: var(--text);">-</span><br>
+                        Energy: <span id="today-energy" style="color: var(--text);">-</span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Asset Stats -->
+            <div class="section-panel">
+                <div class="section-header">
+                    <h3>Assets</h3>
+                </div>
+                <div class="section-body">
+                    <div class="stat-row">
+                        <span class="stat-label">Total</span>
+                        <span class="stat-value" id="stat-total">0</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="stat-label">Tagged</span>
+                        <span class="stat-value" id="stat-tagged">0</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="stat-label">Needs Review</span>
+                        <span class="stat-value" id="stat-review">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Content Coverage -->
+            <div class="section-panel">
+                <div class="section-header">
+                    <h3>Content Coverage</h3>
+                </div>
+                <div class="section-body" id="coverage-list">
+                    <div class="empty-state">
+                        <p>Loading...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Weekly Calendar -->
+        <div class="section-panel">
+            <div class="section-header">
+                <h3>Weekly Mood Calendar</h3>
+            </div>
+            <div class="section-body">
+                <div class="calendar-grid" id="calendar-grid">
+                    <!-- Days will be inserted here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Renders -->
+        <div class="section-panel">
+            <div class="section-header">
+                <h3>Recent Renders</h3>
+            </div>
+            <div class="section-body" id="renders-list">
+                <div class="empty-state">
+                    <p>No renders yet</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Scan Folder Modal -->
+    <div class="modal" id="scan-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Scan Folder</h2>
+                <button class="close-btn" onclick="closeScanModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Folder Path</label>
+                    <input type="text" id="scan-folder-path" placeholder="C:\Users\...\Videos\BROLL" class="input">
+                </div>
+                <div class="form-group">
+                    <label>Category</label>
+                    <select id="scan-drive-path">
+                        <option value="/BROLL">/BROLL - B-Roll clips</option>
+                        <option value="/LOOPS">/LOOPS - Loop videos</option>
+                        <option value="/AUDIO">/AUDIO - Audio snippets</option>
+                        <option value="/OVERLAYS">/OVERLAYS - Overlays</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeScanModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="startScan()">Scan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Calendar Edit Modal -->
+    <div class="modal" id="calendar-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Edit Calendar</h2>
+                <button class="close-btn" onclick="closeCalendarModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Day</label>
+                    <select id="edit-weekday">
+                        <option value="0">Monday</option>
+                        <option value="1">Tuesday</option>
+                        <option value="2">Wednesday</option>
+                        <option value="3">Thursday</option>
+                        <option value="4">Friday</option>
+                        <option value="5">Saturday</option>
+                        <option value="6">Sunday</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Mood</label>
+                    <select id="edit-mood">
+                        <option value="energy">Energy</option>
+                        <option value="chill">Chill</option>
+                        <option value="sunset">Sunset</option>
+                        <option value="afterhour">Afterhour</option>
+                        <option value="deep">Deep</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Energy Range</label>
+                    <div style="display: flex; gap: var(--spacing-sm); align-items: center;">
+                        <input type="number" id="edit-energy-min" min="1" max="5" value="1" style="width: 80px;">
+                        <span style="color: var(--muted);">to</span>
+                        <input type="number" id="edit-energy-max" min="1" max="5" value="5" style="width: 80px;">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeCalendarModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="saveCalendarEntry()">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+        document.addEventListener('DOMContentLoaded', loadStatus);
+
+        async function loadStatus() {
+            try {
+                const response = await fetch('/api/shorts/status');
+                const data = await response.json();
+
+                if (!data.success) {
+                    showStatusBanner('error', 'System Error', data.error);
+                    return;
+                }
+
+                // Today's mood
+                const mood = data.today_mood;
+                document.getElementById('today-mood').textContent = mood.mood.toUpperCase();
+                document.getElementById('today-mood-display').textContent = mood.mood.toUpperCase();
+                document.getElementById('today-scene').textContent = (mood.scene_pool || []).join(', ') || '-';
+                document.getElementById('today-energy').textContent = `${mood.energy_min || 1} - ${mood.energy_max || 5}`;
+
+                // Asset stats
+                const stats = data.asset_stats;
+                const total = stats.total_tagged + stats.needs_review;
+                document.getElementById('total-assets').textContent = total;
+                document.getElementById('tagged-assets').textContent = stats.total_tagged;
+                document.getElementById('stat-total').textContent = total;
+                document.getElementById('stat-tagged').textContent = stats.total_tagged;
+                document.getElementById('stat-review').textContent = stats.needs_review;
+
+                // FFmpeg status
+                const ffmpegEl = document.getElementById('ffmpeg-status');
+                ffmpegEl.textContent = data.ffmpeg_available ? 'OK' : 'Missing';
+
+                // Coverage
+                renderCoverage(data.coverage);
+
+                // Calendar
+                await loadCalendar();
+
+                // Recent renders
+                renderRenders(data.recent_renders);
+
+                // Status banner
+                if (stats.total_tagged < 10) {
+                    showStatusBanner('warning', 'Not Enough Assets',
+                        `Only ${stats.total_tagged} tagged assets. Need at least 10 for daily posting.`);
+                } else if (!data.ffmpeg_available) {
+                    showStatusBanner('warning', 'FFmpeg Not Found',
+                        'Install FFmpeg to enable video rendering.');
+                }
+
+            } catch (error) {
+                console.error('Error loading status:', error);
+                showStatusBanner('error', 'Load Error', error.message);
+            }
+        }
+
+        function showStatusBanner(type, title, message) {
+            const banner = document.getElementById('status-banner');
+            const titleEl = document.getElementById('status-title');
+            const msgEl = document.getElementById('status-message');
+
+            banner.style.display = 'block';
+            banner.className = 'status-banner ' + type;
+            titleEl.textContent = title;
+            msgEl.textContent = message;
+        }
+
+        function renderCoverage(coverage) {
+            const container = document.getElementById('coverage-list');
+
+            if (!coverage || Object.keys(coverage).length === 0) {
+                container.innerHTML = '<div class="empty-state"><p>No tagged assets yet</p></div>';
+                return;
+            }
+
+            let html = '';
+            for (const [mood, data] of Object.entries(coverage)) {
+                const days = data.days_of_coverage || 0;
+                const pct = Math.min(100, (days / 30) * 100);
+
+                html += `
+                    <div class="stat-row">
+                        <span class="stat-label">${mood}</span>
+                        <span class="stat-value">${Math.round(days)} days</span>
+                    </div>
+                    <div class="coverage-bar">
+                        <div class="coverage-fill" style="width: ${pct}%;"></div>
+                    </div>
+                `;
+            }
+            container.innerHTML = html;
+        }
+
+        async function loadCalendar() {
+            try {
+                const response = await fetch('/api/shorts/calendar');
+                const data = await response.json();
+
+                if (!data.success) return;
+
+                const grid = document.getElementById('calendar-grid');
+                const today = new Date().getDay();
+                const todayIdx = today === 0 ? 6 : today - 1;
+
+                let html = '';
+                for (let i = 0; i < 7; i++) {
+                    const entry = data.calendar.find(e => e.weekday === i) || { mood: '-' };
+                    const isToday = i === todayIdx;
+
+                    html += `
+                        <div class="calendar-day ${isToday ? 'today' : ''}" onclick="editCalendarDay(${i})">
+                            <div class="day-name">${dayNames[i]}</div>
+                            <div class="day-mood">${entry.mood.toUpperCase()}</div>
+                        </div>
+                    `;
+                }
+                grid.innerHTML = html;
+            } catch (error) {
+                console.error('Error loading calendar:', error);
+            }
+        }
+
+        function renderRenders(renders) {
+            const container = document.getElementById('renders-list');
+
+            if (!renders || renders.length === 0) {
+                container.innerHTML = '<div class="empty-state"><p>No renders yet</p></div>';
+                return;
+            }
+
+            let html = '';
+            for (const render of renders) {
+                html += `
+                    <div class="render-item">
+                        <div class="render-status ${render.status}"></div>
+                        <div class="render-info">
+                            <div class="render-date">${render.render_date}</div>
+                            <div class="render-mood">${render.mood} - ${render.status}</div>
+                        </div>
+                        ${render.status === 'pending' ?
+                            `<button class="btn btn-sm btn-secondary" onclick="executeRender(${render.id})">Render</button>` : ''}
+                        ${render.status === 'ready' ?
+                            `<button class="btn btn-sm btn-primary" onclick="publishRender(${render.id})">Publish</button>` : ''}
+                    </div>
+                `;
+            }
+            container.innerHTML = html;
+        }
+
+        async function createRender() {
+            if (!confirm('Create a new render for today?')) return;
+
+            try {
+                const response = await fetch('/api/shorts/render', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                const data = await response.json();
+
+                if (data.success) {
+                    alert('Render created.');
+                    loadStatus();
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        async function executeRender(renderId) {
+            const assetPath = prompt('Enter asset base path:', 'C:\\Videos\\Assets');
+            if (!assetPath) return;
+
+            try {
+                const response = await fetch(`/api/shorts/render/${renderId}/execute`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ asset_base_path: assetPath })
+                });
+                const data = await response.json();
+
+                if (data.success) {
+                    alert('Render complete: ' + data.output_path);
+                    loadStatus();
+                } else {
+                    alert('Render failed: ' + data.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        async function publishRender(renderId) {
+            if (!confirm('Publish to YouTube, Instagram, and TikTok?')) return;
+
+            try {
+                const response = await fetch(`/api/shorts/render/${renderId}/publish`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                const data = await response.json();
+
+                if (data.success) {
+                    alert('Published.');
+                    loadStatus();
+                } else {
+                    alert('Publish failed: ' + data.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        // Modal functions
+        function showScanModal() {
+            document.getElementById('scan-modal').classList.add('active');
+        }
+
+        function closeScanModal() {
+            document.getElementById('scan-modal').classList.remove('active');
+        }
+
+        async function startScan() {
+            const folderPath = document.getElementById('scan-folder-path').value;
+            const drivePath = document.getElementById('scan-drive-path').value;
+
+            if (!folderPath) {
+                alert('Enter a folder path');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/shorts/scan', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ folder_path: folderPath, drive_path: drivePath })
+                });
+                const data = await response.json();
+
+                if (data.success) {
+                    alert(`Scanned: ${data.scanned}, Ingested: ${data.ingested}, Skipped: ${data.skipped}`);
+                    closeScanModal();
+                    loadStatus();
+                } else {
+                    alert('Scan failed: ' + data.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        function showCalendarModal() {
+            document.getElementById('calendar-modal').classList.add('active');
+        }
+
+        function closeCalendarModal() {
+            document.getElementById('calendar-modal').classList.remove('active');
+        }
+
+        function editCalendarDay(weekday) {
+            document.getElementById('edit-weekday').value = weekday;
+            showCalendarModal();
+        }
+
+        async function saveCalendarEntry() {
+            const weekday = parseInt(document.getElementById('edit-weekday').value);
+            const mood = document.getElementById('edit-mood').value;
+            const energyMin = parseInt(document.getElementById('edit-energy-min').value);
+            const energyMax = parseInt(document.getElementById('edit-energy-max').value);
+
+            try {
+                const response = await fetch('/api/shorts/calendar', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        weekday: weekday,
+                        mood: mood,
+                        energy_min: energyMin,
+                        energy_max: energyMax,
+                        scene_pool: []
+                    })
+                });
+                const data = await response.json();
+
+                if (data.success) {
+                    closeCalendarModal();
+                    loadStatus();
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+    </script>
+</body>
+</html>

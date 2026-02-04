@@ -156,7 +156,9 @@ music_accounts:
 Bryzant_Conent_Management_System/
 ├── main.py                    # Main orchestrator
 ├── main_free.py               # Free tier version
-├── web_interface.py           # Flask dashboard (112KB)
+├── web_interface.py           # Flask dashboard + API
+├── slack_bot.py               # Slack Socket Mode bot
+├── start_slack_bot.bat        # Windows bot starter
 ├── config.yaml                # Full configuration
 ├── config_free.yaml           # Free tier configuration
 ├── .env                       # Secrets (API keys)
@@ -172,8 +174,18 @@ Bryzant_Conent_Management_System/
 │   ├── veo_client.py          # Google Veo video generation
 │   ├── manual_input.py        # Manual content handling
 │   ├── metricool_client.py    # Instagram/YouTube/TikTok via Metricool API
-│   ├── apify_client.py        # Web scraping via Apify (no RSS needed)
-│   └── logger.py              # Centralized logging
+│   ├── apify_client.py        # Web scraping via Apify
+│   ├── logger.py              # Centralized logging
+│   ├── slack_client.py        # Slack Bot (slack_bolt)
+│   ├── slack_command_parser.py # LLM command parsing
+│   ├── slack_action_router.py # Command execution
+│   ├── task_parser.py         # Natural language task extraction
+│   ├── task_reminders.py      # Slack task notifications
+│   ├── knowledge_assistant.py # Q&A about the system
+│   ├── focalboard_client.py   # Mattermost Boards integration
+│   ├── mood_scheduler.py      # Daily mood calendar
+│   ├── shorts_renderer.py     # Remotion video rendering
+│   └── asset_manager.py       # Media asset management
 │
 ├── data/
 │   ├── content.db             # SQLite database
@@ -182,7 +194,17 @@ Bryzant_Conent_Management_System/
 ├── templates/                 # Web UI templates
 │   ├── index.html             # Main dashboard
 │   ├── calendar.html          # Content calendar
-│   └── settings.html          # Settings page
+│   ├── settings.html          # Settings page
+│   ├── tasks.html             # Task management
+│   ├── shorts.html            # Daily mood shorts
+│   ├── shorts_assets.html     # Shorts asset manager
+│   ├── analytics.html         # Analytics dashboard
+│   ├── preview.html           # Content preview
+│   └── social_composer.html   # Social media composer
+│
+├── docs/                      # Documentation
+│   ├── SYSTEM_KNOWLEDGE.md    # Knowledge base for AI
+│   └── SLACK_INTEGRATION_STRATEGY.md  # Slack setup guide
 │
 ├── static/
 │   ├── js/                    # JavaScript files
@@ -529,6 +551,67 @@ GET  /api/status                # API connection status
 
 ## Recent Updates (2026-02-02)
 
+### Slack Integration (Full Release)
+
+**Socket Mode Bot** (`slack_bot.py`)
+- Real-time message handling via Socket Mode
+- No public URL required
+- Natural language command parsing with LLM
+- Start with: `python slack_bot.py` or `start_slack_bot.bat`
+
+**Universal Command Parser** (`modules/slack_command_parser.py`)
+- LLM-powered natural language understanding
+- Supports: tasks, RSS, scheduling, analytics, questions
+- Works in English and German
+- Confidence scoring for command recognition
+
+**Action Router** (`modules/slack_action_router.py`)
+- Routes parsed commands to CMS modules
+- Returns Slack-formatted Block Kit responses
+- Full CRUD for all features
+
+**Knowledge Assistant** (`modules/knowledge_assistant.py`)
+- Answers questions about Bryzant CMS itself
+- Uses system documentation as context
+- Examples: "What features does this have?", "How do I schedule a post?"
+
+**Task Reminders** (`modules/task_reminders.py`)
+- Morning task digests
+- Overdue task alerts
+- Individual task reminders
+- API: `/api/reminders/digest`, `/api/reminders/check`
+
+**Slack Commands Available:**
+| Command | Description |
+|---------|-------------|
+| Natural language | "Add task to review docs by Friday" |
+| `/todo <task>` | Create a task |
+| `/status` | System status |
+| `/rss add <url>` | Add RSS feed |
+| `/rss` | List feeds |
+| `/schedule <content>` | Schedule a post |
+| `/analytics [days]` | Show stats |
+| `/help` | Show help |
+| Questions | "What is Bryzant CMS?", "How does RSS work?" |
+
+**Webhook Routes** (for public URL deployment):
+- `/slack/events` - Event subscriptions
+- `/slack/commands` - Slash commands
+- `/slack/interactions` - Button interactions
+
+### Task Management System
+
+**Task Parser** (`modules/task_parser.py`)
+- LLM extracts: title, description, priority, due date, assignee, tags
+- Supports relative dates ("tomorrow", "next Friday")
+- Fallback regex parsing when LLM unavailable
+
+**Database Tables:**
+- `tasks` - Full task management
+- `scheduled_posts` - Post queue
+- `rss_ratings` - Article ratings
+- `rss_preferences` - Learned preferences
+
 ### New Integrations
 
 **Metricool API** (`modules/metricool_client.py`)
@@ -802,3 +885,22 @@ See: `DJPACK/Links Summary.txt` for complete list of all platform links
 - No emoji icons
 - No colored stars or scores
 - No pulse/shimmer animations
+
+---
+
+## SYNC TO MASTER
+
+After significant changes to this project, update the master file:
+`C:\Users\bryza\Dropbox\Christian fischer\Musik\Website\CLAUDE.md`
+
+**What to sync:**
+- New features/modules added
+- Configuration changes
+- API integrations
+- Session log entries
+
+**Master file sections to update:**
+- `## BRYZANT CMS` section
+- `## SESSION LOG` with date and changes
+
+**API Keys:** All keys go to `.env.master` in Website root.

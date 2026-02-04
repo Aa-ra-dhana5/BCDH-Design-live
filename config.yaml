@@ -70,3 +70,62 @@ safety:
   avoid_politics: true
   avoid_controversial: true
   max_posts_per_day: 2
+
+# =============================================================================
+# DAILY MOOD SHORTS - Video Generation & Publishing
+# =============================================================================
+shorts:
+  # Enable/disable the daily shorts feature
+  enabled: true
+
+  # Local directories
+  output_dir: "./exports/shorts"
+  cache_dir: "/tmp/bryzant_cache"
+
+  # Asset folders (local paths or Drive folder IDs)
+  asset_folders:
+    broll: "./assets/broll"
+    loops: "./assets/loops"
+    audio: "./assets/audio"
+    overlays: "./assets/overlays"
+
+  # Render settings
+  render:
+    width: 1080
+    height: 1920
+    fps: 30
+    duration_sec: 30
+    codec: "libx264"
+    crf: 23  # Quality (lower = better, 18-28 typical)
+    preset: "medium"
+
+  # Scheduling
+  schedule:
+    enabled: true
+    render_time: "09:00"  # When to generate daily short
+    publish_delay_hours: 1  # Hours after render to publish
+
+  # Platforms to publish to
+  platforms:
+    - youtube
+    - instagram
+    - tiktok
+
+  # Brand settings
+  brand:
+    logo_path: "./assets/logo.png"  # Optional watermark
+    add_grain: false  # Subtle film grain effect
+    text_style: "dot_brand"  # dot_brand, minimal, bold
+
+# Google Drive Integration (optional)
+google_drive:
+  enabled: false
+  # Use service account for automation (recommended)
+  service_account: true
+  credentials_path: "./credentials/drive_service_account.json"
+  # Folder IDs
+  folders:
+    broll: "your-drive-folder-id"
+    loops: "your-drive-folder-id"
+    audio: "your-drive-folder-id"
+    exports: "your-drive-folder-id"

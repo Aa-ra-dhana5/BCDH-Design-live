@@ -24,6 +24,13 @@ if errorlevel 1 (
     pip install flask
 )
 
+REM Install slack_bolt if missing
+python -c "import slack_bolt" 2>nul
+if errorlevel 1 (
+    echo Installing Slack SDK...
+    pip install slack_bolt slack_sdk
+)
+
 REM Install other requirements if missing
 if exist "requirements.txt" (
     echo Checking requirements...
@@ -32,14 +39,24 @@ if exist "requirements.txt" (
 
 echo.
 echo ========================================
-echo Starting web interface...
-echo Opening browser at: http://localhost:5050
+echo Starting Bryzant CMS...
 echo.
-echo Press Ctrl+C to stop the server
+echo  - Web Interface: http://localhost:5050
+echo  - Slack Bot: Running in separate window
+echo.
+echo Press Ctrl+C to stop
 echo ========================================
 echo.
 
+REM Start Slack bot in a new window
+echo Starting Slack bot...
+start "Bryzant Slack Bot" cmd /k "cd /d "%~dp0" && call venv\Scripts\activate.bat && python slack_bot.py"
+
+REM Wait a moment for Slack bot to initialize
+timeout /t 2 /nobreak >nul
+
 REM Start the web interface
+echo Starting web interface...
 python web_interface.py
 
 pause

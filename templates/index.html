@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=8">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=10">
 </head>
 <body>
     <!-- Header -->
@@ -26,7 +26,11 @@
                 </div>
             </div>
             <div class="header-actions">
+                <a href="/social" class="btn btn-secondary">Social</a>
+                <a href="/shorts" class="btn btn-secondary">Shorts</a>
+                <a href="/tasks" class="btn btn-secondary">Tasks</a>
                 <a href="/calendar" class="btn btn-secondary">Calendar</a>
+                <a href="/analytics" class="btn btn-secondary">Analytics</a>
                 <a href="/settings" class="btn btn-secondary">Settings</a>
                 <button class="btn btn-secondary" onclick="refreshContent()">Refresh</button>
                 <button class="btn btn-primary" onclick="showAddModal()">Add</button>
@@ -136,7 +140,7 @@
                 <div class="preview-grid">
                     <!-- Original -->
                     <div class="preview-section">
-                        <h3>📄 Original</h3>
+                        <h3>Original</h3>
                         <div class="preview-box preview-box-scrollable">
                             <div class="original-content" id="original-content"></div>
                             <div class="content-meta">
@@ -158,7 +162,7 @@
                                 <option value="chatgpt">ChatGPT (OpenAI)</option>
                             </select>
                             <button onclick="regenerateBothModels()" class="btn btn-sm btn-secondary" title="Generate with both models to compare">
-                                🔄 Compare Both
+                                Compare Both
                             </button>
                         </div>
 
@@ -216,7 +220,7 @@
 
                 <!-- Video Generation Section -->
                 <div class="video-section" id="video-section">
-                    <h3>🎬 Video for the Post</h3>
+                    <h3>Video for the Post</h3>
 
                     <!-- Video Settings Row -->
                     <div class="generation-settings">
@@ -267,7 +271,7 @@
                     <!-- Video Action Buttons -->
                     <div class="video-action-buttons">
                         <button class="btn btn-primary" onclick="generateVideo()" id="generate-video-btn">
-                            🎬 Generate Videos
+                            Generate Videos
                         </button>
                         <button class="btn btn-secondary" onclick="removeVideo()" id="remove-video-btn" style="display:none;">
                             Remove Video
@@ -277,7 +281,7 @@
 
                 <!-- Image Selection Section -->
                 <div class="image-selection-section" id="image-section">
-                    <h3>🖼️ Image for the Post</h3>
+                    <h3>Image for the Post</h3>
 
                     <!-- Selected Image Preview -->
                     <div class="selected-image-container">
@@ -340,7 +344,7 @@
                     <!-- Image Action Buttons -->
                     <div class="image-action-buttons">
                         <button class="btn btn-primary" onclick="generateAIImage()" id="generate-image-btn">
-                            🎨 Generate Images
+                            Generate Images
                         </button>
                         <button class="btn btn-secondary" onclick="removeSelectedImage()" id="remove-image-btn" style="display:none;">
                             Remove Image
@@ -349,7 +353,7 @@
 
                     <!-- Suggested Images from Web -->
                     <div class="suggested-images-section" id="suggested-images-section">
-                        <p class="section-label">📸 Suggested Images (based on topic):</p>
+                        <p class="section-label">Suggested Images (based on topic):</p>
                         <div class="image-selection-grid" id="suggested-images-grid">
                             <div class="loading-small">
                                 <div class="spinner-small"></div>
@@ -363,7 +367,7 @@
 
                     <!-- Original Post Image -->
                     <div class="original-image-section" id="original-image-section" style="display: none;">
-                        <p class="section-label">📄 Image from Original Post:</p>
+                        <p class="section-label">Image from Original Post:</p>
                         <div class="image-selection-grid" id="original-image-grid"></div>
                     </div>
 
@@ -380,7 +384,7 @@
 
                     <!-- Available Images from RSS -->
                     <div class="available-images" id="available-images">
-                        <p class="section-label">📰 Images from RSS Feeds:</p>
+                        <p class="section-label">Images from RSS Feeds:</p>
                         <div class="image-selection-grid" id="image-grid">
                             <div class="loading-small">
                                 <div class="spinner-small"></div>
@@ -396,15 +400,15 @@
                 <span style="font-weight: 500; margin-right: 15px;">Post with:</span>
                 <label class="media-option" style="margin-right: 15px; cursor: pointer;">
                     <input type="radio" name="post-media" value="none" checked onchange="updateMediaSelection()">
-                    <span>📝 Text Only</span>
+                    <span>Text Only</span>
                 </label>
                 <label class="media-option" id="media-option-image" style="margin-right: 15px; cursor: pointer; opacity: 0.5;">
                     <input type="radio" name="post-media" value="image" disabled onchange="updateMediaSelection()">
-                    <span>🖼️ Image</span>
+                    <span>Image</span>
                 </label>
                 <label class="media-option" id="media-option-video" style="margin-right: 15px; cursor: pointer; opacity: 0.5;">
                     <input type="radio" name="post-media" value="video" disabled onchange="updateMediaSelection()">
-                    <span>🎬 Video</span>
+                    <span>Video</span>
                 </label>
                 <span id="media-selection-preview" style="margin-left: auto; font-size: 12px; color: #666;"></span>
             </div>
@@ -413,15 +417,15 @@
                 <button class="btn btn-secondary" onclick="closePreviewModal()">Cancel</button>
                 <div class="repost-dropdown">
                     <button class="btn btn-secondary" onclick="toggleRepostMenu()" id="repost-btn" title="Post original without AI rewrite">
-                        📋 Repost ▾
+                        Repost ▾
                     </button>
                     <div class="repost-menu" id="repost-menu" style="display: none;">
-                        <button onclick="repostOriginal(false)">📝 Text Only</button>
-                        <button onclick="repostOriginal(true)">🖼️ With Image</button>
+                        <button onclick="repostOriginal(false)">Text Only</button>
+                        <button onclick="repostOriginal(true)">With Image</button>
                     </div>
                 </div>
                 <button class="btn btn-primary" onclick="schedulePost()" id="schedule-btn">
-                    📅 Schedule
+                    Schedule
                 </button>
                 <button class="btn btn-success" onclick="postToX()" id="post-x-btn" style="background: #000; border-color: #000; color: #fff;">
                     𝕏 Post
@@ -437,7 +441,7 @@
     <div class="modal" id="deep-research-modal">
         <div class="modal-content">
             <div class="modal-header">
-                <h2>🔍 Music Industry Research</h2>
+                <h2>Music Industry Research</h2>
                 <button class="close-btn" onclick="closeDeepResearchModal()">&times;</button>
             </div>
             <div class="modal-body">
@@ -463,7 +467,7 @@
             <div class="modal-footer">
                 <button class="btn btn-secondary" onclick="closeDeepResearchModal()">Cancel</button>
                 <button class="btn btn-primary" onclick="startDeepResearch()" id="start-research-btn" style="background: linear-gradient(135deg, #4285f4, #34a853);">
-                    🚀 Start Research
+                    Start Research
                 </button>
             </div>
         </div>

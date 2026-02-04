@@ -7,7 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=8">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=10">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/settings.css') }}?v=8">
 </head>
 <body>
@@ -15,13 +15,16 @@
     <header class="header">
         <div class="container">
             <div class="header-content">
-                <h1>Settings</h1>
-                <p>Manage content sources and preferences</p>
+                <h1>Bryzant</h1>
+                <p>Settings</p>
             </div>
             <div class="header-actions">
-                <a href="/" class="btn btn-secondary">
-                    Back to Dashboard
-                </a>
+                <a href="/" class="btn btn-secondary">Dashboard</a>
+                <a href="/social" class="btn btn-secondary">Social</a>
+                <a href="/shorts" class="btn btn-secondary">Shorts</a>
+                <a href="/tasks" class="btn btn-secondary">Tasks</a>
+                <a href="/calendar" class="btn btn-secondary">Calendar</a>
+                <a href="/analytics" class="btn btn-secondary">Analytics</a>
             </div>
         </div>
     </header>

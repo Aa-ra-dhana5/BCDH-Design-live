@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Asset Management - Bryzant CMS</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=10">
+    <style>
+        /* Asset grid */
+        .assets-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: var(--card-gap);
+        }
+
+        /* Asset card */
+        .asset-card {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            transition: var(--transition);
+        }
+        .asset-card:hover {
+            border-color: var(--primary);
+        }
+        .asset-card.needs-review {
+            border-left: 3px solid var(--muted);
+        }
+
+        .asset-preview {
+            height: 100px;
+            background: var(--bg-elevated);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--muted);
+            border-bottom: 1px solid var(--line);
+        }
+
+        .asset-info {
+            padding: var(--spacing-md);
+        }
+        .asset-name {
+            font-weight: 600;
+            font-size: 13px;
+            color: var(--text);
+            margin-bottom: var(--spacing-sm);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .asset-meta {
+            display: flex;
+            gap: var(--spacing-sm);
+            font-size: 11px;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: var(--spacing-sm);
+        }
+
+        .asset-tags {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            margin-bottom: var(--spacing-sm);
+        }
+        .tag {
+            padding: 2px 8px;
+            font-size: 10px;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            background: var(--bg-elevated);
+            color: var(--muted);
+            border: 1px solid var(--line);
+        }
+        .tag.mood {
+            background: var(--primary);
+            color: var(--panel);
+            border-color: var(--primary);
+        }
+
+        /* Tag editor panel */
+        .tag-editor {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            padding: var(--spacing-lg);
+            margin-bottom: var(--spacing-lg);
+        }
+        .tag-editor h3 {
+            margin: 0 0 var(--spacing-md) 0;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text);
+        }
+        .tag-editor-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: var(--spacing-md);
+        }
+        .tag-editor-grid label {
+            display: block;
+            font-size: 11px;
+            font-weight: 500;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 6px;
+        }
+
+        /* Empty state */
+        .empty-state {
+            text-align: center;
+            padding: var(--spacing-xl);
+            color: var(--muted);
+            grid-column: 1 / -1;
+        }
+
+        /* Loading overlay */
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(255, 255, 255, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        .loading-overlay.hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="container">
+            <div class="header-content">
+                <h1>Bryzant</h1>
+                <p>Asset Management</p>
+            </div>
+            <div class="header-actions">
+                <a href="/" class="btn btn-secondary">Dashboard</a>
+                <a href="/social" class="btn btn-secondary">Social</a>
+                <a href="/shorts" class="btn btn-secondary">Shorts</a>
+                <a href="/tasks" class="btn btn-secondary">Tasks</a>
+                <a href="/calendar" class="btn btn-secondary">Calendar</a>
+                <a href="/settings" class="btn btn-secondary">Settings</a>
+                <button class="btn btn-secondary" onclick="showScanModal()">Scan Folder</button>
+                <button class="btn btn-primary" onclick="loadAssets()">Refresh</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay hidden" id="loading">
+        <div class="spinner"></div>
+    </div>
+
+    <!-- Main Content -->
+    <main class="container">
+        <!-- Stats Grid -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-info">
+                    <h3 id="stat-total">0</h3>
+                    <p>Total</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-info">
+                    <h3 id="stat-tagged">0</h3>
+                    <p>Tagged</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-info">
+                    <h3 id="stat-review">0</h3>
+                    <p>Review</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-info">
+                    <h3 id="stat-videos">0</h3>
+                    <p>Videos</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-info">
+                    <h3 id="stat-audio">0</h3>
+                    <p>Audio</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Tag Editor -->
+        <div class="tag-editor" id="tag-editor" style="display: none;">
+            <h3>Tag: <span id="edit-asset-name">-</span></h3>
+            <div class="tag-editor-grid">
+                <div>
+                    <label>Mood</label>
+                    <select id="tag-mood">
+                        <option value="">Select...</option>
+                        <option value="energy">Energy</option>
+                        <option value="chill">Chill</option>
+                        <option value="sunset">Sunset</option>
+                        <option value="afterhour">Afterhour</option>
+                        <option value="deep">Deep</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Scene</label>
+                    <select id="tag-scene">
+                        <option value="">Select...</option>
+                        <option value="beach">Beach</option>
+                        <option value="club">Club</option>
+                        <option value="city">City</option>
+                        <option value="nature">Nature</option>
+                        <option value="abstract">Abstract</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Energy (1-5)</label>
+                    <input type="number" id="tag-energy" min="1" max="5" value="3">
+                </div>
+                <div>
+                    <label>Quality (1-5)</label>
+                    <input type="number" id="tag-quality" min="1" max="5" value="4">
+                </div>
+                <div>
+                    <label>Color</label>
+                    <select id="tag-color">
+                        <option value="">Select...</option>
+                        <option value="warm">Warm</option>
+                        <option value="cold">Cold</option>
+                        <option value="neutral">Neutral</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Has People</label>
+                    <select id="tag-people">
+                        <option value="unknown">Unknown</option>
+                        <option value="yes">Yes</option>
+                        <option value="no">No</option>
+                    </select>
+                </div>
+            </div>
+            <div style="margin-top: var(--spacing-md); display: flex; gap: var(--spacing-sm);">
+                <button class="btn btn-primary" onclick="saveTag()">Save</button>
+                <button class="btn btn-secondary" onclick="cancelEdit()">Cancel</button>
+                <button class="btn btn-secondary" onclick="saveAndNext()">Save & Next</button>
+            </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="filters">
+            <select id="filter-status" onchange="loadAssets()">
+                <option value="all">All Assets</option>
+                <option value="review">Needs Review</option>
+                <option value="tagged">Tagged Only</option>
+            </select>
+            <select id="filter-mood" onchange="loadAssets()">
+                <option value="">All Moods</option>
+                <option value="energy">Energy</option>
+                <option value="chill">Chill</option>
+                <option value="sunset">Sunset</option>
+                <option value="afterhour">Afterhour</option>
+                <option value="deep">Deep</option>
+            </select>
+            <select id="filter-type" onchange="loadAssets()">
+                <option value="">All Types</option>
+                <option value="video">Video</option>
+                <option value="broll">B-Roll</option>
+                <option value="loop">Loop</option>
+                <option value="audio">Audio</option>
+            </select>
+            <input type="text" id="filter-search" placeholder="Search..." oninput="filterLocal()" class="input" style="width: auto; max-width: 200px;">
+        </div>
+
+        <!-- Assets Grid -->
+        <div class="assets-grid" id="assets-grid">
+            <div class="empty-state">
+                <p>Loading assets...</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- Scan Modal -->
+    <div class="modal" id="scan-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Scan Folder</h2>
+                <button class="close-btn" onclick="closeScanModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Folder Path</label>
+                    <input type="text" id="scan-folder" placeholder="C:\Users\...\Videos\BROLL" class="input">
+                </div>
+                <div class="form-group">
+                    <label>Category</label>
+                    <select id="scan-category">
+                        <option value="/BROLL">B-Roll</option>
+                        <option value="/LOOPS">Loops</option>
+                        <option value="/AUDIO">Audio</option>
+                        <option value="/OVERLAYS">Overlays</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeScanModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="startScan()">Scan</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let allAssets = [];
+        let currentEditId = null;
+        let reviewQueue = [];
+        let reviewIndex = 0;
+
+        document.addEventListener('DOMContentLoaded', loadAssets);
+
+        async function loadAssets() {
+            showLoading(true);
+
+            const status = document.getElementById('filter-status').value;
+            const mood = document.getElementById('filter-mood').value;
+
+            let url = '/api/shorts/assets?limit=100';
+            if (status === 'review') url += '&needs_review=true';
+            if (mood) url += '&mood=' + mood;
+
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+
+                if (data.success) {
+                    allAssets = data.assets;
+
+                    const typeFilter = document.getElementById('filter-type').value;
+                    if (typeFilter) {
+                        allAssets = allAssets.filter(a => a.asset_type === typeFilter);
+                    }
+
+                    if (status === 'tagged') {
+                        allAssets = allAssets.filter(a => !a.needs_review);
+                    }
+
+                    renderAssets(allAssets);
+                    updateStats(data.assets);
+
+                    reviewQueue = allAssets.filter(a => a.needs_review).map(a => a.id);
+                } else {
+                    showError(data.error);
+                }
+            } catch (error) {
+                showError(error.message);
+            }
+
+            showLoading(false);
+        }
+
+        function renderAssets(assets) {
+            const grid = document.getElementById('assets-grid');
+
+            if (assets.length === 0) {
+                grid.innerHTML = '<div class="empty-state"><p>No assets found</p></div>';
+                return;
+            }
+
+            grid.innerHTML = assets.map(asset => `
+                <div class="asset-card ${asset.needs_review ? 'needs-review' : ''}" data-id="${asset.id}">
+                    <div class="asset-preview">
+                        ${asset.asset_type.toUpperCase()}
+                    </div>
+                    <div class="asset-info">
+                        <div class="asset-name" title="${asset.filename}">${asset.filename}</div>
+                        <div class="asset-meta">
+                            ${asset.duration_sec ? `<span>${Math.round(asset.duration_sec)}s</span>` : ''}
+                            ${asset.resolution ? `<span>${asset.resolution}</span>` : ''}
+                            ${asset.orientation ? `<span>${asset.orientation}</span>` : ''}
+                        </div>
+                        <div class="asset-tags">
+                            ${asset.mood ? `<span class="tag mood">${asset.mood}</span>` : ''}
+                            ${asset.scene ? `<span class="tag">${asset.scene}</span>` : ''}
+                            ${asset.energy ? `<span class="tag">E${asset.energy}</span>` : ''}
+                            ${asset.needs_review ? '<span class="tag">Review</span>' : ''}
+                        </div>
+                        <button class="btn btn-sm btn-secondary" onclick="editAsset(${asset.id})" style="width: 100%;">Tag</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateStats(assets) {
+            const total = assets.length;
+            const tagged = assets.filter(a => !a.needs_review).length;
+            const review = assets.filter(a => a.needs_review).length;
+            const videos = assets.filter(a => ['video', 'broll', 'loop'].includes(a.asset_type)).length;
+            const audio = assets.filter(a => a.asset_type === 'audio').length;
+
+            document.getElementById('stat-total').textContent = total;
+            document.getElementById('stat-tagged').textContent = tagged;
+            document.getElementById('stat-review').textContent = review;
+            document.getElementById('stat-videos').textContent = videos;
+            document.getElementById('stat-audio').textContent = audio;
+        }
+
+        function filterLocal() {
+            const search = document.getElementById('filter-search').value.toLowerCase();
+            const filtered = allAssets.filter(a =>
+                a.filename.toLowerCase().includes(search)
+            );
+            renderAssets(filtered);
+        }
+
+        function editAsset(id) {
+            const asset = allAssets.find(a => a.id === id);
+            if (!asset) return;
+
+            currentEditId = id;
+
+            document.getElementById('edit-asset-name').textContent = asset.filename;
+            document.getElementById('tag-mood').value = asset.mood || asset.mood_suggested || '';
+            document.getElementById('tag-scene').value = asset.scene || asset.scene_suggested || '';
+            document.getElementById('tag-energy').value = asset.energy || asset.energy_suggested || 3;
+            document.getElementById('tag-quality').value = asset.quality_score || 4;
+            document.getElementById('tag-color').value = asset.color_temp || '';
+            document.getElementById('tag-people').value = asset.has_people || 'unknown';
+
+            document.getElementById('tag-editor').style.display = 'block';
+            document.getElementById('tag-editor').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        async function saveTag() {
+            if (!currentEditId) return;
+
+            const data = {
+                mood: document.getElementById('tag-mood').value || null,
+                scene: document.getElementById('tag-scene').value || null,
+                energy: parseInt(document.getElementById('tag-energy').value) || null,
+                quality_score: parseInt(document.getElementById('tag-quality').value) || null,
+                color_temp: document.getElementById('tag-color').value || null,
+                has_people: document.getElementById('tag-people').value || null
+            };
+
+            showLoading(true);
+
+            try {
+                const response = await fetch(`/api/shorts/assets/${currentEditId}/tag`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+
+                if (result.success) {
+                    const idx = allAssets.findIndex(a => a.id === currentEditId);
+                    if (idx >= 0) {
+                        allAssets[idx] = result.asset;
+                    }
+                    renderAssets(allAssets);
+                    cancelEdit();
+                } else {
+                    alert('Error: ' + result.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+
+            showLoading(false);
+        }
+
+        async function saveAndNext() {
+            await saveTag();
+
+            reviewIndex++;
+            if (reviewIndex < reviewQueue.length) {
+                editAsset(reviewQueue[reviewIndex]);
+            } else {
+                alert('All assets tagged.');
+            }
+        }
+
+        function cancelEdit() {
+            currentEditId = null;
+            document.getElementById('tag-editor').style.display = 'none';
+        }
+
+        function showScanModal() {
+            document.getElementById('scan-modal').classList.add('active');
+        }
+
+        function closeScanModal() {
+            document.getElementById('scan-modal').classList.remove('active');
+        }
+
+        async function startScan() {
+            const folder = document.getElementById('scan-folder').value;
+            const category = document.getElementById('scan-category').value;
+
+            if (!folder) {
+                alert('Enter a folder path');
+                return;
+            }
+
+            showLoading(true);
+            closeScanModal();
+
+            try {
+                const response = await fetch('/api/shorts/scan', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ folder_path: folder, drive_path: category })
+                });
+                const data = await response.json();
+
+                if (data.success || data.ingested > 0) {
+                    alert(`Scanned: ${data.scanned}, Ingested: ${data.ingested}, Skipped: ${data.skipped}`);
+                    loadAssets();
+                } else {
+                    alert('Scan failed: ' + (data.error || 'Unknown error'));
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+
+            showLoading(false);
+        }
+
+        function showLoading(show) {
+            document.getElementById('loading').classList.toggle('hidden', !show);
+        }
+
+        function showError(message) {
+            alert('Error: ' + message);
+        }
+    </script>
+</body>
+</html>

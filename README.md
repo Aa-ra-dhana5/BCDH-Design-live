@@ -4,15 +4,33 @@ A music-focused content management and social media automation platform. Aggrega
 
 ## Features
 
-- **Multi-Source Content Aggregation**: RSS feeds, Twitter/X accounts, manual input
-- **AI-Powered Rewriting**: Transforms content into professional LinkedIn posts using Claude or GPT-4
+### Content Management
+- **Multi-Source Content Aggregation**: RSS feeds, Twitter/X accounts, manual input, web scraping
+- **AI-Powered Rewriting**: Transforms content into professional posts using Claude or GPT-4
 - **Image Generation**: DALL-E integration for AI-generated visuals
 - **Video Generation**: Google Veo integration for AI-generated videos
-- **Multi-Platform Publishing**: Post to LinkedIn and Twitter/X
-- **Web Dashboard**: Beautiful GUI for content management
+- **Multi-Platform Publishing**: LinkedIn, Twitter/X, Instagram, YouTube, TikTok (via Metricool)
 - **Content Calendar**: Visual scheduling and planning
+
+### Slack Integration (NEW)
+- **Natural Language Commands**: "Add task to review docs by Friday"
+- **Real-time Bot**: Socket Mode for instant responses
+- **Task Management**: Create, list, complete tasks via chat
+- **RSS Management**: Add feeds, view top articles
+- **Post Scheduling**: Schedule content from Slack
+- **Knowledge Assistant**: Ask questions about the system
+- **Morning Digests**: Daily task reminders
+
+### Task Management
+- **LLM-Powered Parsing**: Natural language to structured tasks
+- **Priority & Due Dates**: Automatic extraction from text
+- **Slack Reminders**: Morning digests, overdue alerts
+- **Web Dashboard**: Full task management UI
+
+### Other Features
+- **Web Dashboard**: Beautiful GUI for content management
 - **Bryzant Brand Voice**: Music industry-focused professional tone
-- **Smart Scheduling**: Configurable posting times and frequency
+- **Daily Mood Shorts**: Automated video generation
 - **Manual Approval**: Review content before publishing
 
 ## Project Structure
@@ -20,38 +38,43 @@ A music-focused content management and social media automation platform. Aggrega
 ```
 Bryzant_Content_Management_System/
 ├── main.py                     # Main orchestrator script
-├── main_free.py                # Free tier version
-├── web_interface.py            # Flask web dashboard
+├── web_interface.py            # Flask web dashboard + API
+├── slack_bot.py                # Slack Socket Mode bot
+├── start_slack_bot.bat         # Windows bot starter
 ├── config.yaml                 # Full configuration
-├── config_free.yaml            # Free tier configuration
 ├── .env                        # API credentials (not in git)
-├── .env.template               # Environment template
 ├── requirements.txt            # Python dependencies
 │
 ├── modules/
-│   ├── __init__.py
 │   ├── rss_client.py           # RSS feed aggregation
 │   ├── twitter_client.py       # Twitter/X API client
-│   ├── x_client.py             # Alternative X client
 │   ├── linkedin_client.py      # LinkedIn API client
 │   ├── content_processor.py    # AI content rewriting
-│   ├── veo_client.py           # Google Veo video generation
-│   ├── manual_input.py         # Manual content handling
 │   ├── database.py             # SQLite database
-│   └── logger.py               # Centralized logging
-│
-├── data/
-│   ├── content.db              # SQLite database
-│   └── content_queue.json      # Manual content queue
+│   ├── slack_client.py         # Slack integration
+│   ├── slack_command_parser.py # LLM command parsing
+│   ├── slack_action_router.py  # Command execution
+│   ├── task_parser.py          # Natural language tasks
+│   ├── task_reminders.py       # Slack reminders
+│   ├── knowledge_assistant.py  # Q&A about system
+│   ├── metricool_client.py     # Instagram/TikTok/YouTube
+│   ├── veo_client.py           # Google Veo videos
+│   └── apify_client.py         # Web scraping
 │
 ├── templates/
-│   ├── index.html              # Main dashboard
+│   ├── index.html              # Dashboard
+│   ├── tasks.html              # Task management
 │   ├── calendar.html           # Content calendar
-│   └── settings.html           # Settings page
+│   ├── shorts.html             # Daily mood shorts
+│   ├── analytics.html          # Analytics
+│   └── settings.html           # Settings
 │
-├── static/
-│   ├── js/                     # JavaScript files
-│   └── css/                    # Stylesheets
+├── docs/
+│   ├── SYSTEM_KNOWLEDGE.md     # AI knowledge base
+│   └── SLACK_INTEGRATION_STRATEGY.md
+│
+├── data/
+│   └── bryzant.db              # SQLite database
 │
 └── logs/
     └── automation.log          # Application logs
@@ -90,24 +113,32 @@ cp .env.template .env
 ```
 
 Required API keys:
-- **OpenAI** (content rewriting + DALL-E images)
+- **OpenAI** or **Anthropic** (AI content rewriting)
 - **LinkedIn** (posting)
 
+Recommended:
+- **Slack** (bot token, app token, signing secret) - for Slack integration
+
 Optional API keys:
-- **Anthropic Claude** (alternative AI)
 - **Twitter/X** (posting + collection)
+- **Metricool** (Instagram, TikTok, YouTube posting)
 - **Google/Gemini** (Veo video generation)
+- **Apify** (web scraping)
 
 ### 4. Run the Application
 
 ```bash
-# Start with web interface (recommended)
+# Start web interface
 python web_interface.py
+# Open http://localhost:5050
 
-# Open http://localhost:5000
+# Start Slack bot (in a separate terminal)
+python slack_bot.py
 ```
 
-Or on Windows, double-click `START.bat`.
+Or on Windows:
+- Double-click `START.bat` for web interface
+- Double-click `start_slack_bot.bat` for Slack bot
 
 ## Configuration
 
@@ -135,6 +166,35 @@ content:
 safety:
   require_manual_approval: true
 ```
+
+## Slack Integration
+
+### Quick Start
+```bash
+# Start the Slack bot
+python slack_bot.py
+```
+
+### Available Commands
+| Command | Example |
+|---------|---------|
+| Tasks | "Add task to review security by Friday" |
+| | "Show my tasks" |
+| RSS | "Add RSS feed https://example.com/feed" |
+| | "Show top articles" |
+| Scheduling | "Schedule for LinkedIn tomorrow: Hello!" |
+| Analytics | "Show analytics" |
+| Questions | "What features does this system have?" |
+| Help | "help" or "/help" |
+
+### Slash Commands
+- `/todo <task>` - Create task
+- `/status` - System status
+- `/rss [add <url>]` - RSS management
+- `/schedule <content>` - Schedule post
+- `/analytics [days]` - View stats
+
+See `docs/SLACK_INTEGRATION_STRATEGY.md` for full setup guide.
 
 ## Web Interface
 
@@ -236,7 +296,31 @@ Personal use. Ensure compliance with API provider terms of service.
 
 ## Changelog
 
-### Version 2.0 (Current)
+### Version 3.0 (Current - 2026-02-02)
+- **Full Slack Integration**
+  - Socket Mode bot for real-time responses
+  - Natural language command parsing with LLM
+  - Slash commands: /todo, /status, /rss, /schedule, /analytics
+  - Knowledge assistant (ask questions about the system)
+- **Task Management System**
+  - Create tasks via natural language
+  - LLM extracts priority, due dates, assignees
+  - Slack reminders and morning digests
+  - Web UI at /tasks
+- **RSS via Slack**
+  - Add/remove feeds from chat
+  - View top articles
+  - Preference learning from ratings
+- **Metricool Integration**
+  - Post to Instagram, TikTok, YouTube
+- **Apify Integration**
+  - Web scraping for sites without RSS
+- **Design System Update**
+  - Unified monochrome theme
+  - Sharp corners, no colors
+  - Consistent navigation
+
+### Version 2.0
 - Evolved from LinkedIn Automation to Bryzant CMS
 - Added multi-source content aggregation
 - Added DALL-E image generation

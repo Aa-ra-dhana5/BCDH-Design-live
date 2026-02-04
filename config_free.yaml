@@ -222,3 +222,58 @@ x:
   search_keywords:
   - Spotify
   - Tomorrowland
+
+# ============================================================
+# SLACK INTEGRATION
+# ============================================================
+slack:
+  enabled: false
+  default_channel: ${SLACK_DEFAULT_CHANNEL}
+  rss_channel: ${SLACK_RSS_CHANNEL}
+  task_channel: ${SLACK_TASK_CHANNEL}
+  commands:
+    todo: true
+    status: true
+    rss: true
+  events:
+    message_keywords:
+      - todo
+      - task
+      - aufgabe
+      - reminder
+    react_to_rss: true
+
+# ============================================================
+# TASK MANAGEMENT
+# ============================================================
+tasks:
+  enabled: true
+  default_priority: medium
+  auto_sync_focalboard: true
+  reminder_hours_before: 24
+  status_options:
+    - pending
+    - in_progress
+    - completed
+    - blocked
+
+# ============================================================
+# FOCALBOARD INTEGRATION
+# ============================================================
+focalboard:
+  enabled: false
+  poll_interval_minutes: 5
+  status_mapping:
+    pending: "To Do"
+    in_progress: "Doing"
+    completed: "Done"
+    blocked: "Blocked"
+
+# ============================================================
+# RSS PREFERENCES (BAYESIAN LEARNING)
+# ============================================================
+rss_preferences:
+  enabled: true
+  min_ratings_before_effect: 10
+  decay_factor: 0.95
+  boost_range: 0.3

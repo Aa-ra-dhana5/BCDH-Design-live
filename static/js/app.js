@@ -555,6 +555,52 @@ async function postToMetricool(platform) {
     }
 }
 
+// Post to WordPress
+async function postToWordPress() {
+    const content = linkedinContent || (currentPreviewContent ? currentPreviewContent.text : null);
+    if (!content) {
+        showToast('No content to post', 'error');
+        return;
+    }
+
+    const btn = document.getElementById('post-wp-btn');
+    btn.disabled = true;
+    btn.textContent = '...';
+
+    try {
+        const postData = {
+            content: content,
+            title: currentPreviewContent?.title || content.substring(0, 60) + '...',
+            status: 'draft'  // Default to draft for review
+        };
+
+        // Add media based on user's selection
+        const selectedMedia = getSelectedMediaForPost();
+        if (selectedMedia.type === 'image' && selectedMedia.url) {
+            postData.featured_image_url = selectedMedia.url;
+        }
+
+        const response = await fetch('/api/wordpress/post', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(postData)
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            showToast(`✅ Created WordPress draft! ID: ${data.post_id}`, 'success');
+        } else {
+            showToast(`❌ WordPress: ${data.error}`, 'error');
+        }
+    } catch (error) {
+        showToast(`❌ Network error: ${error.message}`, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'WP';
+    }
+}
+
 // Repost original content without AI rewriting
 async function repostOriginal() {
     if (!currentPreviewContent) {

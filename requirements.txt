@@ -18,8 +18,16 @@ anthropic==0.39.0
 openai==1.59.4
 google-genai>=1.0.0
 
+# Slack Integration
+slack_bolt==1.18.0
+slack_sdk==3.26.0
+
 # Scheduling
 schedule==1.2.0
+
+# Google Drive Integration
+google-api-python-client>=2.0.0
+google-auth-oauthlib>=1.0.0
 
 # Database
 # SQLite is included with Python

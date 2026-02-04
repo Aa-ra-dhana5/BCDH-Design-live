@@ -33,6 +33,27 @@ from modules.veo_client import VeoClient
 from modules.database import Database
 from modules.metricool_client import MetricoolClient
 from modules.apify_client import ApifyClient
+from modules.feature_logger import FeatureLogger, log_feature
+from modules.task_parser import TaskParser
+from modules.slack_client import SlackClient
+from modules.focalboard_client import FocalboardClient
+try:
+    from modules.publication_service import PublicationService
+except ImportError:
+    PublicationService = None
+
+# Daily Mood Shorts modules
+try:
+    from modules.mood_scheduler import MoodScheduler
+    from modules.asset_manager import AssetManager, MoodTagger
+    from modules.shorts_renderer import ShortsRenderer
+except ImportError as e:
+    print(f"[!] Mood shorts modules not available: {e}")
+    MoodScheduler = None
+    AssetManager = None
+    MoodTagger = None
+    ShortsRenderer = None
+
 from dotenv import load_dotenv
 
 load_dotenv(override=True)  # Always use .env file values
@@ -206,6 +227,21 @@ class AutomationManager:
                 self.metricool_client = None
                 print("[!] Metricool not configured")
 
+            # Initialize Publication Service (depends on Metricool)
+            if self.metricool_client and PublicationService:
+                try:
+                    self.publication_service = PublicationService(self.database, self.metricool_client)
+                    print("[OK] Publication service initialized")
+                except Exception as e:
+                    print(f"[X] Publication service failed: {e}")
+                    self.publication_service = None
+            else:
+                self.publication_service = None
+                if not PublicationService:
+                    print("[!] Publication service module not available")
+                elif not self.metricool_client:
+                    print("[!] Publication service not configured (requires Metricool)")
+
             # Initialize Apify client
             apify_token = os.getenv('APIFY_API_TOKEN')
             if apify_token:
@@ -219,10 +255,209 @@ class AutomationManager:
                 self.apify_client = None
                 print("[!] Apify not configured")
 
+            # Initialize Feature Logger
+            try:
+                self.feature_logger = FeatureLogger()
+                print("[OK] Feature logger initialized")
+            except Exception as e:
+                print(f"[X] Feature logger failed: {e}")
+                self.feature_logger = None
+
+            # Initialize Task Parser (uses OpenAI/Anthropic for LLM parsing)
+            try:
+                self.task_parser = TaskParser(
+                    openai_key=openai_key,
+                    anthropic_key=anthropic_key
+                )
+                print("[OK] Task parser initialized")
+            except Exception as e:
+                print(f"[X] Task parser failed: {e}")
+                self.task_parser = None
+
+            # Initialize Slack client
+            slack_token = os.getenv('SLACK_BOT_TOKEN')
+            slack_secret = os.getenv('SLACK_SIGNING_SECRET')
+            if slack_token:
+                try:
+                    slack_config = self.config.get('slack', {})
+                    self.slack_client = SlackClient(
+                        bot_token=slack_token,
+                        signing_secret=slack_secret,
+                        config=slack_config
+                    )
+                    # Set up callbacks for Slack messages
+                    self.slack_client.set_task_create_callback(self._handle_slack_task_create)
+                    self.slack_client.set_command_callback(self._handle_slack_command)
+                    print("[OK] Slack client initialized with universal command handler")
+                except Exception as e:
+                    print(f"[X] Slack client failed: {e}")
+                    self.slack_client = None
+            else:
+                self.slack_client = None
+                print("[!] Slack not configured")
+
+            # Initialize Focalboard client
+            focalboard_url = os.getenv('FOCALBOARD_SERVER_URL')
+            focalboard_token = os.getenv('FOCALBOARD_TOKEN')
+            if focalboard_url and focalboard_token:
+                try:
+                    focalboard_config = self.config.get('focalboard', {})
+                    self.focalboard_client = FocalboardClient(
+                        server_url=focalboard_url,
+                        token=focalboard_token,
+                        board_id=os.getenv('FOCALBOARD_BOARD_ID'),
+                        team_id=os.getenv('FOCALBOARD_TEAM_ID'),
+                        config=focalboard_config
+                    )
+                    print("[OK] Focalboard client initialized")
+                except Exception as e:
+                    print(f"[X] Focalboard client failed: {e}")
+                    self.focalboard_client = None
+            else:
+                self.focalboard_client = None
+                print("[!] Focalboard not configured")
+
+            # Initialize Daily Mood Shorts components
+            if MoodScheduler and AssetManager:
+                try:
+                    shorts_config = self.config.get('shorts', {})
+
+                    # Use separate database for shorts to avoid conflicts
+                    self.shorts_db = Database('./data/bryzant_shorts.db')
+                    self.shorts_db.initialize()
+
+                    # Initialize mood calendar if empty
+                    if not self.shorts_db.get_all_mood_calendar():
+                        self.shorts_db.initialize_default_mood_calendar()
+
+                    self.mood_scheduler = MoodScheduler(
+                        self.shorts_db,
+                        content_processor=self.content_processor,
+                        publication_service=self.publication_service
+                    )
+
+                    cache_dir = shorts_config.get('cache_dir', '/tmp/bryzant_cache')
+                    self.asset_manager = AssetManager(self.shorts_db, cache_dir=cache_dir)
+
+                    output_dir = shorts_config.get('output_dir', './exports/shorts')
+                    self.shorts_renderer = ShortsRenderer(output_dir=output_dir)
+
+                    print("[OK] Daily Mood Shorts initialized")
+                except Exception as e:
+                    print(f"[X] Daily Mood Shorts failed: {e}")
+                    self.mood_scheduler = None
+                    self.asset_manager = None
+                    self.shorts_renderer = None
+                    self.shorts_db = None
+            else:
+                self.mood_scheduler = None
+                self.asset_manager = None
+                self.shorts_renderer = None
+                self.shorts_db = None
+                print("[!] Daily Mood Shorts modules not available")
+
         except Exception as e:
             print(f"[X] Error in setup_components: {e}")
             import traceback
             traceback.print_exc()
+
+    def _handle_slack_task_create(self, text: str, source: str = 'slack',
+                                   slack_user_id: str = None, slack_channel_id: str = None,
+                                   use_llm: bool = True) -> dict:
+        """Handle task creation from Slack messages using LLM parsing
+
+        Args:
+            text: The message text to parse
+            source: Source identifier
+            slack_user_id: Slack user ID who sent the message
+            slack_channel_id: Slack channel ID where message was sent
+            use_llm: Whether to use LLM for parsing (default True)
+
+        Returns:
+            Dict with 'success' and 'task' or 'error'
+        """
+        try:
+            # Use LLM to parse natural language into structured task
+            if use_llm and self.task_parser:
+                result = self.task_parser.parse_task(text, source=source)
+                if not result.get('success'):
+                    return result
+                task_data = result['task']
+            else:
+                # Fallback to direct task creation
+                task_data = {
+                    'title': text[:100],
+                    'description': text if len(text) > 100 else None,
+                    'priority': 'medium',
+                    'status': 'pending',
+                    'source': source
+                }
+
+            # Add Slack metadata
+            task_data['slack_channel_id'] = slack_channel_id
+
+            # Save to database
+            task = self.database.create_task(
+                title=task_data.get('title', 'Untitled Task'),
+                description=task_data.get('description'),
+                priority=task_data.get('priority', 'medium'),
+                due_date=task_data.get('due_date'),
+                assignee=task_data.get('assignee'),
+                tags=task_data.get('tags', []),
+                source=source,
+                slack_channel_id=slack_channel_id
+            )
+
+            return {'success': True, 'task': task}
+
+        except Exception as e:
+            logger.error(f"Error creating task from Slack: {e}")
+            return {'success': False, 'error': str(e)}
+
+    def _handle_slack_command(self, text: str, user_id: str = None, channel_id: str = None) -> dict:
+        """Handle universal commands from Slack using LLM parsing
+
+        Args:
+            text: The message text to parse
+            user_id: Slack user ID who sent the message
+            channel_id: Slack channel ID where message was sent
+
+        Returns:
+            Dict with 'success', 'message', and optionally 'blocks' for Slack formatting
+        """
+        try:
+            # Import the command parser and router
+            from modules.slack_command_parser import SlackCommandParser
+            from modules.slack_action_router import SlackActionRouter
+
+            # Initialize parser (uses OpenAI/Anthropic)
+            parser = SlackCommandParser()
+
+            # Parse the natural language command
+            command = parser.parse_command(text)
+            logger.info(f"Parsed command: intent={command.get('intent')}, action={command.get('action')}, confidence={command.get('confidence')}")
+
+            # If confidence is too low, don't respond (might just be chat)
+            if command.get('confidence', 0) < 0.3:
+                return {'intent': 'unknown', 'success': False}
+
+            # Initialize router with database
+            router = SlackActionRouter(
+                db_path=os.path.join('data', 'bryzant.db'),
+                task_parser=self.task_parser,
+                content_processor=self.content_processor,
+                rss_client=getattr(self, 'rss_client', None)
+            )
+
+            # Route and execute the command
+            result = router.route(command)
+            return result
+
+        except Exception as e:
+            logger.error(f"Error handling Slack command: {e}")
+            import traceback
+            traceback.print_exc()
+            return {'success': False, 'message': f"Error: {str(e)}"}
 
     def _init_content_processor(self, content_config=None, openai_key=None, anthropic_key=None):
         """Initialize or reinitialize the content processor"""
@@ -636,6 +871,267 @@ def settings():
 def calendar():
     """Calendar page for scheduled posts"""
     return render_template('calendar.html')
+
+
+# ==================== DAILY MOOD SHORTS ROUTES ====================
+
+@app.route('/shorts')
+def shorts_dashboard():
+    """Daily Mood Shorts dashboard"""
+    return render_template('shorts.html')
+
+
+@app.route('/shorts/assets')
+def shorts_assets():
+    """Asset management page"""
+    return render_template('shorts_assets.html')
+
+
+@app.route('/api/shorts/status')
+def api_shorts_status():
+    """Get shorts system status"""
+    try:
+        if not automation.mood_scheduler:
+            return jsonify({'success': False, 'error': 'Mood Shorts not configured'})
+
+        # Get today's mood
+        mood_config = automation.mood_scheduler.get_todays_mood()
+
+        # Get asset stats
+        asset_stats = automation.mood_scheduler.get_asset_stats()
+
+        # Get coverage estimate
+        coverage = automation.mood_scheduler.estimate_coverage()
+
+        # Get recent renders
+        recent_renders = automation.shorts_db.get_recent_renders(days=7)
+
+        # Check FFmpeg
+        ffmpeg_ok = automation.shorts_renderer.check_ffmpeg() if automation.shorts_renderer else False
+
+        return jsonify({
+            'success': True,
+            'today_mood': mood_config,
+            'asset_stats': asset_stats,
+            'coverage': coverage,
+            'recent_renders': recent_renders[:10],
+            'ffmpeg_available': ffmpeg_ok
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/shorts/calendar')
+def api_shorts_calendar():
+    """Get mood calendar"""
+    try:
+        if not automation.shorts_db:
+            return jsonify({'success': False, 'error': 'Shorts DB not configured'})
+
+        calendar = automation.shorts_db.get_all_mood_calendar()
+        return jsonify({'success': True, 'calendar': calendar})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/shorts/calendar', methods=['POST'])
+def api_shorts_calendar_update():
+    """Update mood calendar entry"""
+    try:
+        if not automation.shorts_db:
+            return jsonify({'success': False, 'error': 'Shorts DB not configured'})
+
+        data = request.json
+        weekday = data.get('weekday')
+        mood = data.get('mood')
+        scene_pool = data.get('scene_pool', [])
+        energy_min = data.get('energy_min', 1)
+        energy_max = data.get('energy_max', 5)
+
+        result = automation.shorts_db.upsert_mood_calendar(
+            weekday=weekday,
+            mood=mood,
+            scene_pool=scene_pool,
+            energy_min=energy_min,
+            energy_max=energy_max
+        )
+
+        return jsonify({'success': True, 'entry': result})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/shorts/assets')
+def api_shorts_assets():
+    """Get assets list"""
+    try:
+        if not automation.shorts_db:
+            return jsonify({'success': False, 'error': 'Shorts DB not configured'})
+
+        # Get query parameters
+        needs_review = request.args.get('needs_review', 'false').lower() == 'true'
+        mood = request.args.get('mood')
+        limit = int(request.args.get('limit', 50))
+
+        cursor = automation.shorts_db.connection.cursor()
+
+        if needs_review:
+            cursor.execute('''
+                SELECT * FROM drive_assets
+                WHERE needs_review = 1
+                ORDER BY created_at DESC LIMIT ?
+            ''', (limit,))
+        elif mood:
+            cursor.execute('''
+                SELECT * FROM drive_assets
+                WHERE mood = ? AND needs_review = 0
+                ORDER BY last_used_at ASC NULLS FIRST LIMIT ?
+            ''', (mood, limit))
+        else:
+            cursor.execute('''
+                SELECT * FROM drive_assets
+                ORDER BY created_at DESC LIMIT ?
+            ''', (limit,))
+
+        assets = [dict(row) for row in cursor.fetchall()]
+        return jsonify({'success': True, 'assets': assets})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/shorts/assets/<int:asset_id>/tag', methods=['POST'])
+def api_shorts_asset_tag(asset_id):
+    """Tag an asset"""
+    try:
+        if not automation.asset_manager:
+            return jsonify({'success': False, 'error': 'Asset manager not configured'})
+
+        data = request.json
+        result = automation.asset_manager.approve_tags(
+            asset_id=asset_id,
+            mood=data.get('mood'),
+            scene=data.get('scene'),
+            energy=data.get('energy'),
+            color_temp=data.get('color_temp'),
+            has_people=data.get('has_people'),
+            quality_score=data.get('quality_score')
+        )
+
+        return jsonify({'success': True, 'asset': result['asset']})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/shorts/scan', methods=['POST'])
+def api_shorts_scan():
+    """Scan a folder for assets"""
+    try:
+        if not automation.asset_manager:
+            return jsonify({'success': False, 'error': 'Asset manager not configured'})
+
+        data = request.json
+        folder_path = data.get('folder_path')
+        drive_path = data.get('drive_path', folder_path)
+
+        if not folder_path:
+            return jsonify({'success': False, 'error': 'folder_path required'})
+
+        result = automation.asset_manager.scan_local_folder(
+            folder_path=folder_path,
+            drive_path=drive_path,
+            recursive=True
+        )
+
+        return jsonify({
+            'success': result['success'],
+            'scanned': result['scanned'],
+            'ingested': result['ingested'],
+            'skipped': result['skipped'],
+            'errors': result['errors'][:10] if result['errors'] else []
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/shorts/renders')
+def api_shorts_renders():
+    """Get render history"""
+    try:
+        if not automation.shorts_db:
+            return jsonify({'success': False, 'error': 'Shorts DB not configured'})
+
+        status = request.args.get('status')
+        limit = int(request.args.get('limit', 30))
+
+        if status:
+            renders = automation.shorts_db.get_renders_by_status(status, limit)
+        else:
+            renders = automation.shorts_db.get_recent_renders(days=30)
+
+        return jsonify({'success': True, 'renders': renders})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/shorts/render', methods=['POST'])
+def api_shorts_create_render():
+    """Create a new daily render"""
+    try:
+        if not automation.mood_scheduler:
+            return jsonify({'success': False, 'error': 'Mood scheduler not configured'})
+
+        data = request.json or {}
+        render_date = data.get('render_date')
+
+        result = automation.mood_scheduler.create_daily_render(render_date)
+
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/shorts/render/<int:render_id>/execute', methods=['POST'])
+def api_shorts_execute_render(render_id):
+    """Execute (render) a pending render"""
+    try:
+        if not automation.shorts_renderer:
+            return jsonify({'success': False, 'error': 'Renderer not configured'})
+
+        if not automation.shorts_renderer.check_ffmpeg():
+            return jsonify({'success': False, 'error': 'FFmpeg not available'})
+
+        data = request.json or {}
+        asset_base_path = data.get('asset_base_path')
+
+        result = automation.shorts_renderer.render_from_db_record(
+            automation.shorts_db,
+            render_id,
+            asset_base_path=asset_base_path
+        )
+
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/shorts/render/<int:render_id>/publish', methods=['POST'])
+def api_shorts_publish_render(render_id):
+    """Publish a ready render to platforms"""
+    try:
+        if not automation.mood_scheduler:
+            return jsonify({'success': False, 'error': 'Mood scheduler not configured'})
+
+        data = request.json or {}
+        platforms = data.get('platforms', ['youtube', 'instagram', 'tiktok'])
+
+        result = automation.mood_scheduler.schedule_render_to_platforms(
+            render_id,
+            platforms=platforms
+        )
+
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
 
 
 @app.route('/preview')
@@ -3047,6 +3543,1131 @@ def test_apify_config():
         return jsonify(result)
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)})
+
+
+# =====================
+# WORDPRESS API ROUTES
+# =====================
+
+@app.route('/api/wordpress/post', methods=['POST'])
+def wordpress_post():
+    """Create a WordPress post (draft by default)"""
+    data = request.get_json()
+    content = data.get('content', '')
+    title = data.get('title', 'Untitled Post')
+    status = data.get('status', 'draft')  # draft, publish, pending
+    featured_image_url = data.get('featured_image_url')
+
+    if not content:
+        return jsonify({'success': False, 'error': 'Content is required'})
+
+    # Get WordPress credentials from environment
+    wp_url = os.getenv('WORDPRESS_CF_URL') or os.getenv('WORDPRESS_BRYZANT_URL')
+    wp_user = os.getenv('WORDPRESS_CF_USERNAME') or os.getenv('WORDPRESS_BRYZANT_USERNAME')
+    wp_password = os.getenv('WORDPRESS_CF_APP_PASSWORD') or os.getenv('WORDPRESS_BRYZANT_APP_PASSWORD')
+
+    if not all([wp_url, wp_user, wp_password]):
+        return jsonify({'success': False, 'error': 'WordPress not configured. Add WORDPRESS_CF_URL, WORDPRESS_CF_USERNAME, and WORDPRESS_CF_APP_PASSWORD to your .env file'})
+
+    try:
+        import base64
+
+        # WordPress REST API endpoint
+        api_url = f"{wp_url.rstrip('/')}/wp-json/wp/v2/posts"
+
+        # Create Basic Auth header
+        credentials = base64.b64encode(f"{wp_user}:{wp_password}".encode()).decode()
+        headers = {
+            'Authorization': f'Basic {credentials}',
+            'Content-Type': 'application/json'
+        }
+
+        # Create post data
+        post_data = {
+            'title': title,
+            'content': content,
+            'status': status
+        }
+
+        # Create the post
+        response = http_requests.post(api_url, json=post_data, headers=headers, timeout=30)
+
+        if response.status_code in [200, 201]:
+            result = response.json()
+            logger.info(f"[WordPress] Created post ID: {result.get('id')}")
+            return jsonify({
+                'success': True,
+                'post_id': result.get('id'),
+                'link': result.get('link'),
+                'status': result.get('status')
+            })
+        else:
+            logger.error(f"[WordPress] Failed: {response.status_code} - {response.text}")
+            return jsonify({'success': False, 'error': f"WordPress API error: {response.status_code}"})
+
+    except Exception as e:
+        logger.exception("WordPress post failed")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/wordpress/status', methods=['GET'])
+def wordpress_status():
+    """Check WordPress connection status"""
+    wp_url = os.getenv('WORDPRESS_CF_URL') or os.getenv('WORDPRESS_BRYZANT_URL')
+    wp_user = os.getenv('WORDPRESS_CF_USERNAME') or os.getenv('WORDPRESS_BRYZANT_USERNAME')
+    wp_password = os.getenv('WORDPRESS_CF_APP_PASSWORD') or os.getenv('WORDPRESS_BRYZANT_APP_PASSWORD')
+
+    if not all([wp_url, wp_user, wp_password]):
+        return jsonify({'success': False, 'connected': False, 'error': 'WordPress not configured'})
+
+    try:
+        import base64
+        credentials = base64.b64encode(f"{wp_user}:{wp_password}".encode()).decode()
+        headers = {'Authorization': f'Basic {credentials}'}
+
+        response = http_requests.get(f"{wp_url.rstrip('/')}/wp-json/wp/v2/users/me", headers=headers, timeout=10)
+
+        if response.status_code == 200:
+            user = response.json()
+            return jsonify({
+                'success': True,
+                'connected': True,
+                'site_url': wp_url,
+                'username': user.get('name', wp_user)
+            })
+        else:
+            return jsonify({'success': False, 'connected': False, 'error': f'Auth failed: {response.status_code}'})
+
+    except Exception as e:
+        return jsonify({'success': False, 'connected': False, 'error': str(e)})
+
+
+# =====================
+# ANALYTICS ROUTES (Metricool)
+# =====================
+
+@app.route('/analytics')
+def analytics_page():
+    """Analytics dashboard page"""
+    return render_template('analytics.html')
+
+
+@app.route('/api/analytics/overview', methods=['GET'])
+def analytics_overview():
+    """Get analytics overview from Metricool"""
+    if not automation.metricool_client:
+        return jsonify({'success': False, 'error': 'Metricool not configured'})
+
+    days = request.args.get('days', 30, type=int)
+
+    try:
+        data = {
+            'instagram': {},
+            'linkedin': {},
+            'facebook': {},
+            'tiktok': {},
+            'youtube': {}
+        }
+
+        # Fetch posts for each platform
+        platforms = {
+            'instagram': automation.metricool_client.get_instagram_posts,
+            'linkedin': lambda limit=20: automation.metricool_client._make_request('GET', '/stats/linkedin/posts', params={'limit': limit}),
+            'facebook': lambda limit=20: automation.metricool_client._make_request('GET', '/stats/facebook/posts', params={'limit': limit}),
+        }
+
+        for platform, fetch_func in platforms.items():
+            try:
+                result = fetch_func(limit=20)
+                if result.get('success'):
+                    posts = result.get('data', [])
+                    if isinstance(posts, list):
+                        data[platform] = {
+                            'posts': posts[:10],
+                            'total_posts': len(posts),
+                            'total_engagement': sum(p.get('engagement', 0) or p.get('likes', 0) or 0 for p in posts),
+                            'total_impressions': sum(p.get('impressions', 0) or p.get('reach', 0) or 0 for p in posts)
+                        }
+            except Exception as e:
+                logger.warning(f"Failed to fetch {platform} analytics: {e}")
+                data[platform] = {'error': str(e)}
+
+        return jsonify({'success': True, 'data': data, 'period_days': days})
+
+    except Exception as e:
+        logger.exception("Analytics overview failed")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/analytics/posts/<platform>', methods=['GET'])
+def analytics_posts(platform):
+    """Get detailed post analytics for a platform"""
+    if not automation.metricool_client:
+        return jsonify({'success': False, 'error': 'Metricool not configured'})
+
+    limit = request.args.get('limit', 50, type=int)
+
+    try:
+        endpoint_map = {
+            'instagram': '/stats/instagram/posts',
+            'instagram_reels': '/stats/instagram/reels',
+            'instagram_stories': '/stats/instagram/stories',
+            'linkedin': '/stats/linkedin/posts',
+            'facebook': '/stats/facebook/posts',
+            'twitter': '/stats/twitter/posts',
+            'tiktok': '/stats/tiktok/posts',
+            'youtube': '/stats/youtube/videos'
+        }
+
+        endpoint = endpoint_map.get(platform.lower())
+        if not endpoint:
+            return jsonify({'success': False, 'error': f'Unknown platform: {platform}'})
+
+        result = automation.metricool_client._make_request('GET', endpoint, params={'limit': limit})
+        return jsonify(result)
+
+    except Exception as e:
+        logger.exception(f"Analytics posts for {platform} failed")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/analytics/engagement', methods=['GET'])
+def analytics_engagement():
+    """Get engagement metrics aggregation"""
+    if not automation.metricool_client:
+        return jsonify({'success': False, 'error': 'Metricool not configured'})
+
+    try:
+        metrics = ['igEngagement', 'fbPostsReach', 'igStoriesReach']
+        data = {}
+
+        for metric in metrics:
+            result = automation.metricool_client._make_request('GET', f'/stats/aggregation/{metric}')
+            if result.get('success'):
+                data[metric] = result.get('data')
+
+        return jsonify({'success': True, 'data': data})
+
+    except Exception as e:
+        logger.exception("Analytics engagement failed")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/analytics/demographics/<platform>', methods=['GET'])
+def analytics_demographics(platform):
+    """Get audience demographics for a platform"""
+    if not automation.metricool_client:
+        return jsonify({'success': False, 'error': 'Metricool not configured'})
+
+    try:
+        data = {}
+
+        # Get gender distribution
+        gender_result = automation.metricool_client._make_request('GET', f'/stats/gender/{platform}')
+        if gender_result.get('success'):
+            data['gender'] = gender_result.get('data')
+
+        # Get age distribution
+        age_result = automation.metricool_client._make_request('GET', f'/stats/age/{platform}')
+        if age_result.get('success'):
+            data['age'] = age_result.get('data')
+
+        # Get country distribution
+        country_result = automation.metricool_client._make_request('GET', f'/stats/country/{platform}')
+        if country_result.get('success'):
+            data['country'] = country_result.get('data')
+
+        return jsonify({'success': True, 'data': data, 'platform': platform})
+
+    except Exception as e:
+        logger.exception(f"Analytics demographics for {platform} failed")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+# ==================== SOCIAL MEDIA POSTING API ROUTES ====================
+
+@app.route('/api/social/posts', methods=['GET'])
+def get_social_posts():
+    """Get all social posts with their publications"""
+    if not automation.publication_service:
+        return jsonify({'success': False, 'error': 'Publication service not configured'})
+
+    try:
+        status = request.args.get('status')
+        limit = request.args.get('limit', 50, type=int)
+        offset = request.args.get('offset', 0, type=int)
+
+        result = automation.publication_service.get_posts(
+            status=status,
+            limit=limit,
+            offset=offset
+        )
+        return jsonify(result)
+    except Exception as e:
+        logger.exception("Failed to get social posts")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/social/posts', methods=['POST'])
+def create_social_post():
+    """Create a new social post with publications for multiple platforms"""
+    if not automation.publication_service:
+        return jsonify({'success': False, 'error': 'Publication service not configured'})
+
+    try:
+        data = request.get_json()
+
+        # Required fields
+        title_internal = data.get('title_internal', 'Untitled Post')
+        default_caption = data.get('default_caption', '')
+        platforms = data.get('platforms', [])
+
+        # Optional fields
+        media_url = data.get('media_url')
+        scheduled_time = data.get('scheduled_time')
+        platform_overrides = data.get('platform_overrides', {})
+
+        if not platforms:
+            return jsonify({'success': False, 'error': 'At least one platform must be selected'})
+
+        result = automation.publication_service.create_post(
+            title_internal=title_internal,
+            default_caption=default_caption,
+            platforms=platforms,
+            media_url=media_url,
+            scheduled_time=scheduled_time,
+            platform_overrides=platform_overrides
+        )
+        return jsonify(result)
+    except Exception as e:
+        logger.exception("Failed to create social post")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/social/posts/<int:post_id>', methods=['GET'])
+def get_social_post_detail(post_id):
+    """Get detailed view of a post with all publications"""
+    if not automation.publication_service:
+        return jsonify({'success': False, 'error': 'Publication service not configured'})
+
+    try:
+        result = automation.publication_service.get_post_detail(post_id)
+        return jsonify(result)
+    except Exception as e:
+        logger.exception(f"Failed to get social post {post_id}")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/social/posts/<int:post_id>', methods=['DELETE'])
+def delete_social_post(post_id):
+    """Delete a social post and all its publications"""
+    if not automation.publication_service:
+        return jsonify({'success': False, 'error': 'Publication service not configured'})
+
+    try:
+        result = automation.publication_service.delete_post(post_id)
+        return jsonify(result)
+    except Exception as e:
+        logger.exception(f"Failed to delete social post {post_id}")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/social/posts/<int:post_id>/validate', methods=['GET'])
+def validate_social_post(post_id):
+    """Validate all publications for a post"""
+    if not automation.publication_service:
+        return jsonify({'success': False, 'error': 'Publication service not configured'})
+
+    try:
+        result = automation.publication_service.validate_post(post_id)
+        return jsonify(result)
+    except Exception as e:
+        logger.exception(f"Failed to validate social post {post_id}")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/social/posts/<int:post_id>/schedule', methods=['POST'])
+def schedule_social_post(post_id):
+    """Schedule all publications for a post to Metricool"""
+    if not automation.publication_service:
+        return jsonify({'success': False, 'error': 'Publication service not configured'})
+
+    try:
+        data = request.get_json() or {}
+        scheduled_time = data.get('scheduled_time')
+
+        result = automation.publication_service.schedule_post(post_id, scheduled_time=scheduled_time)
+        return jsonify(result)
+    except Exception as e:
+        logger.exception(f"Failed to schedule social post {post_id}")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/social/publications/<int:pub_id>', methods=['PATCH'])
+def update_social_publication(pub_id):
+    """Update a single publication (caption, title, etc.)"""
+    if not automation.publication_service:
+        return jsonify({'success': False, 'error': 'Publication service not configured'})
+
+    try:
+        data = request.get_json()
+
+        result = automation.publication_service.update_publication(pub_id, **data)
+        return jsonify(result)
+    except Exception as e:
+        logger.exception(f"Failed to update publication {pub_id}")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/social/publications/<int:pub_id>/schedule', methods=['POST'])
+def schedule_single_publication(pub_id):
+    """Schedule a single publication"""
+    if not automation.publication_service:
+        return jsonify({'success': False, 'error': 'Publication service not configured'})
+
+    try:
+        data = request.get_json() or {}
+        scheduled_time = data.get('scheduled_time')
+
+        result = automation.publication_service.schedule_publication(pub_id, scheduled_time=scheduled_time)
+        return jsonify(result)
+    except Exception as e:
+        logger.exception(f"Failed to schedule publication {pub_id}")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/social/publications/<int:pub_id>/cancel', methods=['POST'])
+def cancel_publication(pub_id):
+    """Cancel a scheduled publication"""
+    if not automation.publication_service:
+        return jsonify({'success': False, 'error': 'Publication service not configured'})
+
+    try:
+        result = automation.publication_service.cancel_publication(pub_id)
+        return jsonify(result)
+    except Exception as e:
+        logger.exception(f"Failed to cancel publication {pub_id}")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/social/publications/<int:pub_id>/retry', methods=['POST'])
+def retry_publication(pub_id):
+    """Retry a failed publication"""
+    if not automation.publication_service:
+        return jsonify({'success': False, 'error': 'Publication service not configured'})
+
+    try:
+        result = automation.publication_service.retry_publication(pub_id)
+        return jsonify(result)
+    except Exception as e:
+        logger.exception(f"Failed to retry publication {pub_id}")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/social/assets', methods=['POST'])
+def upload_social_asset():
+    """Upload/register a media asset"""
+    if not automation.publication_service:
+        return jsonify({'success': False, 'error': 'Publication service not configured'})
+
+    try:
+        data = request.get_json()
+        media_url = data.get('media_url')
+
+        if not media_url:
+            return jsonify({'success': False, 'error': 'media_url is required'})
+
+        result = automation.publication_service.register_asset(media_url)
+        return jsonify(result)
+    except Exception as e:
+        logger.exception("Failed to upload social asset")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/social/platforms', methods=['GET'])
+def get_available_platforms():
+    """Get available platforms and their constraints"""
+    if not automation.publication_service:
+        return jsonify({'success': False, 'error': 'Publication service not configured'})
+
+    try:
+        result = automation.publication_service.get_platforms()
+        return jsonify(result)
+    except Exception as e:
+        logger.exception("Failed to get available platforms")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/social/sync-status', methods=['POST'])
+def sync_publication_statuses():
+    """Trigger status sync for all scheduled publications"""
+    if not automation.publication_service:
+        return jsonify({'success': False, 'error': 'Publication service not configured'})
+
+    try:
+        result = automation.publication_service.sync_statuses()
+        return jsonify(result)
+    except Exception as e:
+        logger.exception("Failed to sync publication statuses")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/social')
+def social_composer():
+    """Social media composer page"""
+    return render_template('social_composer.html')
+
+
+# =====================
+# DAILY POSTING SCHEDULE
+# =====================
+
+@app.route('/api/schedule/config', methods=['GET'])
+def get_schedule_config():
+    """Get daily posting schedule configuration"""
+    try:
+        config = automation.config.get('linkedin', {})
+        scheduling = automation.config.get('scheduling', {})
+
+        return jsonify({
+            'success': True,
+            'config': {
+                'post_days': config.get('post_days', ['Tuesday', 'Thursday']),
+                'post_time': config.get('post_time', '09:00'),
+                'post_frequency': config.get('post_frequency', 'twice_weekly'),
+                'timezone': scheduling.get('timezone', 'Europe/Berlin'),
+                'auto_post': scheduling.get('run_immediately_on_start', False),
+                'max_posts_per_day': automation.config.get('safety', {}).get('max_posts_per_day', 2)
+            }
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/schedule/config', methods=['POST'])
+def save_schedule_config():
+    """Save daily posting schedule configuration"""
+    try:
+        data = request.get_json()
+
+        # Update config
+        if 'linkedin' not in automation.config:
+            automation.config['linkedin'] = {}
+        if 'scheduling' not in automation.config:
+            automation.config['scheduling'] = {}
+        if 'safety' not in automation.config:
+            automation.config['safety'] = {}
+
+        automation.config['linkedin']['post_days'] = data.get('post_days', ['Tuesday', 'Thursday'])
+        automation.config['linkedin']['post_time'] = data.get('post_time', '09:00')
+        automation.config['linkedin']['post_frequency'] = data.get('post_frequency', 'twice_weekly')
+        automation.config['scheduling']['timezone'] = data.get('timezone', 'Europe/Berlin')
+        automation.config['scheduling']['run_immediately_on_start'] = data.get('auto_post', False)
+        automation.config['safety']['max_posts_per_day'] = data.get('max_posts_per_day', 2)
+
+        # Save to config file
+        with open('config_free.yaml', 'w') as f:
+            yaml.dump(automation.config, f, default_flow_style=False)
+
+        return jsonify({'success': True, 'message': 'Schedule configuration saved'})
+
+    except Exception as e:
+        logger.exception("Failed to save schedule config")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/schedule/queue', methods=['GET'])
+def get_posting_queue():
+    """Get content queue for daily posting"""
+    try:
+        # Get pending scheduled posts from database
+        scheduled = automation.database.get_scheduled_posts() if automation.database else []
+
+        # Get top content items ready to post
+        content = automation.get_all_content()[:10] if hasattr(automation, 'get_all_content') else []
+
+        return jsonify({
+            'success': True,
+            'scheduled': scheduled,
+            'queue': content,
+            'next_post_time': automation.config.get('linkedin', {}).get('post_time', '09:00'),
+            'next_post_days': automation.config.get('linkedin', {}).get('post_days', ['Tuesday', 'Thursday'])
+        })
+
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+# ==================== TASK API ROUTES ====================
+
+@app.route('/api/tasks', methods=['GET'])
+def get_tasks():
+    """Get all tasks, optionally filtered by status"""
+    try:
+        status = request.args.get('status')
+        limit = int(request.args.get('limit', 100))
+        tasks = automation.database.get_tasks(status=status, limit=limit)
+        return jsonify({'success': True, 'tasks': tasks})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/tasks', methods=['POST'])
+def create_task():
+    """Create a new task, optionally using LLM parsing"""
+    try:
+        data = request.json
+        use_llm = data.get('use_llm', False)
+        message = data.get('message', '')
+
+        if use_llm and message and automation.task_parser:
+            # Use LLM to parse free-form text
+            result = automation.task_parser.parse_task(message, source='api')
+            if not result['success']:
+                return jsonify(result)
+            task_data = result['task']
+        else:
+            # Direct task creation
+            task_data = {
+                'title': data.get('title', 'Untitled Task'),
+                'description': data.get('description'),
+                'priority': data.get('priority', 'medium'),
+                'due_date': data.get('due_date'),
+                'assignee': data.get('assignee'),
+                'tags': data.get('tags', []),
+                'source': data.get('source', 'api')
+            }
+
+        task = automation.database.create_task(**task_data)
+
+        # Sync to Focalboard if configured
+        if automation.focalboard_client and automation.focalboard_client.is_configured():
+            fb_result = automation.focalboard_client.sync_task_to_focalboard(task)
+            if fb_result.get('success') and fb_result.get('card_id'):
+                automation.database.update_task(task['id'], focalboard_card_id=fb_result['card_id'])
+                task['focalboard_card_id'] = fb_result['card_id']
+
+        return jsonify({'success': True, 'task': task})
+    except Exception as e:
+        logger.exception("Failed to create task")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/tasks/<int:task_id>', methods=['GET'])
+def get_task(task_id):
+    """Get a specific task"""
+    try:
+        task = automation.database.get_task(task_id)
+        if task:
+            return jsonify({'success': True, 'task': task})
+        return jsonify({'success': False, 'error': 'Task not found'}), 404
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/tasks/<int:task_id>', methods=['PATCH'])
+def update_task(task_id):
+    """Update a task"""
+    try:
+        data = request.json
+        task = automation.database.update_task(task_id, **data)
+
+        if task:
+            # Sync to Focalboard if linked
+            if task.get('focalboard_card_id') and automation.focalboard_client:
+                automation.focalboard_client.sync_task_to_focalboard(task)
+
+            return jsonify({'success': True, 'task': task})
+        return jsonify({'success': False, 'error': 'Task not found'}), 404
+    except Exception as e:
+        logger.exception("Failed to update task")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/tasks/<int:task_id>', methods=['DELETE'])
+def delete_task(task_id):
+    """Delete a task"""
+    try:
+        deleted = automation.database.delete_task(task_id)
+        return jsonify({'success': deleted})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+# ==================== FEATURE LOGGING API ROUTES ====================
+
+@app.route('/api/features/log', methods=['POST'])
+def log_feature_route():
+    """Log a feature implementation"""
+    try:
+        data = request.json
+        result = automation.feature_logger.log_feature(
+            feature_name=data.get('name'),
+            description=data.get('description'),
+            category=data.get('category', 'general'),
+            files_modified=data.get('files_modified'),
+            notes=data.get('notes')
+        )
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/features/today', methods=['GET'])
+def get_features_today():
+    """Get today's feature log"""
+    try:
+        log = automation.feature_logger.get_daily_log()
+        return jsonify({'success': True, **log})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/features/review', methods=['GET'])
+def get_features_review():
+    """Get features for review (2 days ago by default)"""
+    try:
+        days_ago = int(request.args.get('days_ago', 2))
+        log = automation.feature_logger.get_review_items(days_ago)
+        return jsonify({'success': True, **log})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/features/summary', methods=['GET'])
+def get_features_summary():
+    """Get feature summary"""
+    try:
+        summary = automation.feature_logger.generate_summary()
+        return jsonify({'success': True, 'summary': summary})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/features/weekly', methods=['GET'])
+def get_features_weekly():
+    """Get weekly feature summary"""
+    try:
+        summary = automation.feature_logger.get_weekly_summary()
+        return jsonify({'success': True, 'summary': summary})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+# ==================== RSS RATING API ROUTES ====================
+
+@app.route('/api/rss/rate', methods=['POST'])
+def rate_rss_entry():
+    """Rate an RSS entry (for preference learning)"""
+    try:
+        data = request.json
+        rating = 1 if data.get('positive', True) else -1
+
+        result = automation.database.add_rss_rating(
+            entry_id=data.get('entry_id'),
+            rating=rating,
+            entry_title=data.get('entry_title'),
+            entry_source=data.get('entry_source'),
+            entry_category=data.get('entry_category'),
+            user_id=data.get('user_id'),
+            slack_reaction=data.get('slack_reaction')
+        )
+        return jsonify({'success': True, 'rating': result})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/rss/preferences', methods=['GET'])
+def get_rss_preferences():
+    """Get RSS preferences"""
+    try:
+        preferences = automation.database.get_all_rss_preferences()
+        return jsonify({'success': True, 'preferences': preferences})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/rss/ratings', methods=['GET'])
+def get_rss_ratings():
+    """Get recent RSS ratings"""
+    try:
+        limit = int(request.args.get('limit', 100))
+        ratings = automation.database.get_rss_ratings(limit=limit)
+        return jsonify({'success': True, 'ratings': ratings})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+# ==================== SLACK API ROUTES ====================
+
+@app.route('/api/slack/status', methods=['GET'])
+def slack_status():
+    """Get Slack connection status"""
+    try:
+        if not automation.slack_client:
+            return jsonify({
+                'success': True,
+                'configured': False,
+                'message': 'Slack not configured'
+            })
+
+        result = automation.slack_client.test_connection()
+        return jsonify({
+            'success': True,
+            'configured': automation.slack_client.is_configured(),
+            **result
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/slack/events', methods=['POST'])
+def slack_events():
+    """Handle Slack Events API (webhook mode)"""
+    try:
+        data = request.json
+
+        # Handle URL verification challenge (required for setup)
+        if data.get('type') == 'url_verification':
+            return jsonify({'challenge': data.get('challenge')})
+
+        # Handle event callbacks
+        if data.get('type') == 'event_callback':
+            event = data.get('event', {})
+            event_type = event.get('type')
+
+            # Handle messages
+            if event_type == 'message' and not event.get('subtype'):
+                text = event.get('text', '')
+                user = event.get('user')
+                channel = event.get('channel')
+
+                if text and user:
+                    # Process through command handler
+                    result = automation._handle_slack_command(
+                        text=text,
+                        user_id=user,
+                        channel_id=channel
+                    )
+
+                    # Send response if successful
+                    if result.get('success') and automation.slack_client and automation.slack_client.client:
+                        try:
+                            if result.get('blocks'):
+                                automation.slack_client.client.chat_postMessage(
+                                    channel=channel,
+                                    blocks=result['blocks'],
+                                    text=result.get('message', 'Done')
+                                )
+                            elif result.get('message'):
+                                automation.slack_client.client.chat_postMessage(
+                                    channel=channel,
+                                    text=result['message']
+                                )
+                        except Exception as e:
+                            logger.warning(f"Could not send Slack response: {e}")
+
+            # Handle app mentions
+            elif event_type == 'app_mention':
+                text = event.get('text', '')
+                user = event.get('user')
+                channel = event.get('channel')
+
+                # Remove the mention from text
+                import re
+                text = re.sub(r'<@[A-Z0-9]+>', '', text).strip()
+
+                if text:
+                    result = automation._handle_slack_command(
+                        text=text,
+                        user_id=user,
+                        channel_id=channel
+                    )
+
+                    if automation.slack_client and automation.slack_client.client:
+                        try:
+                            if result.get('blocks'):
+                                automation.slack_client.client.chat_postMessage(
+                                    channel=channel,
+                                    blocks=result['blocks'],
+                                    text=result.get('message', 'Done')
+                                )
+                            else:
+                                automation.slack_client.client.chat_postMessage(
+                                    channel=channel,
+                                    text=result.get('message', "Hi! How can I help?")
+                                )
+                        except Exception as e:
+                            logger.warning(f"Could not send Slack response: {e}")
+
+        return jsonify({'ok': True})
+
+    except Exception as e:
+        logger.exception("Slack event error")
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/slack/commands', methods=['POST'])
+def slack_commands():
+    """Handle Slack slash commands (webhook mode)"""
+    try:
+        from modules.slack_command_parser import SlackCommandParser
+        from modules.slack_action_router import SlackActionRouter
+
+        # Get form data from Slack
+        command = request.form.get('command', '')
+        text = request.form.get('text', '')
+        user_id = request.form.get('user_id')
+        channel_id = request.form.get('channel_id')
+
+        parser = SlackCommandParser()
+        router = SlackActionRouter(db_path=os.path.join('data', 'bryzant.db'))
+
+        # Map slash commands to intents
+        if command == '/todo':
+            parsed = parser.parse_command(f"Add task: {text}" if text else "Show tasks")
+            if text:
+                parsed['intent'] = 'task'
+                parsed['action'] = 'create'
+        elif command == '/status':
+            parsed = {'intent': 'status', 'action': 'queue', 'parameters': {}}
+        elif command == '/rss':
+            if text.startswith('add '):
+                parsed = {'intent': 'rss', 'action': 'add', 'parameters': {'url': text[4:].strip()}}
+            elif text.startswith('top'):
+                parsed = {'intent': 'rss', 'action': 'top', 'parameters': {'count': 5}}
+            else:
+                parsed = {'intent': 'rss', 'action': 'list', 'parameters': {}}
+        elif command == '/schedule':
+            if text:
+                parsed = parser.parse_command(f"Schedule: {text}")
+                parsed['intent'] = 'schedule'
+            else:
+                parsed = {'intent': 'schedule', 'action': 'list', 'parameters': {}}
+        elif command == '/analytics':
+            days = int(text) if text.isdigit() else 7
+            parsed = {'intent': 'analytics', 'action': 'summary', 'parameters': {'days': days}}
+        elif command == '/help':
+            parsed = {'intent': 'help', 'action': 'general', 'parameters': {}}
+        else:
+            parsed = parser.parse_command(text)
+
+        result = router.route(parsed)
+
+        return jsonify({
+            'response_type': 'in_channel' if result.get('success') else 'ephemeral',
+            'blocks': result.get('blocks', []),
+            'text': result.get('message', 'Done')
+        })
+
+    except Exception as e:
+        logger.exception("Slack command error")
+        return jsonify({'response_type': 'ephemeral', 'text': f'Error: {str(e)}'})
+
+
+@app.route('/slack/interactions', methods=['POST'])
+def slack_interactions():
+    """Handle Slack interactive components (buttons, etc.)"""
+    try:
+        payload = json.loads(request.form.get('payload', '{}'))
+        action_type = payload.get('type')
+
+        if action_type == 'block_actions':
+            actions = payload.get('actions', [])
+            user = payload.get('user', {}).get('id')
+            channel = payload.get('channel', {}).get('id')
+
+            for action in actions:
+                action_id = action.get('action_id', '')
+
+                # Handle task completion buttons
+                if action_id.startswith('complete_task_'):
+                    task_id = action_id.replace('complete_task_', '')
+                    from modules.slack_action_router import SlackActionRouter
+                    router = SlackActionRouter(db_path=os.path.join('data', 'bryzant.db'))
+                    result = router.route({
+                        'intent': 'task',
+                        'action': 'complete',
+                        'parameters': {'task_id': task_id}
+                    })
+                    return jsonify({'text': result.get('message', 'Done')})
+
+                # Handle RSS rating buttons
+                elif action_id.startswith('rss_like_') or action_id.startswith('rss_dislike_'):
+                    rating = 1 if 'like' in action_id else -1
+                    entry_id = action_id.split('_')[-1]
+                    # Could add RSS rating logic here
+                    return jsonify({'text': f'Rating recorded: {"Liked" if rating > 0 else "Disliked"}'})
+
+        return jsonify({'ok': True})
+
+    except Exception as e:
+        logger.exception("Slack interaction error")
+        return jsonify({'error': str(e)}), 500
+
+
+# ==================== FOCALBOARD API ROUTES ====================
+
+@app.route('/api/focalboard/status', methods=['GET'])
+def focalboard_status():
+    """Get Focalboard connection status"""
+    try:
+        if not automation.focalboard_client:
+            return jsonify({
+                'success': True,
+                'configured': False,
+                'message': 'Focalboard not configured'
+            })
+
+        result = automation.focalboard_client.test_connection()
+        return jsonify({
+            'success': True,
+            'configured': automation.focalboard_client.is_configured(),
+            **result
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/focalboard/boards', methods=['GET'])
+def get_focalboard_boards():
+    """Get available Focalboard boards"""
+    try:
+        if not automation.focalboard_client:
+            return jsonify({'success': False, 'error': 'Focalboard not configured'})
+
+        boards = automation.focalboard_client.get_boards()
+        return jsonify({'success': True, 'boards': boards})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/focalboard/sync', methods=['POST'])
+def sync_focalboard():
+    """Force sync with Focalboard"""
+    try:
+        if not automation.focalboard_client:
+            return jsonify({'success': False, 'error': 'Focalboard not configured'})
+
+        # Get all tasks without Focalboard IDs and sync them
+        tasks = automation.database.get_tasks()
+        synced = 0
+
+        for task in tasks:
+            if not task.get('focalboard_card_id'):
+                result = automation.focalboard_client.sync_task_to_focalboard(task)
+                if result.get('success') and result.get('card_id'):
+                    automation.database.update_task(task['id'], focalboard_card_id=result['card_id'])
+                    synced += 1
+
+        return jsonify({'success': True, 'synced': synced})
+    except Exception as e:
+        logger.exception("Focalboard sync error")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/focalboard/poll', methods=['POST'])
+def poll_focalboard():
+    """Poll Focalboard for changes"""
+    try:
+        if not automation.focalboard_client:
+            return jsonify({'success': False, 'error': 'Focalboard not configured'})
+
+        changed = automation.focalboard_client.poll_for_changes()
+
+        # Update local tasks with changes from Focalboard
+        updated = 0
+        for card_data in changed:
+            card_id = card_data.get('focalboard_card_id')
+            if card_id:
+                task = automation.database.get_task_by_focalboard_id(card_id)
+                if task:
+                    automation.database.update_task(
+                        task['id'],
+                        status=card_data.get('status', task['status']),
+                        title=card_data.get('title', task['title'])
+                    )
+                    updated += 1
+
+        return jsonify({'success': True, 'changed': len(changed), 'updated': updated})
+    except Exception as e:
+        logger.exception("Focalboard poll error")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+# ==================== TASK REMINDERS API ====================
+
+@app.route('/api/reminders/digest', methods=['POST'])
+def send_reminder_digest():
+    """Send morning task digest to Slack"""
+    try:
+        from modules.task_reminders import TaskReminders
+        reminders = TaskReminders()
+        result = reminders.send_morning_digest()
+        return jsonify(result)
+    except Exception as e:
+        logger.error(f"Error sending digest: {e}")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/reminders/task/<int:task_id>', methods=['POST'])
+def send_task_reminder(task_id):
+    """Send reminder for a specific task"""
+    try:
+        from modules.task_reminders import TaskReminders
+        reminders = TaskReminders()
+        result = reminders.send_task_reminder(task_id)
+        return jsonify(result)
+    except Exception as e:
+        logger.error(f"Error sending reminder: {e}")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/reminders/check', methods=['POST'])
+def check_reminders():
+    """Check and send reminders for all due tasks"""
+    try:
+        from modules.task_reminders import TaskReminders
+        reminders = TaskReminders()
+        result = reminders.check_and_send_reminders()
+        return jsonify(result)
+    except Exception as e:
+        logger.error(f"Error checking reminders: {e}")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+@app.route('/api/reminders/upcoming', methods=['GET'])
+def get_upcoming_reminders():
+    """Get upcoming tasks for reminder preview"""
+    try:
+        from modules.task_reminders import TaskReminders
+        reminders = TaskReminders()
+        days = int(request.args.get('days', 7))
+        return jsonify({
+            'success': True,
+            'today': reminders.get_tasks_due_today(),
+            'overdue': reminders.get_overdue_tasks(),
+            'upcoming': reminders.get_upcoming_tasks(days=days)
+        })
+    except Exception as e:
+        logger.error(f"Error getting upcoming: {e}")
+        return jsonify({'success': False, 'error': str(e)})
+
+
+# ==================== TASKS UI ROUTE ====================
+
+@app.route('/tasks')
+def tasks_page():
+    """Tasks management page"""
+    return render_template('tasks.html')
+
+
+# ==================== SOCIAL COMPOSER UI ROUTE ====================
+
+@app.route('/social-composer')
+def social_composer_page():
+    """Social media composer page for multi-platform posting"""
+    return render_template('social_composer.html')
 
 
 if __name__ == '__main__':

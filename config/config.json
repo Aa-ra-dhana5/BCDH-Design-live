@@ -1,0 +1,12 @@
+{
+  "rss": {
+    "feeds": [
+      {
+        "url": "https://techcrunch.com/feed/",
+        "name": "TechCrunch",
+        "enabled": true,
+        "added_at": "2026-02-02T18:33:13.118068"
+      }
+    ]
+  }
+}
