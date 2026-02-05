@@ -792,6 +792,26 @@ select {
     overflow-y: visible;
 }
 
+.original-content img {
+    max-width: 100%;
+    height: auto;
+    margin: 12px 0;
+    display: block;
+    border-radius: 4px;
+}
+
+.original-content p {
+    margin: 8px 0;
+}
+
+.original-content p:empty {
+    display: none;
+}
+
+.original-content br + br {
+    display: none;
+}
+
 .linkedin-preview {
     background: var(--bg-elevated);
     border: 1px solid var(--line-light);

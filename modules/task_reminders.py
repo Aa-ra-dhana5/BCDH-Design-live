@@ -11,11 +11,12 @@ Features:
 
 import logging
 import os
-import sqlite3
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional
 
 logger = logging.getLogger(__name__)
+
+from modules.database import Database
 
 # Check if slack_sdk is available
 try:
@@ -43,7 +44,9 @@ class TaskReminders:
             slack_token: Slack Bot Token
             default_channel: Default channel for notifications
         """
-        self.db_path = db_path or os.path.join('data', 'bryzant.db')
+        self.db_path = db_path or 'env:DATABASE_URL'
+        self.db = Database(self.db_path)
+        self.db.initialize()
         self.slack_token = slack_token or os.getenv('SLACK_BOT_TOKEN')
         self.default_channel = default_channel or os.getenv('SLACK_TASK_CHANNEL', 'general')
 
@@ -54,11 +57,12 @@ class TaskReminders:
         else:
             logger.warning("Slack not available for task reminders")
 
-    def _get_db_connection(self) -> sqlite3.Connection:
+    def _is_postgres(self) -> bool:
+        return getattr(self.db, "backend", "") == "postgres"
+
+    def _get_db_connection(self):
         """Get database connection"""
-        conn = sqlite3.connect(self.db_path)
-        conn.row_factory = sqlite3.Row
-        return conn
+        return self.db.connection
 
     def get_tasks_due_today(self) -> List[Dict]:
         """Get all tasks due today"""
@@ -69,13 +73,17 @@ class TaskReminders:
 
         cursor.execute('''
             SELECT * FROM tasks
+            WHERE due_date = %s AND status NOT IN ('completed', 'cancelled')
+            ORDER BY
+                CASE priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END
+        ''' if self._is_postgres() else '''
+            SELECT * FROM tasks
             WHERE due_date = ? AND status NOT IN ('completed', 'cancelled')
             ORDER BY
                 CASE priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END
         ''', (today,))
 
         tasks = [dict(row) for row in cursor.fetchall()]
-        conn.close()
         return tasks
 
     def get_overdue_tasks(self) -> List[Dict]:
@@ -87,13 +95,17 @@ class TaskReminders:
 
         cursor.execute('''
             SELECT * FROM tasks
+            WHERE due_date < %s AND status NOT IN ('completed', 'cancelled')
+            ORDER BY due_date ASC,
+                CASE priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END
+        ''' if self._is_postgres() else '''
+            SELECT * FROM tasks
             WHERE due_date < ? AND status NOT IN ('completed', 'cancelled')
             ORDER BY due_date ASC,
                 CASE priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END
         ''', (today,))
 
         tasks = [dict(row) for row in cursor.fetchall()]
-        conn.close()
         return tasks
 
     def get_upcoming_tasks(self, days: int = 7) -> List[Dict]:
@@ -106,13 +118,17 @@ class TaskReminders:
 
         cursor.execute('''
             SELECT * FROM tasks
+            WHERE due_date > %s AND due_date <= %s AND status NOT IN ('completed', 'cancelled')
+            ORDER BY due_date ASC,
+                CASE priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END
+        ''' if self._is_postgres() else '''
+            SELECT * FROM tasks
             WHERE due_date > ? AND due_date <= ? AND status NOT IN ('completed', 'cancelled')
             ORDER BY due_date ASC,
                 CASE priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END
         ''', (today, future))
 
         tasks = [dict(row) for row in cursor.fetchall()]
-        conn.close()
         return tasks
 
     def _find_channel(self, channel_name: str = None) -> Optional[str]:
@@ -279,9 +295,11 @@ class TaskReminders:
         # Get the task
         conn = self._get_db_connection()
         cursor = conn.cursor()
-        cursor.execute('SELECT * FROM tasks WHERE id = ?', (task_id,))
+        cursor.execute(
+            'SELECT * FROM tasks WHERE id = %s' if self._is_postgres() else 'SELECT * FROM tasks WHERE id = ?',
+            (task_id,)
+        )
         row = cursor.fetchone()
-        conn.close()
 
         if not row:
             return {'success': False, 'error': 'Task not found'}

@@ -20,13 +20,15 @@ class ApifyClient:
 
     # Popular actors for different use cases
     ACTORS = {
-        'website_crawler': 'apify/website-content-crawler',
-        'web_scraper': 'apify/web-scraper',
-        'cheerio_scraper': 'apify/cheerio-scraper',
-        'article_extractor': 'lukaskrivka/article-extractor-smart',
-        'news_crawler': 'xtech/news-source-crawler',
-        'rss_generator': 'constant_quadruped/website-to-rss',
-        'rss_aggregator': 'eloquent_mountain/rss-feed-aggregator',
+        # NOTE: Apify API expects actor identifiers to be a single URL path segment.
+        # The most reliable form is "username~actor-name" (not "username/actor-name").
+        'website_crawler': 'apify~website-content-crawler',
+        'web_scraper': 'apify~web-scraper',
+        'cheerio_scraper': 'apify~cheerio-scraper',
+        'article_extractor': 'lukaskrivka~article-extractor-smart',
+        'news_crawler': 'xtech~news-source-crawler',
+        'rss_generator': 'constant_quadruped~website-to-rss',
+        'rss_aggregator': 'eloquent_mountain~rss-feed-aggregator',
     }
 
     def __init__(self, api_token: str = None):
@@ -41,6 +43,28 @@ class ApifyClient:
     def is_configured(self) -> bool:
         """Check if Apify is configured"""
         return bool(self.api_token)
+
+    @staticmethod
+    def _normalize_actor_id(actor_id: str) -> str:
+        """
+        Normalize a human-friendly actor reference into a valid Apify API actor identifier.
+
+        Apify Console commonly displays actors as "username/actor-name", but the REST API path
+        segment must not contain "/" or it will be interpreted as multiple path parts.
+        The documented API-friendly format is "username~actor-name".
+        """
+        if not actor_id:
+            return actor_id
+
+        # If user passes console-style "username/actor-name", convert to API style.
+        if "/" in actor_id and "~" not in actor_id:
+            parts = [p for p in actor_id.split("/") if p]
+            if len(parts) == 2:
+                return f"{parts[0]}~{parts[1]}"
+            # Fallback: best-effort replace remaining slashes.
+            return actor_id.replace("/", "~")
+
+        return actor_id
 
     def _make_request(self, method: str, endpoint: str, json_data: dict = None, params: dict = None, timeout: int = 60) -> Dict:
         """Make authenticated request to Apify API"""
@@ -60,12 +84,26 @@ class ApifyClient:
                 return {'success': False, 'error': f'Unsupported method: {method}'}
 
             if response.status_code in [200, 201]:
+                # Some endpoints return a list (dataset items) while others return {"data": {...}}
                 return {'success': True, 'data': response.json()}
             elif response.status_code == 408:
                 return {'success': False, 'error': 'Request timeout - task took too long', 'status_code': 408}
             else:
+                # Try to extract a readable error message from Apify JSON errors.
+                err_text = response.text
+                try:
+                    err_json = response.json()
+                    if isinstance(err_json, dict):
+                        err_obj = err_json.get("error")
+                        if isinstance(err_obj, dict):
+                            err_text = err_obj.get("message") or err_obj.get("type") or err_text
+                        elif err_obj:
+                            err_text = str(err_obj)
+                except Exception:
+                    pass
+
                 logger.error(f"Apify API error: {response.status_code} - {response.text}")
-                return {'success': False, 'error': response.text, 'status_code': response.status_code}
+                return {'success': False, 'error': err_text, 'status_code': response.status_code}
 
         except requests.exceptions.Timeout:
             return {'success': False, 'error': 'Request timeout'}
@@ -101,7 +139,7 @@ class ApifyClient:
             Dict with run_id for tracking
         """
         # Convert friendly name to actor ID if needed
-        actor_id = self.ACTORS.get(actor_id, actor_id)
+        actor_id = self._normalize_actor_id(self.ACTORS.get(actor_id, actor_id))
 
         result = self._make_request(
             'POST',
@@ -134,7 +172,7 @@ class ApifyClient:
         Returns:
             Dict with results array
         """
-        actor_id = self.ACTORS.get(actor_id, actor_id)
+        actor_id = self._normalize_actor_id(self.ACTORS.get(actor_id, actor_id))
 
         result = self._make_request(
             'POST',
@@ -149,7 +187,7 @@ class ApifyClient:
 
     def get_run_status(self, actor_id: str, run_id: str) -> Dict:
         """Check status of an actor run"""
-        actor_id = self.ACTORS.get(actor_id, actor_id)
+        actor_id = self._normalize_actor_id(self.ACTORS.get(actor_id, actor_id))
 
         result = self._make_request('GET', f'/acts/{actor_id}/runs/{run_id}')
         if result['success']:

@@ -50,14 +50,24 @@ class RSSClient:
                 if pub_date and pub_date < cutoff_date:
                     continue
                 
-                # Extract content
+                # Extract content - prioritize full content over summaries
                 content = ""
-                if hasattr(entry, 'summary'):
-                    content = entry.summary
-                elif hasattr(entry, 'description'):
-                    content = entry.description
-                elif hasattr(entry, 'content'):
-                    content = entry.content[0].value if entry.content else ""
+                # Try content field first (often contains full article HTML)
+                if hasattr(entry, 'content') and entry.content:
+                    # Combine all content items if multiple exist
+                    content_parts = []
+                    for content_item in entry.content:
+                        if hasattr(content_item, 'value'):
+                            content_parts.append(content_item.value)
+                    if content_parts:
+                        content = ' '.join(content_parts)
+                
+                # Fall back to summary/description if content field is empty or too short
+                if not content or len(content.strip()) < 100:
+                    if hasattr(entry, 'summary') and entry.summary:
+                        content = entry.summary
+                    elif hasattr(entry, 'description') and entry.description:
+                        content = entry.description
                 
                 # Extract image from various sources
                 image_url = None
@@ -107,10 +117,32 @@ class RSSClient:
                             image_url = href
                             break
                 
-                # Clean HTML tags from content
+                # Clean HTML - strip all tags and convert to plain text for dashboard display
                 import re
+                from html import unescape
+                
+                # Convert block-level HTML tags to newlines before stripping
+                # This preserves paragraph structure as line breaks
+                block_tags = ['p', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 'blockquote', 'article', 'section']
+                for tag in block_tags:
+                    # Replace opening block tags with newline
+                    content = re.sub(rf'<{tag}[^>]*>', '\n', content, flags=re.IGNORECASE)
+                    # Replace closing block tags with newline
+                    content = re.sub(rf'</{tag}>', '\n', content, flags=re.IGNORECASE)
+                
+                # Convert <br> and <br/> to newlines
+                content = re.sub(r'<br\s*/?>', '\n', content, flags=re.IGNORECASE)
+                
+                # Remove all remaining HTML tags completely
                 content = re.sub(r'<[^>]+>', '', content)
-                content = content.strip()[:2000]  # Allow longer content for full display
+                
+                # Decode HTML entities (like &amp;, &lt;, &gt;, &quot;, etc.)
+                content = unescape(content)
+                
+                # Clean up excessive whitespace
+                content = re.sub(r'\n\s*\n\s*\n+', '\n\n', content)  # Max 2 consecutive newlines
+                content = re.sub(r'[ \t]+', ' ', content)  # Multiple spaces to single space
+                content = content.strip()
                 
                 entries.append({
                     'id': entry.get('id', entry.get('link', '')),

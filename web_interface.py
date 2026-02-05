@@ -96,7 +96,8 @@ class AutomationManager:
     def setup_components(self):
         """Initialize all components"""
         try:
-            self.database = Database('./data/content.db')
+            db_path = (self.config.get('storage', {}) or {}).get('database_path', 'env:DATABASE_URL')
+            self.database = Database(db_path)
             self.database.initialize()
             
             if self.config['content_sources'].get('use_rss'):
@@ -322,9 +323,8 @@ class AutomationManager:
                 try:
                     shorts_config = self.config.get('shorts', {})
 
-                    # Use separate database for shorts to avoid conflicts
-                    self.shorts_db = Database('./data/bryzant_shorts.db')
-                    self.shorts_db.initialize()
+                    # Use the same database for everything (content + tasks + shorts)
+                    self.shorts_db = self.database
 
                     # Initialize mood calendar if empty
                     if not self.shorts_db.get_all_mood_calendar():
@@ -405,7 +405,8 @@ class AutomationManager:
                 assignee=task_data.get('assignee'),
                 tags=task_data.get('tags', []),
                 source=source,
-                slack_channel_id=slack_channel_id
+                slack_channel_id=slack_channel_id,
+                status=task_data.get('status', 'pending')
             )
 
             return {'success': True, 'task': task}
@@ -443,7 +444,7 @@ class AutomationManager:
 
             # Initialize router with database
             router = SlackActionRouter(
-                db_path=os.path.join('data', 'bryzant.db'),
+                db_path=os.getenv('DATABASE_URL') or 'env:DATABASE_URL',
                 task_parser=self.task_parser,
                 content_processor=self.content_processor,
                 rss_client=getattr(self, 'rss_client', None)
@@ -4138,7 +4139,12 @@ def create_task():
                 'source': data.get('source', 'api')
             }
 
-        task = automation.database.create_task(**task_data)
+        # Filter to only include fields accepted by create_task
+        accepted_fields = ['title', 'description', 'priority', 'due_date', 'assignee', 
+                          'tags', 'source', 'slack_message_ts', 'slack_channel_id', 'status']
+        filtered_task_data = {k: v for k, v in task_data.items() if k in accepted_fields}
+
+        task = automation.database.create_task(**filtered_task_data)
 
         # Sync to Focalboard if configured
         if automation.focalboard_client and automation.focalboard_client.is_configured():
@@ -4421,7 +4427,7 @@ def slack_commands():
         channel_id = request.form.get('channel_id')
 
         parser = SlackCommandParser()
-        router = SlackActionRouter(db_path=os.path.join('data', 'bryzant.db'))
+        router = SlackActionRouter(db_path=os.getenv('DATABASE_URL') or 'env:DATABASE_URL')
 
         # Map slash commands to intents
         if command == '/todo':
@@ -4484,7 +4490,7 @@ def slack_interactions():
                 if action_id.startswith('complete_task_'):
                     task_id = action_id.replace('complete_task_', '')
                     from modules.slack_action_router import SlackActionRouter
-                    router = SlackActionRouter(db_path=os.path.join('data', 'bryzant.db'))
+                    router = SlackActionRouter(db_path=os.getenv('DATABASE_URL') or 'env:DATABASE_URL')
                     result = router.route({
                         'intent': 'task',
                         'action': 'complete',
@@ -4682,8 +4688,15 @@ if __name__ == '__main__':
     print("="*70 + "\n")
     logger.info("Web server starting...")
 
-    # Open browser in background
-    threading.Thread(target=open_browser, daemon=True).start()
+    # Start settings (keep these in sync with app.run(...) below)
+    debug_mode = True
+    use_reloader = True
+
+    # Open browser in background (avoid duplicate tabs when Flask reloader forks)
+    # Werkzeug sets WERKZEUG_RUN_MAIN='true' in the reloader child process.
+    # NOTE: app.debug is still False here because debug=True is only applied inside app.run().
+    if (not use_reloader) or (os.environ.get('WERKZEUG_RUN_MAIN') == 'true'):
+        threading.Thread(target=open_browser, daemon=True).start()
 
     # Start Flask server (debug=True for auto-reload of templates)
-    app.run(debug=True, host='0.0.0.0', port=5050, use_reloader=True)
+    app.run(debug=debug_mode, host='0.0.0.0', port=5050, use_reloader=use_reloader)

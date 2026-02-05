@@ -379,13 +379,26 @@
 
             // Build original content
             let originalHtml = '';
-            if (item.image_url) {
-                originalHtml += `<img src="${escapeHtml(item.image_url)}" class="original-image" alt="" onerror="this.style.display='none'">`;
-            }
             if (item.title && item.title !== item.source) {
                 originalHtml += `<strong class="original-title">${escapeHtml(item.title)}</strong>`;
             }
-            originalHtml += escapeHtml(item.text).replace(/\n/g, '<br>');
+            
+            // Check if content contains HTML (images, links, etc.)
+            const hasHtml = item.text && /<[a-z][\s\S]*>/i.test(item.text);
+            
+            if (hasHtml) {
+                // Content already contains HTML (with images and links preserved)
+                // Render it directly but ensure it's safe
+                originalHtml += item.text;
+            } else {
+                // Plain text content - add image if available and convert newlines
+                if (item.image_url) {
+                    originalHtml += `<img src="${escapeHtml(item.image_url)}" class="original-image" alt="" onerror="this.style.display='none'">`;
+                }
+                // Add text content with proper line breaks
+                originalHtml += escapeHtml(item.text).replace(/\n/g, '<br>');
+            }
+            
             if (item.url) {
                 originalHtml += `<br><br><a href="${escapeHtml(item.url)}" target="_blank" class="source-link">View original</a>`;
             }

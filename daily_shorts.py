@@ -68,7 +68,7 @@ class DailyShortsRunner:
         from modules.shorts_renderer import ShortsRenderer
 
         # Database
-        db_path = self.config.get('storage', {}).get('database_path', 'data/bryzant.db')
+        db_path = self.config.get('storage', {}).get('database_path', 'env:DATABASE_URL')
         self.db = Database(db_path)
         self.db.initialize()
 

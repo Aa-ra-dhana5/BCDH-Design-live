@@ -4,24 +4,47 @@ Database Management Utility
 Tools for managing the LinkedIn Automation database
 """
 
-import sqlite3
 import sys
 import json
-from datetime import datetime
-from pathlib import Path
+import os
+from datetime import datetime, timedelta
 
 
 class DBManager:
     """Database management utilities"""
     
-    def __init__(self, db_path="data/content.db"):
-        self.db_path = db_path
-        if not Path(db_path).exists():
-            print(f"Error: Database not found at {db_path}")
+    def __init__(self, db_path="env:DATABASE_URL"):
+        self.db_path = self._resolve_db_path(db_path)
+        if not self.db_path.startswith(("postgres://", "postgresql://")):
+            print(
+                "Error: Postgres-only mode requires DATABASE_URL to start with "
+                "'postgresql://' (or 'postgres://')."
+            )
             sys.exit(1)
-        
-        self.conn = sqlite3.connect(db_path)
-        self.conn.row_factory = sqlite3.Row
+
+        import psycopg2
+        from psycopg2.extras import RealDictCursor
+
+        self.conn = psycopg2.connect(self.db_path, cursor_factory=RealDictCursor)
+
+    def _resolve_db_path(self, db_path: str) -> str:
+        if not db_path:
+            resolved = os.getenv("DATABASE_URL")
+            if not resolved:
+                print("Error: DATABASE_URL is required (Postgres-only mode).")
+                sys.exit(1)
+            return resolved
+        if isinstance(db_path, str) and db_path.startswith("env:"):
+            env_key = db_path.split("env:", 1)[1].strip()
+            resolved = os.getenv(env_key)
+            if not resolved:
+                print(f"Error: env var not set: {env_key}")
+                sys.exit(1)
+            return resolved
+        return db_path
+
+    def _is_postgres(self) -> bool:
+        return True
     
     def show_stats(self):
         """Display database statistics"""
@@ -92,6 +115,13 @@ class DBManager:
             LEFT JOIN posted_content p ON t.id = p.tweet_id
             WHERE p.id IS NULL
             ORDER BY t.trending_score DESC
+            LIMIT %s
+        """ if self._is_postgres() else """
+            SELECT t.id, t.text, t.likes, t.retweets, t.trending_score, t.created_at
+            FROM tweets t
+            LEFT JOIN posted_content p ON t.id = p.tweet_id
+            WHERE p.id IS NULL
+            ORDER BY t.trending_score DESC
             LIMIT ?
         """, (limit,))
         
@@ -139,11 +169,18 @@ class DBManager:
         cursor = self.conn.cursor()
         
         print(f"\nCleaning up data older than {days} days...")
-        
-        cursor.execute("""
-            DELETE FROM tweets
-            WHERE collected_at < datetime('now', '-' || ? || ' days')
-        """, (days,))
+
+        cutoff = datetime.utcnow() - timedelta(days=days)
+        if self._is_postgres():
+            cursor.execute("""
+                DELETE FROM tweets
+                WHERE collected_at < %s
+            """, (cutoff,))
+        else:
+            cursor.execute("""
+                DELETE FROM tweets
+                WHERE collected_at < datetime('now', '-' || ? || ' days')
+            """, (days,))
         
         deleted = cursor.rowcount
         self.conn.commit()
@@ -153,7 +190,16 @@ class DBManager:
     def vacuum(self):
         """Optimize database"""
         print("\nOptimizing database...")
-        self.conn.execute("VACUUM")
+        if self._is_postgres():
+            # Postgres VACUUM may take time; keep it simple.
+            prev_autocommit = getattr(self.conn, "autocommit", False)
+            try:
+                self.conn.autocommit = True
+                self.conn.cursor().execute("VACUUM")
+            finally:
+                self.conn.autocommit = prev_autocommit
+        else:
+            self.conn.execute("VACUUM")
         print("✓ Database optimized\n")
 
 

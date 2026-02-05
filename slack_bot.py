@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 try:
     from slack_bolt import App
     from slack_bolt.adapter.socket_mode import SocketModeHandler
-    from slack_sdk import WebClient
+
 except ImportError:
     print("ERROR: Required packages not installed.")
     print("Run: pip install slack_bolt slack_sdk")
@@ -66,7 +66,7 @@ class BryzantSlackBot:
 
         # Initialize parsers and routers
         self.command_parser = SlackCommandParser()
-        self.action_router = SlackActionRouter(db_path=os.path.join('data', 'bryzant.db'))
+        self.action_router = SlackActionRouter(db_path=os.getenv('DATABASE_URL') or 'env:DATABASE_URL')
         self.task_parser = TaskParser()
 
         # Register handlers

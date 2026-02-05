@@ -309,13 +309,38 @@ class MetricoolClient:
         result = self._make_request('GET', f'/v2/scheduler/posts/{metricool_post_id}')
         if result['success']:
             data = result.get('data', {})
+            # Metricool scheduler uses `text` for the post body. Older code paths may still
+            # reference `content`, so keep a backwards-compatible field in our response.
+            post_text = data.get('text') if data.get('text') is not None else data.get('content')
+            # Metricool API has used both `networks` (older), `platforms` (some clients),
+            # and `providers` (v2 scheduler) to describe selected platforms.
+            platforms_raw = (
+                data.get('providers')
+                or data.get('platforms')
+                or data.get('networks')
+                or []
+            )
+
+            # Normalize providers to a simple list of provider names for our callers.
+            # Some Metricool backends return providers as objects (ProviderStatus).
+            platforms = platforms_raw
+            if isinstance(platforms_raw, list) and platforms_raw and isinstance(platforms_raw[0], dict):
+                extracted = []
+                for item in platforms_raw:
+                    if not isinstance(item, dict):
+                        continue
+                    name = item.get('provider') or item.get('network') or item.get('name')
+                    if name:
+                        extracted.append(name)
+                platforms = extracted
+
             return {
                 'success': True,
                 'post_id': metricool_post_id,
                 'status': data.get('status'),  # SCHEDULED, PUBLISHED, FAILED, etc.
                 'scheduled_time': data.get('publicationDate'),
-                'platforms': data.get('networks', []),
-                'content': data.get('content'),
+                'platforms': platforms,
+                'content': post_text,
                 'platform_results': data.get('platformResults', {}),
                 'raw_data': data
             }
@@ -517,6 +542,15 @@ class MetricoolClient:
             payload['note'] = pinterest['note']
         return payload
 
+    def _format_providers(self, providers: List[str]) -> List[Dict]:
+        """
+        Format providers for Metricool v2 scheduler.
+
+        Metricool's backend expects `providers` as objects (ProviderStatus), not raw strings.
+        Sending `["instagram"]` causes a 400 deserialization error.
+        """
+        return [{'provider': p} for p in providers]
+
     def schedule_post(
         self,
         content: str,
@@ -624,14 +658,19 @@ class MetricoolClient:
         """
         # Normalize platform names
         platforms = [p.lower() for p in platforms]
+        # Metricool v2 scheduler uses "twitter" naming (not "x")
+        providers = ['twitter' if p in ('x', 'twitter') else p for p in platforms]
 
         post_data = {
             'publicationDate': {
                 'dateTime': scheduled_time.strftime('%Y-%m-%dT%H:%M:%S'),
                 'timezone': timezone
             },
-            'content': content,
-            'networks': platforms
+            # Metricool scheduler API expects the body under `text` (not `content`)
+            'text': content,
+            # Metricool v2 scheduler expects selected platforms under `providers`.
+            # Sending unknown fields (like `platforms`) can cause a 400 deserialization error.
+            'providers': self._format_providers(providers)
         }
 
         # Use pre-normalized media_id if provided, otherwise normalize URL
@@ -653,32 +692,32 @@ class MetricoolClient:
                 logger.warning(f"Failed to normalize media: {media_result.get('error')}")
 
         # Build platform-specific payloads
-        if 'instagram' in platforms:
-            post_data['instagram'] = self._build_instagram_payload(instagram, kwargs)
+        if 'instagram' in providers:
+            post_data['instagramData'] = self._build_instagram_payload(instagram, kwargs)
 
-        if 'youtube' in platforms:
-            post_data['youtube'] = self._build_youtube_payload(youtube, kwargs, content)
+        if 'youtube' in providers:
+            post_data['youtubeData'] = self._build_youtube_payload(youtube, kwargs, content)
 
-        if 'tiktok' in platforms:
-            post_data['tiktok'] = self._build_tiktok_payload(tiktok, kwargs)
+        if 'tiktok' in providers:
+            post_data['tiktokData'] = self._build_tiktok_payload(tiktok, kwargs)
 
-        if 'facebook' in platforms:
-            post_data['facebook'] = self._build_facebook_payload(facebook, kwargs)
+        if 'facebook' in providers:
+            post_data['facebookData'] = self._build_facebook_payload(facebook, kwargs)
 
-        if 'linkedin' in platforms:
+        if 'linkedin' in providers:
             linkedin_payload = self._build_linkedin_payload(linkedin)
             if linkedin_payload:
-                post_data['linkedin'] = linkedin_payload
+                post_data['linkedinData'] = linkedin_payload
 
-        if 'x' in platforms or 'twitter' in platforms:
+        if 'twitter' in providers:
             x_payload = self._build_x_payload(x)
             if x_payload:
-                post_data['x'] = x_payload
+                post_data['twitterData'] = x_payload
 
-        if 'pinterest' in platforms:
+        if 'pinterest' in providers:
             pinterest_payload = self._build_pinterest_payload(pinterest)
             if pinterest_payload:
-                post_data['pinterest'] = pinterest_payload
+                post_data['pinterestData'] = pinterest_payload
 
         result = self._make_request(
             'POST',
@@ -688,7 +727,7 @@ class MetricoolClient:
         )
 
         if result['success']:
-            logger.info(f"Scheduled post to {platforms} for {scheduled_time}")
+            logger.info(f"Scheduled post to {providers} for {scheduled_time}")
             # Extract post ID if available
             if result.get('data', {}).get('id'):
                 result['metricool_post_id'] = result['data']['id']

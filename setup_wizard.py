@@ -346,7 +346,7 @@ OPENAI_API_KEY={openai_key}
             'relevance_weight': 0.1
         },
         'storage': {
-            'database_path': './data/content.db',
+            'database_path': 'env:DATABASE_URL',
             'cache_duration_hours': 168,
             'keep_history_days': 90
         },

@@ -14,6 +14,46 @@ let selectedAIModel = 'claude';
 let claudeContent = null;
 let chatgptContent = null;
 
+// =====================
+// DOM helpers (AI preview)
+// =====================
+
+function getActiveAIVersionElement() {
+    return document.querySelector('.ai-version.active');
+}
+
+function getActiveLinkedInContentElement() {
+    const active = getActiveAIVersionElement();
+    if (active) {
+        const el = active.querySelector('.linkedin-content');
+        if (el) return el;
+    }
+    // Fallbacks (older markup / safety)
+    return (
+        document.getElementById(`linkedin-content-${selectedAIModel}`) ||
+        document.getElementById('linkedin-content-claude') ||
+        document.getElementById('linkedin-content-chatgpt')
+    );
+}
+
+function getActiveLinkedInPreviewBoxElement() {
+    const active = getActiveAIVersionElement();
+    if (active) {
+        const box = active.querySelector('.linkedin-preview');
+        if (box) return box;
+    }
+    return document.querySelector('.linkedin-preview');
+}
+
+function syncLinkedinContentToSelectedModel(newContent) {
+    linkedinContent = newContent;
+    if (selectedAIModel === 'claude') {
+        claudeContent = newContent;
+    } else if (selectedAIModel === 'chatgpt') {
+        chatgptContent = newContent;
+    }
+}
+
 // Generated content arrays
 let suggestedImages = [];
 let generatedImages = [];
@@ -26,20 +66,24 @@ let selectedMediaType = 'none'; // 'none', 'image', 'video'
 
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', function() {
-    loadContent();
-    loadConfig();
-    loadServiceStatus();
+    // Dashboard-only initialization (preview page does not have these elements)
+    const contentGrid = document.getElementById('content-grid');
+    if (contentGrid) {
+        loadContent();
+        loadConfig();
+        loadServiceStatus();
 
-    // Setup event delegation for preview buttons
-    document.getElementById('content-grid').addEventListener('click', function(e) {
-        const btn = e.target.closest('.btn-preview');
-        if (btn) {
-            const index = parseInt(btn.dataset.index, 10);
-            if (!isNaN(index) && currentContent[index]) {
-                previewContent(currentContent[index], index);
+        // Setup event delegation for preview buttons
+        contentGrid.addEventListener('click', function(e) {
+            const btn = e.target.closest('.btn-preview');
+            if (btn) {
+                const index = parseInt(btn.dataset.index, 10);
+                if (!isNaN(index) && currentContent[index]) {
+                    previewContent(currentContent[index], index);
+                }
             }
-        }
-    });
+        });
+    }
 });
 
 // Load all content
@@ -208,7 +252,7 @@ async function previewContent(item, index) {
 
     // Reset edit mode
     isEditMode = false;
-    const previewBox = document.querySelector('.linkedin-preview');
+    const previewBox = getActiveLinkedInPreviewBoxElement();
     if (previewBox) previewBox.classList.remove('edit-mode');
     const editBtn = document.getElementById('edit-toggle-btn');
     if (editBtn) {
@@ -217,7 +261,7 @@ async function previewContent(item, index) {
     }
     const editor = document.getElementById('linkedin-editor');
     if (editor) editor.style.display = 'none';
-    const contentDiv = document.getElementById('linkedin-content');
+    const contentDiv = getActiveLinkedInContentElement();
     if (contentDiv) contentDiv.style.display = 'block';
 
     // Reset video state (with null checks)
@@ -240,18 +284,26 @@ async function previewContent(item, index) {
     // Build original content HTML
     let originalHtml = '';
 
-    // Add image if available
-    if (item.image_url) {
-        originalHtml += `<img src="${escapeHtml(item.image_url)}" class="original-image" alt="Content image" onerror="this.style.display='none'">`;
-    }
-
     // Add title if different from source
     if (item.title && item.title !== item.source) {
         originalHtml += `<strong style="display:block;margin-bottom:12px;font-size:16px;color:var(--text-primary);">${escapeHtml(item.title)}</strong>`;
     }
 
-    // Add text content with proper line breaks
-    originalHtml += escapeHtml(item.text).replace(/\n/g, '<br>');
+    // Check if content contains HTML (images, links, etc.)
+    const hasHtml = item.text && /<[a-z][\s\S]*>/i.test(item.text);
+    
+    if (hasHtml) {
+        // Content already contains HTML (with images and links preserved)
+        // Render it directly but ensure it's safe
+        originalHtml += item.text;
+    } else {
+        // Plain text content - add image if available and convert newlines
+        if (item.image_url) {
+            originalHtml += `<img src="${escapeHtml(item.image_url)}" class="original-image" alt="Content image" onerror="this.style.display='none'">`;
+        }
+        // Add text content with proper line breaks
+        originalHtml += escapeHtml(item.text).replace(/\n/g, '<br>');
+    }
 
     // Add URL link if available
     if (item.url) {
@@ -398,7 +450,11 @@ async function regenerateWithAdjustments() {
     }
 
     const btn = document.getElementById('regenerate-btn');
-    const linkedinContentDiv = document.getElementById('linkedin-content');
+    const linkedinContentDiv = getActiveLinkedInContentElement();
+    if (!linkedinContentDiv) {
+        showToast('Preview content area not found', 'error');
+        return;
+    }
 
     // Show loading state
     btn.disabled = true;
@@ -424,36 +480,10 @@ async function regenerateWithAdjustments() {
         const data = await response.json();
 
         if (data.success) {
-            linkedinContent = data.content;
-
-            // Format LinkedIn content
-            let lines = linkedinContent.split('\n');
-            let formattedHtml = '';
-            let inParagraph = false;
-
-            for (let line of lines) {
-                line = line.trim();
-                if (line === '') {
-                    if (inParagraph) {
-                        formattedHtml += '</p>';
-                        inParagraph = false;
-                    }
-                } else {
-                    if (!inParagraph) {
-                        formattedHtml += '<p>';
-                        inParagraph = true;
-                    } else {
-                        formattedHtml += '<br>';
-                    }
-                    formattedHtml += escapeHtml(line);
-                }
-            }
-            if (inParagraph) {
-                formattedHtml += '</p>';
-            }
-
-            linkedinContentDiv.innerHTML = formattedHtml;
-            document.getElementById('char-count').textContent = `${linkedinContent.length} characters`;
+            syncLinkedinContentToSelectedModel(data.content);
+            linkedinContentDiv.innerHTML = formatLinkedInContent(linkedinContent);
+            const charCountEl = document.getElementById('char-count');
+            if (charCountEl) charCountEl.textContent = `${linkedinContent.length} characters`;
 
             // Enable edit button
             const editBtnEl = document.getElementById('edit-toggle-btn');
@@ -471,7 +501,7 @@ async function regenerateWithAdjustments() {
         showToast('Network error: ' + error.message, 'error');
     } finally {
         btn.disabled = false;
-        btn.textContent = 'Regenerate';
+        btn.textContent = 'Apply';
     }
 }
 
@@ -814,10 +844,15 @@ function closePreviewModal() {
 
 // Toggle edit mode for LinkedIn content
 function toggleEditMode() {
-    const previewBox = document.querySelector('.linkedin-preview');
+    const previewBox = getActiveLinkedInPreviewBoxElement();
     const editBtn = document.getElementById('edit-toggle-btn');
     const editor = document.getElementById('linkedin-editor');
-    const contentDiv = document.getElementById('linkedin-content');
+    const contentDiv = getActiveLinkedInContentElement();
+
+    if (!previewBox || !editBtn || !editor || !contentDiv) {
+        showToast('Edit UI not ready yet', 'error');
+        return;
+    }
 
     if (!isEditMode) {
         // Switch to edit mode
@@ -834,8 +869,9 @@ function toggleEditMode() {
 
         // Update character count on input
         editor.oninput = function() {
-            linkedinContent = editor.value;
-            document.getElementById('char-count').textContent = `${editor.value.length} characters`;
+            syncLinkedinContentToSelectedModel(editor.value);
+            const charCountEl = document.getElementById('char-count');
+            if (charCountEl) charCountEl.textContent = `${editor.value.length} characters`;
         };
     } else {
         // Switch back to view mode
@@ -845,38 +881,14 @@ function toggleEditMode() {
         editBtn.textContent = '✏️ Edit';
 
         // Save edited content
-        linkedinContent = editor.value;
+        syncLinkedinContentToSelectedModel(editor.value);
         editor.style.display = 'none';
         contentDiv.style.display = 'block';
 
         // Re-render the formatted content
-        let lines = linkedinContent.split('\n');
-        let formattedHtml = '';
-        let inParagraph = false;
-
-        for (let line of lines) {
-            line = line.trim();
-            if (line === '') {
-                if (inParagraph) {
-                    formattedHtml += '</p>';
-                    inParagraph = false;
-                }
-            } else {
-                if (!inParagraph) {
-                    formattedHtml += '<p>';
-                    inParagraph = true;
-                } else {
-                    formattedHtml += '<br>';
-                }
-                formattedHtml += escapeHtml(line);
-            }
-        }
-        if (inParagraph) {
-            formattedHtml += '</p>';
-        }
-
-        contentDiv.innerHTML = formattedHtml;
-        document.getElementById('char-count').textContent = `${linkedinContent.length} characters`;
+        contentDiv.innerHTML = formatLinkedInContent(linkedinContent || '');
+        const charCountEl = document.getElementById('char-count');
+        if (charCountEl) charCountEl.textContent = `${(linkedinContent || '').length} characters`;
 
         showToast('Text gespeichert!', 'success');
     }

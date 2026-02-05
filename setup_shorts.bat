@@ -30,7 +30,7 @@ echo.
 echo ============================================================
 echo INITIALIZING DATABASE
 echo ============================================================
-venv\Scripts\python.exe -c "import sys; sys.path.insert(0,'.'); from modules.database import Database; db=Database('./data/bryzant_shorts.db'); db.initialize(); db.initialize_default_mood_calendar(); print('[OK] Database initialized')"
+venv\Scripts\python.exe -c "import sys; sys.path.insert(0,'.'); from modules.database import Database; db=Database('env:DATABASE_URL'); db.initialize(); db.initialize_default_mood_calendar(); print('[OK] Database initialized')"
 
 echo.
 echo ============================================================
