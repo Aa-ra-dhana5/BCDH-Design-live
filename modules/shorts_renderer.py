@@ -5,7 +5,8 @@ FFmpeg-based video rendering for daily mood shorts.
 Creates professional 30-second vertical videos with:
 - Multiple clips concatenated (1.5-2.5s segments)
 - Text overlays at beat points (hook, mood, CTA)
-- Audio mixing
+- AI voiceovers via ElevenLabs
+- Audio mixing with ducking
 - Brand overlays (logo, film grain optional)
 """
 
@@ -19,6 +20,14 @@ from typing import Dict, List, Optional, Tuple
 from dataclasses import dataclass
 
 logger = logging.getLogger(__name__)
+
+# Try to import ElevenLabs client
+try:
+    from modules.elevenlabs_client import ElevenLabsClient
+    ELEVENLABS_AVAILABLE = True
+except ImportError:
+    ELEVENLABS_AVAILABLE = False
+    logger.debug("ElevenLabs client not available")
 
 # Default render settings
 DEFAULT_SETTINGS = {
@@ -463,6 +472,208 @@ class ShortsRenderer:
 
         return video_path
 
+    def generate_voiceovers(
+        self,
+        texts: Dict[str, str],
+        voice: str = 'george',
+        model: str = 'flash_v2_5',
+        language_code: str = None,
+        voice_config: Dict = None
+    ) -> Dict[str, str]:
+        """
+        Generate voiceover audio files for text overlays using ElevenLabs.
+
+        Args:
+            texts: Dict with keys like 'hook_text', 'mood_text', 'cta_text'
+            voice: Voice name or ID
+            model: ElevenLabs model to use
+            language_code: Optional language code (e.g., 'de', 'en')
+            voice_config: Optional dict with voice settings
+
+        Returns:
+            Dict mapping text keys to audio file paths
+        """
+        if not ELEVENLABS_AVAILABLE:
+            logger.warning("ElevenLabs not available for voiceovers")
+            return {}
+
+        try:
+            client = ElevenLabsClient()
+            if not client.is_configured():
+                logger.warning("ElevenLabs API key not configured")
+                return {}
+
+            voiceovers = {}
+            voiceover_dir = os.path.join(self.temp_dir, 'voiceovers')
+            os.makedirs(voiceover_dir, exist_ok=True)
+
+            # Generate voiceover for each text
+            for key, text in texts.items():
+                if not text or not text.strip():
+                    continue
+
+                # Clean key name (remove _text suffix)
+                name = key.replace('_text', '')
+                output_path = os.path.join(voiceover_dir, f"{name}_voiceover.mp3")
+
+                logger.info(f"Generating voiceover for {name}: '{text[:50]}...'")
+
+                result = client.text_to_speech(
+                    text=text,
+                    output_path=output_path,
+                    voice=voice,
+                    model=model,
+                    language_code=language_code,
+                    voice_settings=voice_config
+                )
+
+                if result and os.path.exists(result):
+                    voiceovers[key] = result
+                    logger.info(f"Voiceover generated: {name}")
+
+            return voiceovers
+
+        except Exception as e:
+            logger.error(f"Voiceover generation failed: {e}")
+            return {}
+
+    def get_audio_duration(self, audio_path: str) -> float:
+        """Get duration of an audio file in seconds."""
+        cmd = [
+            self.ffprobe_path,
+            '-v', 'quiet',
+            '-show_entries', 'format=duration',
+            '-of', 'json',
+            audio_path
+        ]
+
+        try:
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
+            if result.returncode == 0:
+                data = json.loads(result.stdout)
+                return float(data.get('format', {}).get('duration', 0))
+        except Exception as e:
+            logger.error(f"Error getting audio duration: {e}")
+
+        return 0
+
+    def mix_voiceovers_with_music(
+        self,
+        music_path: str,
+        voiceovers: Dict[str, str],
+        beats: Dict[str, Tuple[float, float]],
+        output_path: str = None,
+        music_ducking: float = 0.3,
+        voiceover_volume: float = 1.0
+    ) -> Optional[str]:
+        """
+        Mix voiceover audio files with background music, applying ducking.
+
+        Args:
+            music_path: Path to background music file
+            voiceovers: Dict mapping text keys to voiceover audio paths
+            beats: Dict mapping text keys to (start_time, end_time) tuples
+            output_path: Output path for mixed audio
+            music_ducking: Volume level for music during voiceover (0.0-1.0)
+            voiceover_volume: Volume level for voiceovers (0.0-1.0)
+
+        Returns:
+            Path to mixed audio file
+        """
+        if not voiceovers:
+            return music_path
+
+        if not output_path:
+            output_path = os.path.join(self.temp_dir, 'mixed_audio.mp3')
+
+        try:
+            # Build complex filter for audio mixing with ducking
+            inputs = ['-i', music_path]
+            input_index = 1
+
+            # Map voiceover keys to input indices
+            vo_inputs = {}
+            for key, vo_path in voiceovers.items():
+                if os.path.exists(vo_path):
+                    inputs.extend(['-i', vo_path])
+                    vo_inputs[key] = input_index
+                    input_index += 1
+
+            if not vo_inputs:
+                return music_path
+
+            # Build filter complex
+            # 1. Apply volume to voiceovers and delay them to correct positions
+            filter_parts = []
+            vo_labels = []
+
+            for key, idx in vo_inputs.items():
+                # Get start time from beats
+                beat_key = key.replace('_text', '')
+                start_time = beats.get(beat_key, (0, 3))[0]
+
+                # Delay voiceover to start at the right time
+                label = f"vo{idx}"
+                filter_parts.append(
+                    f"[{idx}:a]adelay={int(start_time * 1000)}|{int(start_time * 1000)},"
+                    f"volume={voiceover_volume}[{label}]"
+                )
+                vo_labels.append(f"[{label}]")
+
+            # 2. Build ducking filter for music
+            # Create volume envelope based on voiceover timing
+            duck_filter = "[0:a]"
+            for key, idx in vo_inputs.items():
+                beat_key = key.replace('_text', '')
+                start_time, end_time = beats.get(beat_key, (0, 3))
+
+                # Get voiceover duration
+                vo_path = voiceovers[key]
+                vo_duration = self.get_audio_duration(vo_path)
+                if vo_duration > 0:
+                    end_time = start_time + vo_duration + 0.5  # Add small buffer
+
+                # Apply volume reduction during voiceover
+                duck_filter += (
+                    f"volume=enable='between(t,{start_time},{end_time})':"
+                    f"volume={music_ducking},"
+                )
+
+            duck_filter += f"volume=1.0[music_ducked]"
+            filter_parts.append(duck_filter)
+
+            # 3. Mix all audio streams together
+            mix_inputs = "[music_ducked]" + "".join(vo_labels)
+            num_inputs = 1 + len(vo_labels)
+            filter_parts.append(
+                f"{mix_inputs}amix=inputs={num_inputs}:duration=first:dropout_transition=2[final]"
+            )
+
+            filter_complex = ";".join(filter_parts)
+
+            cmd = [
+                self.ffmpeg_path, '-y',
+                *inputs,
+                '-filter_complex', filter_complex,
+                '-map', '[final]',
+                '-c:a', self.settings['audio_codec'],
+                '-b:a', self.settings['audio_bitrate'],
+                output_path
+            ]
+
+            result = subprocess.run(cmd, capture_output=True, timeout=120)
+
+            if result.returncode == 0 and os.path.exists(output_path):
+                logger.info("Audio mixed with voiceovers")
+                return output_path
+            else:
+                logger.error(f"Audio mixing failed: {result.stderr.decode()}")
+                return music_path
+
+        except Exception as e:
+            logger.error(f"Error mixing audio: {e}")
+            return music_path
+
     def calculate_clip_segments(self, clips: List[Dict], target_duration: float = 30) -> List[ClipInfo]:
         """
         Calculate how to segment clips to fill target duration.
@@ -521,7 +732,8 @@ class ShortsRenderer:
                            texts: Dict = None, output_name: str = None,
                            style: str = 'dot_brand',
                            logo_path: str = None,
-                           add_grain: bool = False) -> Dict:
+                           add_grain: bool = False,
+                           voiceover_config: Dict = None) -> Dict:
         """
         Render a complete daily short video.
 
@@ -533,6 +745,16 @@ class ShortsRenderer:
             style: Text style ('dot_brand', 'minimal', 'bold')
             logo_path: Path to logo image for watermark
             add_grain: Whether to add film grain effect
+            voiceover_config: Dict with voiceover settings:
+                - enabled: bool (default True)
+                - voice: str (default 'george')
+                - model: str (default 'flash_v2_5')
+                - language_code: str (optional)
+                - voice_hook: bool (default True)
+                - voice_mood: bool (default False)
+                - voice_cta: bool (default True)
+                - music_ducking: float (default 0.3)
+                - voiceover_volume: float (default 1.0)
 
         Returns:
             Dict with success status and output path
@@ -614,9 +836,42 @@ class ShortsRenderer:
                     current_video = self.add_text_overlays(current_video, overlays)
                     logger.info(f"Added {len(overlays)} text overlays")
 
-            # 5. Add audio
-            if audio and audio.get('local_path'):
-                current_video = self.add_audio(current_video, audio['local_path'])
+            # 5. Generate voiceovers and add audio
+            audio_path = audio.get('local_path') if audio else None
+
+            if voiceover_config and voiceover_config.get('enabled', True) and texts:
+                # Determine which texts to voice
+                texts_to_voice = {}
+                if voiceover_config.get('voice_hook', True) and texts.get('hook_text'):
+                    texts_to_voice['hook_text'] = texts['hook_text']
+                if voiceover_config.get('voice_mood', False) and texts.get('mood_text'):
+                    texts_to_voice['mood_text'] = texts['mood_text']
+                if voiceover_config.get('voice_cta', True) and texts.get('cta_text'):
+                    texts_to_voice['cta_text'] = texts['cta_text']
+
+                if texts_to_voice:
+                    # Generate voiceovers
+                    voiceovers = self.generate_voiceovers(
+                        texts=texts_to_voice,
+                        voice=voiceover_config.get('voice', 'george'),
+                        model=voiceover_config.get('model', 'flash_v2_5'),
+                        language_code=voiceover_config.get('language_code')
+                    )
+
+                    # Mix voiceovers with background music
+                    if voiceovers and audio_path:
+                        beats = DEFAULT_BEATS
+                        audio_path = self.mix_voiceovers_with_music(
+                            music_path=audio_path,
+                            voiceovers=voiceovers,
+                            beats=beats,
+                            music_ducking=voiceover_config.get('music_ducking', 0.3),
+                            voiceover_volume=voiceover_config.get('voiceover_volume', 1.0)
+                        )
+                        logger.info(f"Voiceovers mixed: {list(voiceovers.keys())}")
+
+            if audio_path:
+                current_video = self.add_audio(current_video, audio_path)
                 logger.info("Audio added")
 
             # 6. Add brand overlay

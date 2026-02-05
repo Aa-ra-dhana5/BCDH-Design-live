@@ -4,432 +4,680 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Social Composer - Bryzant CMS</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=10">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
     <style>
-        :root {
-            --bg-dark: #0f1419;
-            --bg-card: #1a1f26;
-            --text-primary: #e7e9ea;
-            --text-secondary: #71767b;
-            --accent: #1d9bf0;
-            --success: #00ba7c;
-            --warning: #ffb800;
-            --danger: #f91880;
-        }
-        body {
-            background: var(--bg-dark);
-            color: var(--text-primary);
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-        }
-        .card {
-            background: var(--bg-card);
-            border: 1px solid rgba(255,255,255,0.1);
-            border-radius: 12px;
-        }
-        .card-header {
-            background: transparent;
-            border-bottom: 1px solid rgba(255,255,255,0.1);
-        }
-        .sidebar {
-            position: fixed;
-            left: 0;
-            top: 0;
-            height: 100vh;
-            width: 250px;
-            background: var(--bg-card);
-            border-right: 1px solid rgba(255,255,255,0.1);
-            padding: 20px;
-            overflow-y: auto;
-        }
-        .main-content {
-            margin-left: 250px;
-            padding: 30px;
-        }
-        .nav-link {
-            color: var(--text-secondary);
-            padding: 12px 16px;
-            border-radius: 8px;
-            margin: 4px 0;
-            transition: all 0.2s;
-        }
-        .nav-link:hover, .nav-link.active {
-            background: rgba(29, 155, 240, 0.1);
-            color: var(--accent);
-        }
-        .btn-primary {
-            background: var(--accent);
-            border: none;
-        }
-        .btn-primary:hover {
-            background: #1a8cd8;
-        }
-        .btn-outline-primary {
-            border-color: var(--accent);
-            color: var(--accent);
-        }
-        .btn-outline-primary:hover {
-            background: var(--accent);
-            border-color: var(--accent);
-        }
-        .form-control, .form-select {
-            background: rgba(255,255,255,0.05);
-            border: 1px solid rgba(255,255,255,0.1);
-            color: var(--text-primary);
-        }
-        .form-control:focus, .form-select:focus {
-            background: rgba(255,255,255,0.08);
-            border-color: var(--accent);
-            color: var(--text-primary);
-            box-shadow: 0 0 0 3px rgba(29,155,240,0.2);
-        }
-        .form-control::placeholder {
-            color: var(--text-secondary);
-        }
-        .form-check-input {
-            background-color: rgba(255,255,255,0.1);
-            border-color: rgba(255,255,255,0.2);
-        }
-        .form-check-input:checked {
-            background-color: var(--accent);
-            border-color: var(--accent);
-        }
-        .form-label {
-            color: var(--text-secondary);
-            font-size: 0.9rem;
+        /* Social Composer Page Styles */
+        .composer-layout {
+            display: grid;
+            grid-template-columns: 1fr 400px;
+            gap: var(--spacing-lg);
+            align-items: start;
         }
 
-        /* Platform badges */
+        @media (max-width: 1200px) {
+            .composer-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Composer Cards */
+        .composer-card {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            margin-bottom: var(--spacing-lg);
+        }
+
+        .composer-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: var(--spacing-md);
+            border-bottom: 1px solid var(--line);
+            background: var(--bg-elevated);
+        }
+
+        .composer-card-header h3 {
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text);
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .composer-card-body {
+            padding: var(--spacing-lg);
+        }
+
+        /* Form Elements */
+        .form-group {
+            margin-bottom: var(--spacing-lg);
+        }
+
+        .form-group:last-child {
+            margin-bottom: 0;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: var(--text);
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .form-label .required {
+            color: #c00;
+        }
+
+        .composer-input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid var(--line);
+            background: var(--panel);
+            font-size: 14px;
+            color: var(--text);
+            transition: var(--transition);
+            font-family: inherit;
+        }
+
+        .composer-input:focus {
+            outline: none;
+            border-color: var(--text);
+        }
+
+        .composer-input::placeholder {
+            color: var(--muted);
+        }
+
+        textarea.composer-input {
+            resize: vertical;
+            min-height: 120px;
+        }
+
+        select.composer-input {
+            cursor: pointer;
+        }
+
+        .form-hint {
+            font-size: 11px;
+            color: var(--muted);
+            margin-top: 6px;
+        }
+
+        .form-row {
+            display: flex;
+            gap: var(--spacing-md);
+        }
+
+        .form-row .form-group {
+            flex: 1;
+        }
+
+        /* Character Counter */
+        .char-counter {
+            font-size: 11px;
+            color: var(--muted);
+            text-align: right;
+            margin-top: 4px;
+        }
+
+        .char-counter.warning {
+            color: #b8860b;
+        }
+
+        .char-counter.danger {
+            color: #c00;
+        }
+
+        /* Platform Badges */
+        .platform-selection {
+            display: flex;
+            flex-wrap: wrap;
+            gap: var(--spacing-sm);
+        }
+
         .platform-badge {
             display: inline-flex;
             align-items: center;
-            padding: 6px 12px;
-            border-radius: 20px;
-            font-size: 0.85rem;
-            margin-right: 8px;
-            margin-bottom: 8px;
+            padding: 8px 14px;
+            font-size: 11px;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
             cursor: pointer;
-            transition: all 0.2s;
             border: 2px solid transparent;
+            transition: var(--transition);
+            color: #fff;
         }
+
         .platform-badge i {
             margin-right: 6px;
+            font-size: 14px;
         }
+
+        .platform-badge .connection-status {
+            margin-left: 6px;
+        }
+
         .platform-badge.selected {
-            border-color: var(--accent);
+            border-color: var(--text);
         }
-        .platform-badge.connected {
-            opacity: 1;
-        }
+
         .platform-badge.disconnected {
             opacity: 0.5;
         }
+
         .platform-instagram { background: linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888); }
         .platform-youtube { background: #ff0000; }
-        .platform-tiktok { background: #000; border: 1px solid #fff; }
+        .platform-tiktok { background: #000; border: 1px solid var(--line); }
         .platform-facebook { background: #1877f2; }
         .platform-linkedin { background: #0a66c2; }
-        .platform-x { background: #000; border: 1px solid #fff; }
+        .platform-x { background: #000; border: 1px solid var(--line); }
         .platform-pinterest { background: #e60023; }
 
-        /* Media drop zone */
+        /* Drop Zone */
         .drop-zone {
-            border: 2px dashed rgba(255,255,255,0.2);
-            border-radius: 12px;
+            border: 2px dashed var(--line);
             padding: 40px;
             text-align: center;
-            transition: all 0.2s;
+            transition: var(--transition);
             cursor: pointer;
+            background: var(--bg-elevated);
         }
-        .drop-zone:hover, .drop-zone.drag-over {
-            border-color: var(--accent);
-            background: rgba(29, 155, 240, 0.1);
+
+        .drop-zone:hover,
+        .drop-zone.drag-over {
+            border-color: var(--primary);
+            background: var(--panel);
         }
+
         .drop-zone i {
-            font-size: 3rem;
-            color: var(--text-secondary);
-            margin-bottom: 15px;
-        }
-        .media-preview {
-            max-width: 200px;
-            max-height: 200px;
-            border-radius: 8px;
-            margin-top: 15px;
-        }
-
-        /* Character counter */
-        .char-counter {
-            font-size: 0.8rem;
-            color: var(--text-secondary);
-        }
-        .char-counter.warning {
-            color: var(--warning);
-        }
-        .char-counter.danger {
-            color: var(--danger);
-        }
-
-        /* Platform override cards */
-        .platform-override-card {
-            background: rgba(255,255,255,0.03);
-            border: 1px solid rgba(255,255,255,0.1);
-            border-radius: 8px;
-            margin-bottom: 15px;
-        }
-        .platform-override-header {
-            padding: 15px;
-            cursor: pointer;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-        .platform-override-header:hover {
-            background: rgba(255,255,255,0.03);
-        }
-        .platform-override-body {
-            padding: 15px;
-            border-top: 1px solid rgba(255,255,255,0.1);
-            display: none;
-        }
-        .platform-override-body.show {
+            font-size: 2.5rem;
+            color: var(--muted);
+            margin-bottom: var(--spacing-sm);
             display: block;
         }
 
-        /* Validation panel */
-        .validation-item {
-            padding: 10px 15px;
-            border-radius: 8px;
-            margin-bottom: 8px;
+        .drop-zone p {
+            margin: 0;
+            color: var(--text-secondary);
+            font-size: 14px;
+        }
+
+        .drop-zone small {
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .media-preview-container {
+            margin-top: var(--spacing-md);
             display: flex;
             align-items: flex-start;
-        }
-        .validation-item i {
-            margin-right: 10px;
-            margin-top: 2px;
-        }
-        .validation-error {
-            background: rgba(249, 24, 128, 0.1);
-            border: 1px solid rgba(249, 24, 128, 0.3);
-            color: var(--danger);
-        }
-        .validation-warning {
-            background: rgba(255, 184, 0, 0.1);
-            border: 1px solid rgba(255, 184, 0, 0.3);
-            color: var(--warning);
-        }
-        .validation-success {
-            background: rgba(0, 186, 124, 0.1);
-            border: 1px solid rgba(0, 186, 124, 0.3);
-            color: var(--success);
+            gap: var(--spacing-md);
         }
 
-        /* Posts list */
-        .post-item {
-            background: rgba(255,255,255,0.03);
-            border: 1px solid rgba(255,255,255,0.1);
-            border-radius: 8px;
-            padding: 15px;
-            margin-bottom: 10px;
+        .media-preview {
+            max-width: 200px;
+            max-height: 200px;
+            border: 1px solid var(--line);
+        }
+
+        .media-info {
+            font-size: 12px;
+            color: var(--muted);
+            margin-bottom: var(--spacing-sm);
+        }
+
+        /* URL Input Group */
+        .input-group {
+            display: flex;
+            gap: var(--spacing-sm);
+        }
+
+        .input-group .composer-input {
+            flex: 1;
+        }
+
+        /* Override Sections */
+        .override-section {
+            background: var(--bg-elevated);
+            border: 1px solid var(--line);
+            margin-bottom: var(--spacing-sm);
+        }
+
+        .override-header {
+            padding: var(--spacing-md);
             cursor: pointer;
-            transition: all 0.2s;
-        }
-        .post-item:hover {
-            background: rgba(255,255,255,0.06);
-            border-color: var(--accent);
-        }
-        .status-badge {
-            font-size: 11px;
-            padding: 3px 10px;
-            border-radius: 20px;
-        }
-        .status-draft { background: rgba(113, 118, 123, 0.2); color: var(--text-secondary); }
-        .status-scheduled { background: rgba(29, 155, 240, 0.2); color: var(--accent); }
-        .status-published { background: rgba(0, 186, 124, 0.2); color: var(--success); }
-        .status-failed { background: rgba(249, 24, 128, 0.2); color: var(--danger); }
-
-        /* Toggle switch */
-        .toggle-switch {
-            display: inline-flex;
-            align-items: center;
-            gap: 10px;
-        }
-        .toggle-switch .btn {
-            padding: 8px 20px;
-        }
-        .toggle-switch .btn.active {
-            background: var(--accent);
-            border-color: var(--accent);
-        }
-
-        /* Section headers */
-        .section-header {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 20px;
-        }
-        .section-header h5 {
-            margin: 0;
+            font-size: 12px;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text);
+            transition: var(--transition);
         }
 
-        /* Right panel for posts list */
-        .posts-panel {
-            position: fixed;
-            right: 0;
+        .override-header:hover {
+            background: var(--panel);
+        }
+
+        .override-header i:first-child {
+            margin-right: 8px;
+        }
+
+        .override-header .chevron {
+            transition: transform 0.2s;
+        }
+
+        .override-header.expanded .chevron {
+            transform: rotate(180deg);
+        }
+
+        .override-body {
+            padding: var(--spacing-md);
+            border-top: 1px solid var(--line);
+            display: none;
+            background: var(--panel);
+        }
+
+        .override-body.show {
+            display: block;
+        }
+
+        /* Toggle Switch */
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-sm);
+            margin-bottom: var(--spacing-sm);
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 40px;
+            height: 20px;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
             top: 0;
-            height: 100vh;
-            width: 300px;
-            background: var(--bg-card);
-            border-left: 1px solid rgba(255,255,255,0.1);
-            padding: 20px;
-            overflow-y: auto;
-        }
-        .main-content.with-posts-panel {
-            margin-right: 300px;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: var(--line);
+            transition: 0.3s;
         }
 
-        /* Accordion for platform overrides */
-        .accordion-button {
-            background: transparent;
-            color: var(--text-primary);
-            border: none;
-            box-shadow: none;
+        .toggle-slider:before {
+            position: absolute;
+            content: "";
+            height: 14px;
+            width: 14px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: 0.3s;
         }
-        .accordion-button:not(.collapsed) {
-            background: rgba(29, 155, 240, 0.1);
-            color: var(--accent);
+
+        .toggle-switch input:checked + .toggle-slider {
+            background-color: var(--primary);
         }
-        .accordion-button::after {
-            filter: invert(1);
+
+        .toggle-switch input:checked + .toggle-slider:before {
+            transform: translateX(20px);
         }
-        .accordion-item {
-            background: transparent;
-            border: 1px solid rgba(255,255,255,0.1);
-            margin-bottom: 10px;
-            border-radius: 8px !important;
+
+        .toggle-label {
+            font-size: 13px;
+            color: var(--text-secondary);
         }
-        .accordion-body {
-            background: rgba(255,255,255,0.02);
+
+        /* Schedule Toggle */
+        .schedule-toggle {
+            display: flex;
+            gap: 0;
+            margin-bottom: var(--spacing-md);
+        }
+
+        .schedule-toggle .btn {
+            flex: 1;
+            border-radius: 0;
+        }
+
+        .schedule-toggle .btn:first-child {
+            border-right: none;
+        }
+
+        .schedule-toggle .btn.active {
+            background: var(--text);
+            color: var(--panel);
+            border-color: var(--text);
+        }
+
+        /* Validation Items */
+        .validation-item {
+            padding: var(--spacing-sm) var(--spacing-md);
+            margin-bottom: var(--spacing-sm);
+            display: flex;
+            align-items: flex-start;
+            font-size: 13px;
+        }
+
+        .validation-item i {
+            margin-right: var(--spacing-sm);
+            margin-top: 2px;
+        }
+
+        .validation-error {
+            background: rgba(200, 0, 0, 0.08);
+            border: 1px solid rgba(200, 0, 0, 0.2);
+            color: #c00;
+        }
+
+        .validation-warning {
+            background: rgba(184, 134, 11, 0.08);
+            border: 1px solid rgba(184, 134, 11, 0.2);
+            color: #b8860b;
+        }
+
+        .validation-success {
+            background: rgba(68, 68, 68, 0.08);
+            border: 1px solid rgba(68, 68, 68, 0.2);
+            color: var(--success);
+        }
+
+        .validation-placeholder {
+            text-align: center;
+            padding: var(--spacing-lg);
+            color: var(--muted);
+        }
+
+        .validation-placeholder i {
+            font-size: 2rem;
+            margin-bottom: var(--spacing-sm);
+            display: block;
+        }
+
+        /* Reference Table */
+        .reference-table {
+            width: 100%;
+            font-size: 12px;
+            border-collapse: collapse;
+        }
+
+        .reference-table th {
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 500;
+            color: var(--muted);
+            padding: var(--spacing-sm);
+            border-bottom: 1px solid var(--line);
+            text-align: left;
+        }
+
+        .reference-table td {
+            padding: var(--spacing-sm);
+            border-bottom: 1px solid var(--line-light);
+            color: var(--text-secondary);
+        }
+
+        .reference-table i {
+            margin-right: 4px;
+        }
+
+        /* Posts List */
+        .post-item {
+            background: var(--bg-elevated);
+            border: 1px solid var(--line);
+            padding: var(--spacing-md);
+            margin-bottom: var(--spacing-sm);
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .post-item:hover {
+            border-color: var(--primary);
+        }
+
+        .post-item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: var(--spacing-sm);
+        }
+
+        .post-item-title {
+            font-size: 13px;
+            color: var(--text);
+            max-width: 200px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .post-item-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .post-item-date {
+            font-size: 11px;
+            color: var(--muted);
+        }
+
+        .post-item-platforms {
+            display: flex;
+            gap: 4px;
+        }
+
+        .post-item-platforms i {
+            font-size: 10px;
+            color: var(--muted);
+        }
+
+        /* Status Badges */
+        .status-badge {
+            font-size: 10px;
+            padding: 2px 8px;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .status-draft {
+            background: var(--bg);
+            color: var(--muted);
+            border: 1px solid var(--line);
+        }
+
+        .status-scheduled {
+            background: rgba(10, 102, 194, 0.1);
+            color: #0a66c2;
+            border: 1px solid rgba(10, 102, 194, 0.2);
+        }
+
+        .status-published {
+            background: rgba(68, 68, 68, 0.1);
+            color: var(--success);
+            border: 1px solid var(--line);
+        }
+
+        .status-failed {
+            background: rgba(200, 0, 0, 0.1);
+            color: #c00;
+            border: 1px solid rgba(200, 0, 0, 0.2);
+        }
+
+        /* Action Header */
+        .action-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: var(--spacing-lg);
+            padding: var(--spacing-md);
+            background: var(--panel);
+            border: 1px solid var(--line);
+        }
+
+        .action-header h2 {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--text);
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-sm);
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: var(--spacing-sm);
+        }
+
+        /* Empty State */
+        .empty-state {
+            text-align: center;
+            padding: var(--spacing-xl);
+            color: var(--muted);
+        }
+
+        .empty-state i {
+            font-size: 2rem;
+            margin-bottom: var(--spacing-sm);
+            display: block;
+        }
+
+        .empty-state p {
+            margin: 0;
+            font-size: 13px;
         }
     </style>
 </head>
 <body>
-    <!-- Sidebar -->
-    <div class="sidebar">
-        <h4 class="mb-4"><i class="bi bi-music-note-beamed me-2"></i>Bryzant CMS</h4>
-        <nav class="nav flex-column">
-            <a class="nav-link" href="/"><i class="bi bi-house me-2"></i>Dashboard</a>
-            <a class="nav-link" href="/preview"><i class="bi bi-eye me-2"></i>Preview</a>
-            <a class="nav-link" href="/calendar"><i class="bi bi-calendar me-2"></i>Calendar</a>
-            <a class="nav-link" href="/tasks"><i class="bi bi-check2-square me-2"></i>Tasks</a>
-            <a class="nav-link active" href="/social-composer"><i class="bi bi-share me-2"></i>Social Composer</a>
-            <a class="nav-link" href="/analytics"><i class="bi bi-graph-up me-2"></i>Analytics</a>
-            <a class="nav-link" href="/settings"><i class="bi bi-gear me-2"></i>Settings</a>
-            <a class="nav-link" href="/logs"><i class="bi bi-terminal me-2"></i>Logs</a>
-        </nav>
-    </div>
-
-    <!-- Posts Panel (Right Side) -->
-    <div class="posts-panel" id="postsPanel">
-        <div class="section-header">
-            <h5><i class="bi bi-clock-history me-2"></i>Recent Posts</h5>
-            <button class="btn btn-sm btn-outline-primary" onclick="loadPosts()">
-                <i class="bi bi-arrow-clockwise"></i>
-            </button>
-        </div>
-        <div id="posts-list">
-            <div class="text-center py-4 text-secondary">
-                <i class="bi bi-hourglass-split fs-3"></i>
-                <p class="mt-2 small">Loading posts...</p>
+    <!-- Header -->
+    <header class="header">
+        <div class="container">
+            <div class="header-content">
+                <h1>Bryzant</h1>
+                <p>Social Composer</p>
+            </div>
+            <div class="header-actions">
+                <a href="/" class="btn btn-secondary">Dashboard</a>
+                <a href="/social-composer" class="btn btn-primary">Composer</a>
+                <a href="/shorts" class="btn btn-secondary">Shorts</a>
+                <a href="/tasks" class="btn btn-secondary">Tasks</a>
+                <a href="/calendar" class="btn btn-secondary">Calendar</a>
+                <a href="/analytics" class="btn btn-secondary">Analytics</a>
+                <a href="/settings" class="btn btn-secondary">Settings</a>
             </div>
         </div>
-    </div>
+    </header>
 
     <!-- Main Content -->
-    <div class="main-content with-posts-panel">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h2><i class="bi bi-share me-2"></i>Social Composer</h2>
-            <div class="d-flex gap-2">
-                <button class="btn btn-outline-secondary" onclick="clearForm()">
-                    <i class="bi bi-x-lg me-1"></i>Cancel
+    <main class="wrap">
+        <!-- Action Header -->
+        <div class="action-header">
+            <h2><i class="bi bi-share"></i> Create Post</h2>
+            <div class="action-buttons">
+                <button class="btn btn-secondary" onclick="clearForm()">
+                    <i class="bi bi-x-lg"></i> Cancel
                 </button>
-                <button class="btn btn-outline-primary" onclick="saveDraft()">
-                    <i class="bi bi-save me-1"></i>Save as Draft
+                <button class="btn btn-secondary" onclick="saveDraft()">
+                    <i class="bi bi-save"></i> Save Draft
                 </button>
                 <button class="btn btn-primary" onclick="schedulePost()" id="scheduleBtn">
-                    <i class="bi bi-send me-1"></i>Schedule to Metricool
+                    <i class="bi bi-send"></i> Schedule
                 </button>
             </div>
         </div>
 
-        <div class="row">
-            <!-- Left Column - Main Post Editor -->
-            <div class="col-lg-7">
+        <div class="composer-layout">
+            <!-- Left Column - Main Editor -->
+            <div class="composer-main">
                 <!-- Master Post Section -->
-                <div class="card mb-4">
-                    <div class="card-header">
-                        <h5 class="mb-0"><i class="bi bi-pencil-square me-2"></i>Master Post</h5>
+                <div class="composer-card">
+                    <div class="composer-card-header">
+                        <h3><i class="bi bi-pencil-square"></i> Master Post</h3>
                     </div>
-                    <div class="card-body">
+                    <div class="composer-card-body">
                         <input type="hidden" id="post-id">
 
-                        <div class="mb-3">
+                        <div class="form-group">
                             <label class="form-label">Internal Title</label>
-                            <input type="text" class="form-control" id="internal-title"
+                            <input type="text" class="composer-input" id="internal-title"
                                    placeholder="e.g., New Single Announcement - Week 1">
                         </div>
 
-                        <div class="mb-3">
+                        <div class="form-group">
                             <label class="form-label">Default Caption</label>
-                            <textarea class="form-control" id="default-caption" rows="5"
+                            <textarea class="composer-input" id="default-caption" rows="5"
                                       placeholder="Write your default post caption here..."
                                       oninput="updateCharacterCount()"></textarea>
-                            <div class="d-flex justify-content-between mt-1">
-                                <small class="text-secondary">This will be used for platforms without a specific override</small>
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <span class="form-hint">Used for platforms without a specific override</span>
                                 <span class="char-counter" id="caption-counter">0 characters</span>
                             </div>
                         </div>
 
-                        <div class="mb-3">
+                        <div class="form-group">
                             <label class="form-label">Default Hashtags</label>
-                            <input type="text" class="form-control" id="default-hashtags"
+                            <input type="text" class="composer-input" id="default-hashtags"
                                    placeholder="#music #newrelease #artist (comma or space separated)">
                         </div>
 
                         <!-- Media Section -->
-                        <div class="mb-3">
+                        <div class="form-group">
                             <label class="form-label">Media</label>
                             <div class="drop-zone" id="drop-zone"
                                  ondrop="handleDrop(event)"
                                  ondragover="handleDragOver(event)"
                                  ondragleave="handleDragLeave(event)"
                                  onclick="document.getElementById('file-input').click()">
-                                <i class="bi bi-cloud-arrow-up d-block"></i>
-                                <p class="mb-0">Drag & drop media here or click to browse</p>
-                                <small class="text-secondary">Supports images and videos</small>
+                                <i class="bi bi-cloud-arrow-up"></i>
+                                <p>Drag & drop media here or click to browse</p>
+                                <small>Supports images and videos</small>
                                 <input type="file" id="file-input" hidden accept="image/*,video/*" onchange="handleFileSelect(event)">
                             </div>
 
-                            <div class="mt-3">
+                            <div style="margin-top: var(--spacing-md);">
                                 <label class="form-label">Or paste a URL</label>
                                 <div class="input-group">
-                                    <input type="text" class="form-control" id="media-url"
+                                    <input type="text" class="composer-input" id="media-url"
                                            placeholder="https://example.com/media.jpg">
-                                    <button class="btn btn-outline-primary" onclick="previewMediaUrl()">
+                                    <button class="btn btn-secondary" onclick="previewMediaUrl()">
                                         <i class="bi bi-eye"></i> Preview
                                     </button>
                                 </div>
                             </div>
 
-                            <div id="media-preview-container" class="mt-3" style="display: none;">
-                                <div class="d-flex align-items-start gap-3">
-                                    <img id="media-preview" class="media-preview" src="" alt="Preview">
-                                    <div>
-                                        <p class="mb-1 small text-secondary" id="media-info"></p>
-                                        <button class="btn btn-sm btn-outline-danger" onclick="removeMedia()">
-                                            <i class="bi bi-trash"></i> Remove
-                                        </button>
-                                    </div>
+                            <div id="media-preview-container" class="media-preview-container" style="display: none;">
+                                <img id="media-preview" class="media-preview" src="" alt="Preview">
+                                <div>
+                                    <p class="media-info" id="media-info"></p>
+                                    <button class="btn btn-secondary btn-sm" onclick="removeMedia()">
+                                        <i class="bi bi-trash"></i> Remove
+                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -437,342 +685,302 @@
                 </div>
 
                 <!-- Platform Selection -->
-                <div class="card mb-4">
-                    <div class="card-header">
-                        <h5 class="mb-0"><i class="bi bi-grid me-2"></i>Platforms</h5>
+                <div class="composer-card">
+                    <div class="composer-card-header">
+                        <h3><i class="bi bi-grid"></i> Platforms</h3>
                     </div>
-                    <div class="card-body">
-                        <p class="text-secondary small mb-3">Select which platforms to post to. Green dot indicates connected accounts.</p>
-                        <div id="platform-selection">
+                    <div class="composer-card-body">
+                        <p class="form-hint" style="margin-bottom: var(--spacing-md);">Select which platforms to post to. Green check indicates connected accounts.</p>
+                        <div class="platform-selection" id="platform-selection">
                             <span class="platform-badge platform-instagram" data-platform="instagram" onclick="togglePlatform(this)">
                                 <i class="bi bi-instagram"></i>Instagram
-                                <span class="connection-status ms-1"></span>
+                                <span class="connection-status"></span>
                             </span>
                             <span class="platform-badge platform-youtube" data-platform="youtube" onclick="togglePlatform(this)">
                                 <i class="bi bi-youtube"></i>YouTube
-                                <span class="connection-status ms-1"></span>
+                                <span class="connection-status"></span>
                             </span>
                             <span class="platform-badge platform-tiktok" data-platform="tiktok" onclick="togglePlatform(this)">
                                 <i class="bi bi-tiktok"></i>TikTok
-                                <span class="connection-status ms-1"></span>
+                                <span class="connection-status"></span>
                             </span>
                             <span class="platform-badge platform-facebook" data-platform="facebook" onclick="togglePlatform(this)">
                                 <i class="bi bi-facebook"></i>Facebook
-                                <span class="connection-status ms-1"></span>
+                                <span class="connection-status"></span>
                             </span>
                             <span class="platform-badge platform-linkedin" data-platform="linkedin" onclick="togglePlatform(this)">
                                 <i class="bi bi-linkedin"></i>LinkedIn
-                                <span class="connection-status ms-1"></span>
+                                <span class="connection-status"></span>
                             </span>
                             <span class="platform-badge platform-x" data-platform="x" onclick="togglePlatform(this)">
                                 <i class="bi bi-twitter-x"></i>X
-                                <span class="connection-status ms-1"></span>
+                                <span class="connection-status"></span>
                             </span>
                             <span class="platform-badge platform-pinterest" data-platform="pinterest" onclick="togglePlatform(this)">
                                 <i class="bi bi-pinterest"></i>Pinterest
-                                <span class="connection-status ms-1"></span>
+                                <span class="connection-status"></span>
                             </span>
                         </div>
                     </div>
                 </div>
 
                 <!-- Platform-Specific Overrides -->
-                <div class="card mb-4" id="overrides-section" style="display: none;">
-                    <div class="card-header">
-                        <h5 class="mb-0"><i class="bi bi-sliders me-2"></i>Platform Overrides</h5>
+                <div class="composer-card" id="overrides-section" style="display: none;">
+                    <div class="composer-card-header">
+                        <h3><i class="bi bi-sliders"></i> Platform Overrides</h3>
                     </div>
-                    <div class="card-body">
-                        <div class="accordion" id="platformOverrides">
-                            <!-- Instagram Override -->
-                            <div class="accordion-item" id="instagram-override" style="display: none;">
-                                <h2 class="accordion-header">
-                                    <button class="accordion-button collapsed" type="button"
-                                            data-bs-toggle="collapse" data-bs-target="#instagram-collapse">
-                                        <i class="bi bi-instagram me-2"></i>Instagram
-                                    </button>
-                                </h2>
-                                <div id="instagram-collapse" class="accordion-collapse collapse"
-                                     data-bs-parent="#platformOverrides">
-                                    <div class="accordion-body">
-                                        <div class="mb-3">
-                                            <label class="form-label">Caption Override</label>
-                                            <textarea class="form-control" id="ig-caption" rows="3"
-                                                      placeholder="Leave empty to use default caption"
-                                                      oninput="updatePlatformCharCount('ig', 2200)"></textarea>
-                                            <div class="text-end">
-                                                <span class="char-counter" id="ig-counter">0 / 2200</span>
-                                            </div>
+                    <div class="composer-card-body" style="padding: var(--spacing-md);">
+                        <!-- Instagram Override -->
+                        <div class="override-section" id="instagram-override" style="display: none;">
+                            <div class="override-header" onclick="toggleOverride('instagram')">
+                                <span><i class="bi bi-instagram"></i> Instagram</span>
+                                <i class="bi bi-chevron-down chevron"></i>
+                            </div>
+                            <div class="override-body" id="instagram-body">
+                                <div class="form-group">
+                                    <label class="form-label">Caption Override</label>
+                                    <textarea class="composer-input" id="ig-caption" rows="3"
+                                              placeholder="Leave empty to use default caption"
+                                              oninput="updatePlatformCharCount('ig', 2200)"></textarea>
+                                    <span class="char-counter" id="ig-counter">0 / 2200</span>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">First Comment</label>
+                                    <textarea class="composer-input" id="ig-first-comment" rows="2"
+                                              placeholder="Additional hashtags or call-to-action"></textarea>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Post Type</label>
+                                    <select class="composer-input" id="ig-post-type">
+                                        <option value="FEED">Feed Post</option>
+                                        <option value="REEL">Reel</option>
+                                        <option value="STORY">Story</option>
+                                        <option value="CAROUSEL">Carousel</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- YouTube Override -->
+                        <div class="override-section" id="youtube-override" style="display: none;">
+                            <div class="override-header" onclick="toggleOverride('youtube')">
+                                <span><i class="bi bi-youtube"></i> YouTube</span>
+                                <i class="bi bi-chevron-down chevron"></i>
+                            </div>
+                            <div class="override-body" id="youtube-body">
+                                <div class="form-group">
+                                    <label class="form-label">Title <span class="required">*</span></label>
+                                    <input type="text" class="composer-input" id="yt-title"
+                                           placeholder="Video title (required)"
+                                           oninput="updatePlatformCharCount('yt-title', 100)">
+                                    <span class="char-counter" id="yt-title-counter">0 / 100</span>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Description</label>
+                                    <textarea class="composer-input" id="yt-description" rows="4"
+                                              placeholder="Video description"
+                                              oninput="updatePlatformCharCount('yt-desc', 5000)"></textarea>
+                                    <span class="char-counter" id="yt-desc-counter">0 / 5000</span>
+                                </div>
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <label class="form-label">Visibility</label>
+                                        <select class="composer-input" id="yt-visibility">
+                                            <option value="PUBLIC">Public</option>
+                                            <option value="UNLISTED">Unlisted</option>
+                                            <option value="PRIVATE">Private</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">Format</label>
+                                        <div class="toggle-row" style="margin-top: 12px;">
+                                            <label class="toggle-switch">
+                                                <input type="checkbox" id="yt-is-short">
+                                                <span class="toggle-slider"></span>
+                                            </label>
+                                            <span class="toggle-label">YouTube Short (under 60s)</span>
                                         </div>
-                                        <div class="mb-3">
-                                            <label class="form-label">First Comment</label>
-                                            <textarea class="form-control" id="ig-first-comment" rows="2"
-                                                      placeholder="Additional hashtags or call-to-action"></textarea>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Tags</label>
+                                    <input type="text" class="composer-input" id="yt-tags"
+                                           placeholder="music, release, artist (comma separated)">
+                                    <span class="form-hint">Max 500 total characters for all tags</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- TikTok Override -->
+                        <div class="override-section" id="tiktok-override" style="display: none;">
+                            <div class="override-header" onclick="toggleOverride('tiktok')">
+                                <span><i class="bi bi-tiktok"></i> TikTok</span>
+                                <i class="bi bi-chevron-down chevron"></i>
+                            </div>
+                            <div class="override-body" id="tiktok-body">
+                                <div class="form-group">
+                                    <label class="form-label">Caption Override</label>
+                                    <textarea class="composer-input" id="tt-caption" rows="3"
+                                              placeholder="Leave empty to use default caption"
+                                              oninput="updatePlatformCharCount('tt', 4000)"></textarea>
+                                    <span class="char-counter" id="tt-counter">0 / 4000</span>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Privacy</label>
+                                    <select class="composer-input" id="tt-privacy">
+                                        <option value="PUBLIC">Public</option>
+                                        <option value="FRIENDS">Friends Only</option>
+                                        <option value="PRIVATE">Private</option>
+                                    </select>
+                                </div>
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <div class="toggle-row">
+                                            <label class="toggle-switch">
+                                                <input type="checkbox" id="tt-allow-duet" checked>
+                                                <span class="toggle-slider"></span>
+                                            </label>
+                                            <span class="toggle-label">Allow Duet</span>
                                         </div>
-                                        <div class="mb-3">
-                                            <label class="form-label">Post Type</label>
-                                            <select class="form-select" id="ig-post-type">
-                                                <option value="FEED">Feed Post</option>
-                                                <option value="REEL">Reel</option>
-                                                <option value="STORY">Story</option>
-                                                <option value="CAROUSEL">Carousel</option>
-                                            </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <div class="toggle-row">
+                                            <label class="toggle-switch">
+                                                <input type="checkbox" id="tt-allow-stitch" checked>
+                                                <span class="toggle-slider"></span>
+                                            </label>
+                                            <span class="toggle-label">Allow Stitch</span>
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <div class="toggle-row">
+                                            <label class="toggle-switch">
+                                                <input type="checkbox" id="tt-allow-comments" checked>
+                                                <span class="toggle-slider"></span>
+                                            </label>
+                                            <span class="toggle-label">Comments</span>
                                         </div>
                                     </div>
                                 </div>
                             </div>
+                        </div>
 
-                            <!-- YouTube Override -->
-                            <div class="accordion-item" id="youtube-override" style="display: none;">
-                                <h2 class="accordion-header">
-                                    <button class="accordion-button collapsed" type="button"
-                                            data-bs-toggle="collapse" data-bs-target="#youtube-collapse">
-                                        <i class="bi bi-youtube me-2"></i>YouTube
-                                    </button>
-                                </h2>
-                                <div id="youtube-collapse" class="accordion-collapse collapse"
-                                     data-bs-parent="#platformOverrides">
-                                    <div class="accordion-body">
-                                        <div class="mb-3">
-                                            <label class="form-label">Title <span class="text-danger">*</span></label>
-                                            <input type="text" class="form-control" id="yt-title"
-                                                   placeholder="Video title (required)"
-                                                   oninput="updatePlatformCharCount('yt-title', 100)">
-                                            <div class="text-end">
-                                                <span class="char-counter" id="yt-title-counter">0 / 100</span>
-                                            </div>
-                                        </div>
-                                        <div class="mb-3">
-                                            <label class="form-label">Description</label>
-                                            <textarea class="form-control" id="yt-description" rows="4"
-                                                      placeholder="Video description"
-                                                      oninput="updatePlatformCharCount('yt-desc', 5000)"></textarea>
-                                            <div class="text-end">
-                                                <span class="char-counter" id="yt-desc-counter">0 / 5000</span>
-                                            </div>
-                                        </div>
-                                        <div class="row">
-                                            <div class="col-md-6 mb-3">
-                                                <label class="form-label">Visibility</label>
-                                                <select class="form-select" id="yt-visibility">
-                                                    <option value="PUBLIC">Public</option>
-                                                    <option value="UNLISTED">Unlisted</option>
-                                                    <option value="PRIVATE">Private</option>
-                                                </select>
-                                            </div>
-                                            <div class="col-md-6 mb-3">
-                                                <label class="form-label">Is Short?</label>
-                                                <div class="form-check form-switch mt-2">
-                                                    <input class="form-check-input" type="checkbox" id="yt-is-short">
-                                                    <label class="form-check-label" for="yt-is-short">YouTube Short (under 60s)</label>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div class="mb-3">
-                                            <label class="form-label">Tags</label>
-                                            <input type="text" class="form-control" id="yt-tags"
-                                                   placeholder="music, release, artist (comma separated)">
-                                            <small class="text-secondary">Max 500 total characters for all tags</small>
-                                        </div>
-                                    </div>
+                        <!-- Facebook Override -->
+                        <div class="override-section" id="facebook-override" style="display: none;">
+                            <div class="override-header" onclick="toggleOverride('facebook')">
+                                <span><i class="bi bi-facebook"></i> Facebook</span>
+                                <i class="bi bi-chevron-down chevron"></i>
+                            </div>
+                            <div class="override-body" id="facebook-body">
+                                <div class="form-group">
+                                    <label class="form-label">Caption Override</label>
+                                    <textarea class="composer-input" id="fb-caption" rows="3"
+                                              placeholder="Leave empty to use default caption"
+                                              oninput="updatePlatformCharCount('fb', 63206)"></textarea>
+                                    <span class="char-counter" id="fb-counter">0 / 63206</span>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">First Comment</label>
+                                    <textarea class="composer-input" id="fb-first-comment" rows="2"
+                                              placeholder="Additional comment after posting"></textarea>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Post Type</label>
+                                    <select class="composer-input" id="fb-post-type">
+                                        <option value="POST">Feed Post</option>
+                                        <option value="REEL">Reel</option>
+                                        <option value="STORY">Story</option>
+                                    </select>
                                 </div>
                             </div>
+                        </div>
 
-                            <!-- TikTok Override -->
-                            <div class="accordion-item" id="tiktok-override" style="display: none;">
-                                <h2 class="accordion-header">
-                                    <button class="accordion-button collapsed" type="button"
-                                            data-bs-toggle="collapse" data-bs-target="#tiktok-collapse">
-                                        <i class="bi bi-tiktok me-2"></i>TikTok
-                                    </button>
-                                </h2>
-                                <div id="tiktok-collapse" class="accordion-collapse collapse"
-                                     data-bs-parent="#platformOverrides">
-                                    <div class="accordion-body">
-                                        <div class="mb-3">
-                                            <label class="form-label">Caption Override</label>
-                                            <textarea class="form-control" id="tt-caption" rows="3"
-                                                      placeholder="Leave empty to use default caption"
-                                                      oninput="updatePlatformCharCount('tt', 4000)"></textarea>
-                                            <div class="text-end">
-                                                <span class="char-counter" id="tt-counter">0 / 4000</span>
-                                            </div>
-                                        </div>
-                                        <div class="mb-3">
-                                            <label class="form-label">Privacy</label>
-                                            <select class="form-select" id="tt-privacy">
-                                                <option value="PUBLIC">Public</option>
-                                                <option value="FRIENDS">Friends Only</option>
-                                                <option value="PRIVATE">Private</option>
-                                            </select>
-                                        </div>
-                                        <div class="row">
-                                            <div class="col-md-4">
-                                                <div class="form-check form-switch">
-                                                    <input class="form-check-input" type="checkbox" id="tt-allow-duet" checked>
-                                                    <label class="form-check-label" for="tt-allow-duet">Allow Duet</label>
-                                                </div>
-                                            </div>
-                                            <div class="col-md-4">
-                                                <div class="form-check form-switch">
-                                                    <input class="form-check-input" type="checkbox" id="tt-allow-stitch" checked>
-                                                    <label class="form-check-label" for="tt-allow-stitch">Allow Stitch</label>
-                                                </div>
-                                            </div>
-                                            <div class="col-md-4">
-                                                <div class="form-check form-switch">
-                                                    <input class="form-check-input" type="checkbox" id="tt-allow-comments" checked>
-                                                    <label class="form-check-label" for="tt-allow-comments">Allow Comments</label>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
+                        <!-- LinkedIn Override -->
+                        <div class="override-section" id="linkedin-override" style="display: none;">
+                            <div class="override-header" onclick="toggleOverride('linkedin')">
+                                <span><i class="bi bi-linkedin"></i> LinkedIn</span>
+                                <i class="bi bi-chevron-down chevron"></i>
+                            </div>
+                            <div class="override-body" id="linkedin-body">
+                                <div class="form-group">
+                                    <label class="form-label">Caption Override</label>
+                                    <textarea class="composer-input" id="li-caption" rows="3"
+                                              placeholder="Leave empty to use default caption"
+                                              oninput="updatePlatformCharCount('li', 3000)"></textarea>
+                                    <span class="char-counter" id="li-counter">0 / 3000</span>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">First Comment</label>
+                                    <textarea class="composer-input" id="li-first-comment" rows="2"
+                                              placeholder="Additional comment after posting"></textarea>
+                                </div>
+                                <div class="toggle-row">
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="li-link-preview" checked>
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                    <span class="toggle-label">Show Link Preview</span>
                                 </div>
                             </div>
+                        </div>
 
-                            <!-- Facebook Override -->
-                            <div class="accordion-item" id="facebook-override" style="display: none;">
-                                <h2 class="accordion-header">
-                                    <button class="accordion-button collapsed" type="button"
-                                            data-bs-toggle="collapse" data-bs-target="#facebook-collapse">
-                                        <i class="bi bi-facebook me-2"></i>Facebook
-                                    </button>
-                                </h2>
-                                <div id="facebook-collapse" class="accordion-collapse collapse"
-                                     data-bs-parent="#platformOverrides">
-                                    <div class="accordion-body">
-                                        <div class="mb-3">
-                                            <label class="form-label">Caption Override</label>
-                                            <textarea class="form-control" id="fb-caption" rows="3"
-                                                      placeholder="Leave empty to use default caption"
-                                                      oninput="updatePlatformCharCount('fb', 63206)"></textarea>
-                                            <div class="text-end">
-                                                <span class="char-counter" id="fb-counter">0 / 63206</span>
-                                            </div>
-                                        </div>
-                                        <div class="mb-3">
-                                            <label class="form-label">First Comment</label>
-                                            <textarea class="form-control" id="fb-first-comment" rows="2"
-                                                      placeholder="Additional comment after posting"></textarea>
-                                        </div>
-                                        <div class="mb-3">
-                                            <label class="form-label">Post Type</label>
-                                            <select class="form-select" id="fb-post-type">
-                                                <option value="POST">Feed Post</option>
-                                                <option value="REEL">Reel</option>
-                                                <option value="STORY">Story</option>
-                                            </select>
-                                        </div>
-                                    </div>
+                        <!-- X/Twitter Override -->
+                        <div class="override-section" id="x-override" style="display: none;">
+                            <div class="override-header" onclick="toggleOverride('x')">
+                                <span><i class="bi bi-twitter-x"></i> X (Twitter)</span>
+                                <i class="bi bi-chevron-down chevron"></i>
+                            </div>
+                            <div class="override-body" id="x-body">
+                                <div class="form-group">
+                                    <label class="form-label">Caption Override</label>
+                                    <textarea class="composer-input" id="x-caption" rows="3"
+                                              placeholder="Leave empty to use default caption (280 char limit)"
+                                              oninput="updatePlatformCharCount('x', 280)"></textarea>
+                                    <span class="char-counter" id="x-counter">0 / 280</span>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Reply Permissions</label>
+                                    <select class="composer-input" id="x-reply-permission">
+                                        <option value="EVERYONE">Everyone</option>
+                                        <option value="FOLLOWING">People you follow</option>
+                                        <option value="MENTIONED">Only people you mention</option>
+                                        <option value="SUBSCRIBERS">Subscribers only</option>
+                                        <option value="VERIFIED">Verified accounts only</option>
+                                    </select>
                                 </div>
                             </div>
+                        </div>
 
-                            <!-- LinkedIn Override -->
-                            <div class="accordion-item" id="linkedin-override" style="display: none;">
-                                <h2 class="accordion-header">
-                                    <button class="accordion-button collapsed" type="button"
-                                            data-bs-toggle="collapse" data-bs-target="#linkedin-collapse">
-                                        <i class="bi bi-linkedin me-2"></i>LinkedIn
-                                    </button>
-                                </h2>
-                                <div id="linkedin-collapse" class="accordion-collapse collapse"
-                                     data-bs-parent="#platformOverrides">
-                                    <div class="accordion-body">
-                                        <div class="mb-3">
-                                            <label class="form-label">Caption Override</label>
-                                            <textarea class="form-control" id="li-caption" rows="3"
-                                                      placeholder="Leave empty to use default caption"
-                                                      oninput="updatePlatformCharCount('li', 3000)"></textarea>
-                                            <div class="text-end">
-                                                <span class="char-counter" id="li-counter">0 / 3000</span>
-                                            </div>
-                                        </div>
-                                        <div class="mb-3">
-                                            <label class="form-label">First Comment</label>
-                                            <textarea class="form-control" id="li-first-comment" rows="2"
-                                                      placeholder="Additional comment after posting"></textarea>
-                                        </div>
-                                        <div class="form-check form-switch">
-                                            <input class="form-check-input" type="checkbox" id="li-link-preview" checked>
-                                            <label class="form-check-label" for="li-link-preview">Show Link Preview</label>
-                                        </div>
-                                    </div>
-                                </div>
+                        <!-- Pinterest Override -->
+                        <div class="override-section" id="pinterest-override" style="display: none;">
+                            <div class="override-header" onclick="toggleOverride('pinterest')">
+                                <span><i class="bi bi-pinterest"></i> Pinterest</span>
+                                <i class="bi bi-chevron-down chevron"></i>
                             </div>
-
-                            <!-- X/Twitter Override -->
-                            <div class="accordion-item" id="x-override" style="display: none;">
-                                <h2 class="accordion-header">
-                                    <button class="accordion-button collapsed" type="button"
-                                            data-bs-toggle="collapse" data-bs-target="#x-collapse">
-                                        <i class="bi bi-twitter-x me-2"></i>X (Twitter)
-                                    </button>
-                                </h2>
-                                <div id="x-collapse" class="accordion-collapse collapse"
-                                     data-bs-parent="#platformOverrides">
-                                    <div class="accordion-body">
-                                        <div class="mb-3">
-                                            <label class="form-label">Caption Override</label>
-                                            <textarea class="form-control" id="x-caption" rows="3"
-                                                      placeholder="Leave empty to use default caption (280 char limit)"
-                                                      oninput="updatePlatformCharCount('x', 280)"></textarea>
-                                            <div class="text-end">
-                                                <span class="char-counter" id="x-counter">0 / 280</span>
-                                            </div>
-                                        </div>
-                                        <div class="mb-3">
-                                            <label class="form-label">Reply Permissions</label>
-                                            <select class="form-select" id="x-reply-permission">
-                                                <option value="EVERYONE">Everyone</option>
-                                                <option value="FOLLOWING">People you follow</option>
-                                                <option value="MENTIONED">Only people you mention</option>
-                                                <option value="SUBSCRIBERS">Subscribers only</option>
-                                                <option value="VERIFIED">Verified accounts only</option>
-                                            </select>
-                                        </div>
-                                    </div>
+                            <div class="override-body" id="pinterest-body">
+                                <div class="form-group">
+                                    <label class="form-label">Pin Title <span class="required">*</span></label>
+                                    <input type="text" class="composer-input" id="pin-title"
+                                           placeholder="Pin title (required)"
+                                           oninput="updatePlatformCharCount('pin-title', 100)">
+                                    <span class="char-counter" id="pin-title-counter">0 / 100</span>
                                 </div>
-                            </div>
-
-                            <!-- Pinterest Override -->
-                            <div class="accordion-item" id="pinterest-override" style="display: none;">
-                                <h2 class="accordion-header">
-                                    <button class="accordion-button collapsed" type="button"
-                                            data-bs-toggle="collapse" data-bs-target="#pinterest-collapse">
-                                        <i class="bi bi-pinterest me-2"></i>Pinterest
-                                    </button>
-                                </h2>
-                                <div id="pinterest-collapse" class="accordion-collapse collapse"
-                                     data-bs-parent="#platformOverrides">
-                                    <div class="accordion-body">
-                                        <div class="mb-3">
-                                            <label class="form-label">Pin Title <span class="text-danger">*</span></label>
-                                            <input type="text" class="form-control" id="pin-title"
-                                                   placeholder="Pin title (required)"
-                                                   oninput="updatePlatformCharCount('pin-title', 100)">
-                                            <div class="text-end">
-                                                <span class="char-counter" id="pin-title-counter">0 / 100</span>
-                                            </div>
-                                        </div>
-                                        <div class="mb-3">
-                                            <label class="form-label">Board <span class="text-danger">*</span></label>
-                                            <input type="text" class="form-control" id="pin-board"
-                                                   placeholder="Board name or ID">
-                                        </div>
-                                        <div class="mb-3">
-                                            <label class="form-label">Description</label>
-                                            <textarea class="form-control" id="pin-description" rows="3"
-                                                      placeholder="Pin description"
-                                                      oninput="updatePlatformCharCount('pin-desc', 500)"></textarea>
-                                            <div class="text-end">
-                                                <span class="char-counter" id="pin-desc-counter">0 / 500</span>
-                                            </div>
-                                        </div>
-                                        <div class="mb-3">
-                                            <label class="form-label">External Link</label>
-                                            <input type="url" class="form-control" id="pin-link"
-                                                   placeholder="https://example.com/page">
-                                        </div>
-                                    </div>
+                                <div class="form-group">
+                                    <label class="form-label">Board <span class="required">*</span></label>
+                                    <input type="text" class="composer-input" id="pin-board"
+                                           placeholder="Board name or ID">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Description</label>
+                                    <textarea class="composer-input" id="pin-description" rows="3"
+                                              placeholder="Pin description"
+                                              oninput="updatePlatformCharCount('pin-desc', 500)"></textarea>
+                                    <span class="char-counter" id="pin-desc-counter">0 / 500</span>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">External Link</label>
+                                    <input type="url" class="composer-input" id="pin-link"
+                                           placeholder="https://example.com/page">
                                 </div>
                             </div>
                         </div>
@@ -780,43 +988,39 @@
                 </div>
             </div>
 
-            <!-- Right Column - Scheduling & Validation -->
-            <div class="col-lg-5">
+            <!-- Right Column - Scheduling, Validation, Posts -->
+            <div class="composer-sidebar">
                 <!-- Scheduling Section -->
-                <div class="card mb-4">
-                    <div class="card-header">
-                        <h5 class="mb-0"><i class="bi bi-clock me-2"></i>Scheduling</h5>
+                <div class="composer-card">
+                    <div class="composer-card-header">
+                        <h3><i class="bi bi-clock"></i> Scheduling</h3>
                     </div>
-                    <div class="card-body">
-                        <div class="mb-3">
-                            <div class="btn-group w-100" role="group">
-                                <input type="radio" class="btn-check" name="schedule-mode" id="mode-schedule" checked
-                                       onchange="updateScheduleMode()">
-                                <label class="btn btn-outline-primary" for="mode-schedule">
-                                    <i class="bi bi-calendar-event me-1"></i>Schedule
-                                </label>
-                                <input type="radio" class="btn-check" name="schedule-mode" id="mode-now"
-                                       onchange="updateScheduleMode()">
-                                <label class="btn btn-outline-primary" for="mode-now">
-                                    <i class="bi bi-send me-1"></i>Post Now
-                                </label>
-                            </div>
+                    <div class="composer-card-body">
+                        <div class="schedule-toggle">
+                            <button type="button" class="btn btn-secondary active" id="mode-schedule-btn" onclick="setScheduleMode('schedule')">
+                                <i class="bi bi-calendar-event"></i> Schedule
+                            </button>
+                            <button type="button" class="btn btn-secondary" id="mode-now-btn" onclick="setScheduleMode('now')">
+                                <i class="bi bi-send"></i> Post Now
+                            </button>
                         </div>
+                        <input type="hidden" id="mode-schedule" value="schedule">
+                        <input type="hidden" id="mode-now" value="">
 
                         <div id="schedule-options">
-                            <div class="row">
-                                <div class="col-md-6 mb-3">
+                            <div class="form-row">
+                                <div class="form-group">
                                     <label class="form-label">Date</label>
-                                    <input type="date" class="form-control" id="schedule-date">
+                                    <input type="date" class="composer-input" id="schedule-date">
                                 </div>
-                                <div class="col-md-6 mb-3">
+                                <div class="form-group">
                                     <label class="form-label">Time</label>
-                                    <input type="time" class="form-control" id="schedule-time">
+                                    <input type="time" class="composer-input" id="schedule-time">
                                 </div>
                             </div>
-                            <div class="mb-3">
+                            <div class="form-group">
                                 <label class="form-label">Timezone</label>
-                                <select class="form-select" id="schedule-timezone">
+                                <select class="composer-input" id="schedule-timezone">
                                     <option value="Europe/Berlin">Europe/Berlin (CET/CEST)</option>
                                     <option value="Europe/London">Europe/London (GMT/BST)</option>
                                     <option value="America/New_York">America/New_York (EST/EDT)</option>
@@ -831,84 +1035,99 @@
                 </div>
 
                 <!-- Validation Panel -->
-                <div class="card mb-4">
-                    <div class="card-header d-flex justify-content-between align-items-center">
-                        <h5 class="mb-0"><i class="bi bi-shield-check me-2"></i>Validation</h5>
-                        <button class="btn btn-sm btn-outline-primary" onclick="validatePost()">
-                            <i class="bi bi-arrow-clockwise me-1"></i>Validate All
+                <div class="composer-card">
+                    <div class="composer-card-header">
+                        <h3><i class="bi bi-shield-check"></i> Validation</h3>
+                        <button class="btn btn-sm btn-secondary" onclick="validatePost()">
+                            <i class="bi bi-arrow-clockwise"></i> Validate
                         </button>
                     </div>
-                    <div class="card-body">
+                    <div class="composer-card-body" style="padding: var(--spacing-md);">
                         <div id="validation-results">
-                            <div class="text-center py-3 text-secondary">
-                                <i class="bi bi-check-circle fs-3"></i>
-                                <p class="mt-2 small mb-0">Select platforms and fill in content to validate</p>
+                            <div class="validation-placeholder">
+                                <i class="bi bi-check-circle"></i>
+                                <p>Select platforms and fill in content to validate</p>
                             </div>
                         </div>
                     </div>
                 </div>
 
                 <!-- Platform Limits Reference -->
-                <div class="card">
-                    <div class="card-header">
-                        <h5 class="mb-0"><i class="bi bi-info-circle me-2"></i>Quick Reference</h5>
+                <div class="composer-card">
+                    <div class="composer-card-header">
+                        <h3><i class="bi bi-info-circle"></i> Quick Reference</h3>
                     </div>
-                    <div class="card-body">
-                        <div class="table-responsive">
-                            <table class="table table-sm table-dark mb-0">
-                                <thead>
-                                    <tr>
-                                        <th>Platform</th>
-                                        <th>Caption Limit</th>
-                                        <th>Special</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr>
-                                        <td><i class="bi bi-instagram text-danger me-1"></i>Instagram</td>
-                                        <td>2,200</td>
-                                        <td>30 hashtags max</td>
-                                    </tr>
-                                    <tr>
-                                        <td><i class="bi bi-youtube text-danger me-1"></i>YouTube</td>
-                                        <td>5,000 desc</td>
-                                        <td>Title required</td>
-                                    </tr>
-                                    <tr>
-                                        <td><i class="bi bi-tiktok me-1"></i>TikTok</td>
-                                        <td>4,000</td>
-                                        <td>Video required</td>
-                                    </tr>
-                                    <tr>
-                                        <td><i class="bi bi-facebook text-primary me-1"></i>Facebook</td>
-                                        <td>63,206</td>
-                                        <td>-</td>
-                                    </tr>
-                                    <tr>
-                                        <td><i class="bi bi-linkedin text-primary me-1"></i>LinkedIn</td>
-                                        <td>3,000</td>
-                                        <td>-</td>
-                                    </tr>
-                                    <tr>
-                                        <td><i class="bi bi-twitter-x me-1"></i>X</td>
-                                        <td>280</td>
-                                        <td>Threads available</td>
-                                    </tr>
-                                    <tr>
-                                        <td><i class="bi bi-pinterest text-danger me-1"></i>Pinterest</td>
-                                        <td>500 desc</td>
-                                        <td>Board required</td>
-                                    </tr>
-                                </tbody>
-                            </table>
+                    <div class="composer-card-body" style="padding: var(--spacing-md);">
+                        <table class="reference-table">
+                            <thead>
+                                <tr>
+                                    <th>Platform</th>
+                                    <th>Caption</th>
+                                    <th>Notes</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><i class="bi bi-instagram"></i> Instagram</td>
+                                    <td>2,200</td>
+                                    <td>30 hashtags max</td>
+                                </tr>
+                                <tr>
+                                    <td><i class="bi bi-youtube"></i> YouTube</td>
+                                    <td>5,000</td>
+                                    <td>Title required</td>
+                                </tr>
+                                <tr>
+                                    <td><i class="bi bi-tiktok"></i> TikTok</td>
+                                    <td>4,000</td>
+                                    <td>Video required</td>
+                                </tr>
+                                <tr>
+                                    <td><i class="bi bi-facebook"></i> Facebook</td>
+                                    <td>63,206</td>
+                                    <td>-</td>
+                                </tr>
+                                <tr>
+                                    <td><i class="bi bi-linkedin"></i> LinkedIn</td>
+                                    <td>3,000</td>
+                                    <td>-</td>
+                                </tr>
+                                <tr>
+                                    <td><i class="bi bi-twitter-x"></i> X</td>
+                                    <td>280</td>
+                                    <td>Threads available</td>
+                                </tr>
+                                <tr>
+                                    <td><i class="bi bi-pinterest"></i> Pinterest</td>
+                                    <td>500</td>
+                                    <td>Board required</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Recent Posts -->
+                <div class="composer-card">
+                    <div class="composer-card-header">
+                        <h3><i class="bi bi-clock-history"></i> Recent Posts</h3>
+                        <button class="btn btn-sm btn-secondary" onclick="loadPosts()">
+                            <i class="bi bi-arrow-clockwise"></i>
+                        </button>
+                    </div>
+                    <div class="composer-card-body" style="padding: var(--spacing-md);">
+                        <div id="posts-list">
+                            <div class="empty-state">
+                                <i class="bi bi-hourglass-split"></i>
+                                <p>Loading posts...</p>
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
-    </div>
+    </main>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         // State management
         let selectedPlatforms = [];
@@ -916,6 +1135,7 @@
         let currentMediaUrl = '';
         let currentMediaType = '';
         let allPosts = [];
+        let scheduleMode = 'schedule';
 
         // Platform constraints for client-side validation
         const platformConstraints = {
@@ -942,7 +1162,6 @@
                 const data = await response.json();
 
                 if (data.connected) {
-                    // Try to get connected networks
                     try {
                         const networksResponse = await fetch('/api/metricool/networks');
                         const networksData = await networksResponse.json();
@@ -951,16 +1170,14 @@
                             connectedPlatforms = networksData.connected.map(n => n.toLowerCase());
                         }
                     } catch (e) {
-                        // If networks endpoint doesn't exist, assume all are potentially connected
                         connectedPlatforms = ['instagram', 'youtube', 'tiktok', 'facebook', 'linkedin', 'x', 'pinterest'];
                     }
 
                     updatePlatformConnectionStatus();
                 } else {
-                    // Show all as disconnected
                     document.querySelectorAll('.platform-badge').forEach(badge => {
                         badge.classList.add('disconnected');
-                        badge.querySelector('.connection-status').innerHTML = '<i class="bi bi-x-circle text-danger" style="font-size: 10px;"></i>';
+                        badge.querySelector('.connection-status').innerHTML = '<i class="bi bi-x-circle" style="font-size: 10px; color: #c00;"></i>';
                     });
                 }
             } catch (e) {
@@ -978,9 +1195,9 @@
 
                 const statusEl = badge.querySelector('.connection-status');
                 if (isConnected) {
-                    statusEl.innerHTML = '<i class="bi bi-check-circle text-success" style="font-size: 10px;"></i>';
+                    statusEl.innerHTML = '<i class="bi bi-check-circle" style="font-size: 10px; color: #00aa00;"></i>';
                 } else {
-                    statusEl.innerHTML = '<i class="bi bi-x-circle text-danger" style="font-size: 10px;"></i>';
+                    statusEl.innerHTML = '<i class="bi bi-x-circle" style="font-size: 10px; color: #c00;"></i>';
                 }
             });
         }
@@ -1014,13 +1231,21 @@
             overridesSection.style.display = selectedPlatforms.length > 0 ? 'block' : 'none';
         }
 
+        // Toggle override accordion
+        function toggleOverride(platform) {
+            const header = document.querySelector(`#${platform}-override .override-header`);
+            const body = document.getElementById(`${platform}-body`);
+
+            header.classList.toggle('expanded');
+            body.classList.toggle('show');
+        }
+
         // Character counting
         function updateCharacterCount() {
             const caption = document.getElementById('default-caption').value;
             const counter = document.getElementById('caption-counter');
             counter.textContent = `${caption.length} characters`;
 
-            // Check against shortest platform limit if any selected
             let minLimit = Infinity;
             selectedPlatforms.forEach(p => {
                 const limit = platformConstraints[p]?.captionMax;
@@ -1091,8 +1316,6 @@
         }
 
         function handleFile(file) {
-            // In a real implementation, you would upload the file here
-            // For now, we'll create a local preview
             const reader = new FileReader();
             reader.onload = function(e) {
                 showMediaPreview(e.target.result, file.type, file.name, file.size);
@@ -1108,7 +1331,6 @@
 
             currentMediaUrl = url;
 
-            // Determine media type from URL
             const videoExtensions = ['.mp4', '.mov', '.avi', '.webm', '.mkv', '.m4v'];
             const isVideo = videoExtensions.some(ext => url.toLowerCase().includes(ext));
             currentMediaType = isVideo ? 'video' : 'image';
@@ -1138,7 +1360,7 @@
             }
             info.textContent = infoText;
 
-            container.style.display = 'block';
+            container.style.display = 'flex';
             currentMediaUrl = src;
         }
 
@@ -1150,13 +1372,36 @@
             currentMediaType = '';
         }
 
+        // Schedule mode toggle
+        function setScheduleMode(mode) {
+            scheduleMode = mode;
+
+            document.getElementById('mode-schedule-btn').classList.toggle('active', mode === 'schedule');
+            document.getElementById('mode-now-btn').classList.toggle('active', mode === 'now');
+
+            document.getElementById('schedule-options').style.display = mode === 'schedule' ? 'block' : 'none';
+
+            const scheduleBtn = document.getElementById('scheduleBtn');
+            scheduleBtn.innerHTML = mode === 'schedule'
+                ? '<i class="bi bi-send"></i> Schedule'
+                : '<i class="bi bi-send-fill"></i> Post Now';
+        }
+
+        function setDefaultScheduleTime() {
+            const now = new Date();
+            now.setHours(now.getHours() + 1);
+            now.setMinutes(0);
+
+            document.getElementById('schedule-date').value = now.toISOString().split('T')[0];
+            document.getElementById('schedule-time').value = now.toTimeString().slice(0, 5);
+        }
+
         // Validation
         function validatePost() {
             const results = [];
             const caption = document.getElementById('default-caption').value;
             const hashtags = document.getElementById('default-hashtags').value;
 
-            // General validation
             if (selectedPlatforms.length === 0) {
                 results.push({ type: 'warning', message: 'No platforms selected', platform: 'general' });
             }
@@ -1165,12 +1410,10 @@
                 results.push({ type: 'warning', message: 'No caption provided', platform: 'general' });
             }
 
-            // Platform-specific validation
             selectedPlatforms.forEach(platform => {
                 const constraints = platformConstraints[platform];
                 const platformCaption = getPlatformCaption(platform) || caption;
 
-                // Caption length
                 if (constraints.captionMax && platformCaption.length > constraints.captionMax) {
                     results.push({
                         type: 'error',
@@ -1185,7 +1428,6 @@
                     });
                 }
 
-                // Media requirements
                 if (constraints.mediaRequired && !currentMediaUrl) {
                     results.push({
                         type: 'error',
@@ -1202,7 +1444,6 @@
                     });
                 }
 
-                // Title requirements
                 if (constraints.titleRequired) {
                     const titleEl = platform === 'youtube' ? document.getElementById('yt-title') : document.getElementById('pin-title');
                     if (!titleEl || !titleEl.value.trim()) {
@@ -1214,7 +1455,6 @@
                     }
                 }
 
-                // Board requirement (Pinterest)
                 if (constraints.boardRequired) {
                     const boardEl = document.getElementById('pin-board');
                     if (!boardEl || !boardEl.value.trim()) {
@@ -1226,7 +1466,6 @@
                     }
                 }
 
-                // Hashtag count (Instagram)
                 if (platform === 'instagram' && constraints.hashtagMax) {
                     const allHashtags = (platformCaption + ' ' + hashtags).match(/#\w+/g) || [];
                     if (allHashtags.length > constraints.hashtagMax) {
@@ -1292,24 +1531,6 @@
             container.innerHTML = html;
         }
 
-        // Schedule mode toggle
-        function updateScheduleMode() {
-            const isScheduled = document.getElementById('mode-schedule').checked;
-            document.getElementById('schedule-options').style.display = isScheduled ? 'block' : 'none';
-            document.getElementById('scheduleBtn').innerHTML = isScheduled
-                ? '<i class="bi bi-send me-1"></i>Schedule to Metricool'
-                : '<i class="bi bi-send-fill me-1"></i>Post Now';
-        }
-
-        function setDefaultScheduleTime() {
-            const now = new Date();
-            now.setHours(now.getHours() + 1);
-            now.setMinutes(0);
-
-            document.getElementById('schedule-date').value = now.toISOString().split('T')[0];
-            document.getElementById('schedule-time').value = now.toTimeString().slice(0, 5);
-        }
-
         // Create/Save Post
         async function createPost() {
             const postData = collectPostData();
@@ -1340,20 +1561,16 @@
             const postId = document.getElementById('post-id').value;
             const postData = collectPostData();
 
-            // Add platform overrides to postData
             postData.platform_overrides = buildPlatformSpecificData();
 
             try {
                 let response;
                 if (postId) {
-                    // Update existing post via publication updates
                     response = await fetch(`/api/social/posts/${postId}`, {
                         method: 'GET'
                     });
                     const existingPost = await response.json();
 
-                    // For now, create a new post if updating isn't directly supported
-                    // In a full implementation, you'd update each publication
                     response = await fetch('/api/social/posts', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
@@ -1388,10 +1605,9 @@
                 return;
             }
 
-            const isPostNow = document.getElementById('mode-now').checked;
+            const isPostNow = scheduleMode === 'now';
             const postData = collectPostData();
 
-            // Build schedule info
             let scheduledTime;
             if (isPostNow) {
                 scheduledTime = new Date().toISOString();
@@ -1401,12 +1617,10 @@
                 scheduledTime = `${date}T${time}:00`;
             }
 
-            // First, create/save the post in our database
             postData.platform_overrides = buildPlatformSpecificData();
             postData.scheduled_time = scheduledTime;
 
             try {
-                // Create the post in our system
                 const createResponse = await fetch('/api/social/posts', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -1422,7 +1636,6 @@
                 const postId = createData.post?.id;
                 document.getElementById('post-id').value = postId;
 
-                // Now schedule to Metricool
                 const scheduleData = {
                     content: postData.default_caption,
                     platforms: selectedPlatforms,
@@ -1444,7 +1657,6 @@
                     alert(isPostNow ? 'Post submitted successfully!' : 'Post scheduled successfully!');
                     loadPosts();
                 } else {
-                    // Post was saved but scheduling failed
                     alert('Post saved but scheduling failed: ' + (scheduleResult.error || 'Unknown error'));
                 }
             } catch (e) {
@@ -1542,9 +1754,9 @@
             } catch (e) {
                 console.error('Failed to load posts:', e);
                 document.getElementById('posts-list').innerHTML = `
-                    <div class="text-center py-4 text-danger">
-                        <i class="bi bi-exclamation-triangle fs-3"></i>
-                        <p class="mt-2 small">Failed to load posts</p>
+                    <div class="empty-state" style="color: #c00;">
+                        <i class="bi bi-exclamation-triangle"></i>
+                        <p>Failed to load posts</p>
                     </div>
                 `;
             }
@@ -1555,9 +1767,9 @@
 
             if (allPosts.length === 0) {
                 container.innerHTML = `
-                    <div class="text-center py-4 text-secondary">
-                        <i class="bi bi-inbox fs-3"></i>
-                        <p class="mt-2 small">No posts yet</p>
+                    <div class="empty-state">
+                        <i class="bi bi-inbox"></i>
+                        <p>No posts yet</p>
                     </div>
                 `;
                 return;
@@ -1570,14 +1782,14 @@
 
                 return `
                     <div class="post-item" onclick="loadPost(${post.id})">
-                        <div class="d-flex justify-content-between align-items-start mb-2">
-                            <span class="small text-truncate" style="max-width: 180px;">${escapeHtml(title)}</span>
+                        <div class="post-item-header">
+                            <span class="post-item-title">${escapeHtml(title)}</span>
                             <span class="status-badge status-${status}">${status}</span>
                         </div>
-                        <div class="d-flex justify-content-between align-items-center">
-                            <small class="text-secondary">${date}</small>
-                            <div>
-                                ${(post.platforms || []).map(p => `<i class="bi bi-${getPlatformIcon(p)} me-1" style="font-size: 10px;"></i>`).join('')}
+                        <div class="post-item-footer">
+                            <span class="post-item-date">${date}</span>
+                            <div class="post-item-platforms">
+                                ${(post.platforms || []).map(p => `<i class="bi bi-${getPlatformIcon(p)}"></i>`).join('')}
                             </div>
                         </div>
                     </div>
@@ -1622,13 +1834,11 @@
                 previewMediaUrl();
             }
 
-            // Reset platform selection
             document.querySelectorAll('.platform-badge.selected').forEach(el => {
                 el.classList.remove('selected');
             });
             selectedPlatforms = [];
 
-            // Select platforms from post
             if (post.platforms && post.platforms.length > 0) {
                 post.platforms.forEach(platform => {
                     const badge = document.querySelector(`.platform-badge[data-platform="${platform}"]`);
@@ -1654,15 +1864,13 @@
 
             removeMedia();
 
-            // Clear platform selections
             document.querySelectorAll('.platform-badge.selected').forEach(el => {
                 el.classList.remove('selected');
             });
             selectedPlatforms = [];
             updateOverridesVisibility();
 
-            // Clear all platform-specific fields
-            document.querySelectorAll('.accordion-body input, .accordion-body textarea, .accordion-body select').forEach(el => {
+            document.querySelectorAll('.override-body input, .override-body textarea, .override-body select').forEach(el => {
                 if (el.type === 'checkbox') {
                     el.checked = el.id.includes('allow') || el.id.includes('preview');
                 } else if (el.tagName === 'SELECT') {
@@ -1674,9 +1882,9 @@
 
             updateCharacterCount();
             document.getElementById('validation-results').innerHTML = `
-                <div class="text-center py-3 text-secondary">
-                    <i class="bi bi-check-circle fs-3"></i>
-                    <p class="mt-2 small mb-0">Select platforms and fill in content to validate</p>
+                <div class="validation-placeholder">
+                    <i class="bi bi-check-circle"></i>
+                    <p>Select platforms and fill in content to validate</p>
                 </div>
             `;
         }

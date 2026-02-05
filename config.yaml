@@ -119,6 +119,55 @@ shorts:
     add_grain: false  # Subtle film grain effect
     text_style: "dot_brand"  # dot_brand, minimal, bold
 
+# =============================================================================
+# ELEVENLABS - Voice AI Integration
+# =============================================================================
+elevenlabs:
+  # Enable/disable ElevenLabs integration
+  enabled: true
+
+  # API key (use environment variable for security)
+  api_key: "${ELEVENLABS_API_KEY}"
+
+  # Default voice settings
+  voice:
+    # Voice ID or name: george, sarah, daniel, charlotte, brian, lily
+    # Or use a custom voice ID from your ElevenLabs account
+    default_voice: "george"
+
+    # Model: multilingual_v2, flash_v2_5, turbo_v2_5, v3
+    # - multilingual_v2: High quality, 29 languages (recommended)
+    # - flash_v2_5: Ultra-low latency (~75ms), 32 languages
+    # - v3: Highest quality, 74 languages
+    default_model: "multilingual_v2"
+
+    # Voice tuning
+    stability: 0.5           # 0.0-1.0, lower = more expressive
+    similarity_boost: 0.75   # 0.0-1.0, higher = closer to original voice
+    style: 0.5               # 0.0-1.0, exaggerates voice style
+    use_speaker_boost: true  # Enhances clarity
+
+  # Language settings
+  default_language: "en"     # ISO 639-1 code (en, de, es, fr, etc.)
+
+  # Output settings
+  output_format: "mp3_44100_128"  # mp3_44100_128, mp3_44100_192, pcm_24000
+
+  # Shorts voiceover settings
+  shorts:
+    enabled: true            # Generate voiceovers for shorts
+    voice: "george"          # Voice for shorts (can differ from default)
+    model: "flash_v2_5"      # Use fast model for shorts
+
+    # Which text overlays to voice
+    voice_hook: true         # Voice the hook text
+    voice_mood: false        # Voice the mood text
+    voice_cta: true          # Voice the CTA text
+
+    # Audio mixing
+    voiceover_volume: 1.0    # 0.0-1.0
+    music_ducking: 0.3       # Lower music volume during voiceover (0.0-1.0)
+
 # Google Drive Integration (optional)
 google_drive:
   enabled: false
