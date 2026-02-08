@@ -1,6 +1,24 @@
 version: '3.8'
 
 services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: bryzant_postgres
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=bryzant
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d bryzant"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
   linkedin-automation:
     build: .
     container_name: linkedin_automation
@@ -19,6 +37,7 @@ services:
     # Optional: Set timezone
     environment:
       - TZ=Europe/Berlin
+      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/bryzant
     
     # Resource limits (optional)
     deploy:
@@ -32,7 +51,7 @@ services:
     
     # Health check
     healthcheck:
-      test: ["CMD", "python", "-c", "import sqlite3; sqlite3.connect('/app/data/content.db').close()"]
+      test: ["CMD", "python", "-c", "import os, psycopg2; psycopg2.connect(os.environ['DATABASE_URL']).close()"]
       interval: 5m
       timeout: 10s
       retries: 3
@@ -44,3 +63,6 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+
+volumes:
+  postgres_data:

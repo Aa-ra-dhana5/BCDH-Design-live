@@ -32,6 +32,7 @@ google-auth-oauthlib>=1.0.0
 
 # Database
 # SQLite is included with Python
+psycopg2-binary==2.9.9
 
 # Optional: Web scraping fallback
 selenium==4.16.0

@@ -776,10 +776,13 @@ class PublicationService:
     def _build_metricool_payload(self, publication: Dict, asset: Dict = None) -> Dict:
         """Build the Metricool API payload for a publication"""
         platform = publication['platform'].lower()
+        provider = 'twitter' if platform in ('x', 'twitter') else platform
 
         payload = {
-            'content': publication.get('caption') or '',
-            'networks': [platform],
+            # Metricool v2 scheduler expects `text` and `providers`
+            'text': publication.get('caption') or '',
+            # Metricool backend expects providers as objects (ProviderStatus), not raw strings.
+            'providers': [{'provider': provider}],
         }
 
         # Add scheduled time
@@ -801,26 +804,26 @@ class PublicationService:
 
         # Add platform-specific fields
         if platform == 'instagram':
-            payload['instagram'] = {
+            payload['instagramData'] = {
                 'postType': publication.get('post_type', 'FEED'),
                 'firstComment': publication.get('first_comment', '')
             }
         elif platform == 'youtube':
-            payload['youtube'] = {
+            payload['youtubeData'] = {
                 'title': publication.get('title') or publication.get('caption', '')[:100],
                 'description': publication.get('caption', ''),
                 'visibility': publication.get('privacy', 'PUBLIC'),
                 'tags': publication.get('tags', [])
             }
         elif platform == 'tiktok':
-            payload['tiktok'] = {
+            payload['tiktokData'] = {
                 'privacy': publication.get('privacy', 'PUBLIC'),
                 'allowComments': True,
                 'allowDuet': True,
                 'allowStitch': True
             }
         elif platform == 'facebook':
-            payload['facebook'] = {
+            payload['facebookData'] = {
                 'postToPage': True
             }
         elif platform == 'linkedin':
@@ -828,19 +831,19 @@ class PublicationService:
             if publication.get('first_comment'):
                 linkedin_payload['firstComment'] = publication['first_comment']
             if linkedin_payload:
-                payload['linkedin'] = linkedin_payload
-        elif platform == 'x':
+                payload['linkedinData'] = linkedin_payload
+        elif platform in ('x', 'twitter'):
             x_payload = {}
             if publication.get('reply_permission'):
                 x_payload['replyPermission'] = publication['reply_permission']
             if x_payload:
-                payload['x'] = x_payload
+                payload['twitterData'] = x_payload
         elif platform == 'pinterest':
-            payload['pinterest'] = {
+            payload['pinterestData'] = {
                 'title': publication.get('title', ''),
             }
             if publication.get('link'):
-                payload['pinterest']['externalLink'] = publication['link']
+                payload['pinterestData']['externalLink'] = publication['link']
 
         return payload
 

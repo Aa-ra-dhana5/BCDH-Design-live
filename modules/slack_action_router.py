@@ -13,11 +13,12 @@ Handles:
 import json
 import logging
 import os
-import sqlite3
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Callable
 
 logger = logging.getLogger(__name__)
+
+from modules.database import Database
 
 
 class SlackActionRouter:
@@ -33,22 +34,26 @@ class SlackActionRouter:
         """Initialize action router
 
         Args:
-            db_path: Path to SQLite database
+            db_path: Postgres database URL (or env:DATABASE_URL)
             task_parser: TaskParser instance for creating tasks
             content_processor: ContentProcessor for rewrites
             rss_client: RSSClient for feed management
         """
-        self.db_path = db_path or os.path.join('data', 'bryzant.db')
+        self.db_path = db_path or 'env:DATABASE_URL'
+        self.db = Database(self.db_path)
+        # Ensure required tables exist
+        self.db.initialize()
         self.task_parser = task_parser
         self.content_processor = content_processor
         self.rss_client = rss_client
         self.config_path = os.path.join('config', 'config.json')
 
-    def _get_db_connection(self) -> sqlite3.Connection:
+    def _is_postgres(self) -> bool:
+        return getattr(self.db, "backend", "") == "postgres"
+
+    def _get_db_connection(self):
         """Get database connection"""
-        conn = sqlite3.connect(self.db_path)
-        conn.row_factory = sqlite3.Row
-        return conn
+        return self.db.connection
 
     def _load_config(self) -> Dict:
         """Load configuration file"""
@@ -141,14 +146,21 @@ class SlackActionRouter:
         assignee = params.get('assignee')
         tags = json.dumps(params.get('tags', []))
 
-        cursor.execute('''
-            INSERT INTO tasks (title, description, priority, due_date, assignee, tags, source, status)
-            VALUES (?, ?, ?, ?, ?, ?, 'slack', 'pending')
-        ''', (title, description, priority, due_date, assignee, tags))
+        if self._is_postgres():
+            cursor.execute('''
+                INSERT INTO tasks (title, description, priority, due_date, assignee, tags, source, status)
+                VALUES (%s, %s, %s, %s, %s, %s, 'slack', 'pending')
+                RETURNING id
+            ''', (title, description, priority, due_date, assignee, tags))
+            task_id = cursor.fetchone()['id']
+        else:
+            cursor.execute('''
+                INSERT INTO tasks (title, description, priority, due_date, assignee, tags, source, status)
+                VALUES (?, ?, ?, ?, ?, ?, 'slack', 'pending')
+            ''', (title, description, priority, due_date, assignee, tags))
+            task_id = cursor.lastrowid
 
         conn.commit()
-        task_id = cursor.lastrowid
-        conn.close()
 
         priority_emoji = {'high': ':red_circle:', 'medium': ':large_yellow_circle:', 'low': ':white_circle:'}.get(priority, ':white_circle:')
 
@@ -182,12 +194,20 @@ class SlackActionRouter:
 
         if due_date:
             cursor.execute('''
+                SELECT * FROM tasks WHERE due_date = %s AND status != 'completed'
+                ORDER BY CASE priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END
+                LIMIT 10
+            ''' if self._is_postgres() else '''
                 SELECT * FROM tasks WHERE due_date = ? AND status != 'completed'
                 ORDER BY CASE priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END
                 LIMIT 10
             ''', (due_date,))
         elif status:
             cursor.execute('''
+                SELECT * FROM tasks WHERE status = %s
+                ORDER BY CASE priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END
+                LIMIT 10
+            ''' if self._is_postgres() else '''
                 SELECT * FROM tasks WHERE status = ?
                 ORDER BY CASE priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END
                 LIMIT 10
@@ -200,7 +220,6 @@ class SlackActionRouter:
             ''')
 
         tasks = [dict(row) for row in cursor.fetchall()]
-        conn.close()
 
         if not tasks:
             return {'success': True, 'message': "No tasks found."}
@@ -231,15 +250,16 @@ class SlackActionRouter:
         cursor = conn.cursor()
         cursor.execute('''
             UPDATE tasks SET status = 'completed', completed_at = CURRENT_TIMESTAMP
+            WHERE id = %s
+        ''' if self._is_postgres() else '''
+            UPDATE tasks SET status = 'completed', completed_at = CURRENT_TIMESTAMP
             WHERE id = ?
         ''', (task_id,))
         conn.commit()
 
         if cursor.rowcount == 0:
-            conn.close()
             return {'success': False, 'message': f"Task #{task_id} not found"}
 
-        conn.close()
         return {'success': True, 'message': f":white_check_mark: Task #{task_id} completed!"}
 
     def _task_update(self, params: Dict) -> Dict:
@@ -253,7 +273,7 @@ class SlackActionRouter:
 
         for field in ['title', 'description', 'priority', 'due_date', 'assignee', 'status']:
             if field in params and params[field]:
-                updates.append(f"{field} = ?")
+                updates.append(f"{field} = %s" if self._is_postgres() else f"{field} = ?")
                 values.append(params[field])
 
         if not updates:
@@ -264,10 +284,9 @@ class SlackActionRouter:
         cursor = conn.cursor()
         cursor.execute(f'''
             UPDATE tasks SET {', '.join(updates)}, updated_at = CURRENT_TIMESTAMP
-            WHERE id = ?
+            WHERE id = {'%s' if self._is_postgres() else '?'}
         ''', values)
         conn.commit()
-        conn.close()
 
         return {'success': True, 'message': f":pencil2: Task #{task_id} updated!"}
 
@@ -279,9 +298,11 @@ class SlackActionRouter:
 
         conn = self._get_db_connection()
         cursor = conn.cursor()
-        cursor.execute('DELETE FROM tasks WHERE id = ?', (task_id,))
+        cursor.execute(
+            'DELETE FROM tasks WHERE id = %s' if self._is_postgres() else 'DELETE FROM tasks WHERE id = ?',
+            (task_id,)
+        )
         conn.commit()
-        conn.close()
 
         return {'success': True, 'message': f":wastebasket: Task #{task_id} deleted"}
 
@@ -427,11 +448,16 @@ class SlackActionRouter:
             FROM rss_ratings
             WHERE rating > 0
             ORDER BY rated_at DESC
+            LIMIT %s
+        ''' if self._is_postgres() else '''
+            SELECT entry_title, entry_url, source, rating, rated_at
+            FROM rss_ratings
+            WHERE rating > 0
+            ORDER BY rated_at DESC
             LIMIT ?
         ''', (count,))
 
         articles = [dict(row) for row in cursor.fetchall()]
-        conn.close()
 
         if not articles:
             return {'success': True, 'message': "No rated articles yet. Rate some RSS items to see top picks!"}
@@ -467,7 +493,6 @@ class SlackActionRouter:
         ''')
 
         prefs = [dict(row) for row in cursor.fetchall()]
-        conn.close()
 
         if not prefs:
             return {'success': True, 'message': "No preferences learned yet. Rate some articles!"}
@@ -514,14 +539,21 @@ class SlackActionRouter:
         conn = self._get_db_connection()
         cursor = conn.cursor()
 
-        cursor.execute('''
-            INSERT INTO scheduled_posts (content, scheduled_time, platform, status)
-            VALUES (?, ?, ?, 'pending')
-        ''', (content, time, platform))
+        if self._is_postgres():
+            cursor.execute('''
+                INSERT INTO scheduled_posts (content, scheduled_time, platform, status)
+                VALUES (%s, %s, %s, 'pending')
+                RETURNING id
+            ''', (content, time, platform))
+            post_id = cursor.fetchone()['id']
+        else:
+            cursor.execute('''
+                INSERT INTO scheduled_posts (content, scheduled_time, platform, status)
+                VALUES (?, ?, ?, 'pending')
+            ''', (content, time, platform))
+            post_id = cursor.lastrowid
 
         conn.commit()
-        post_id = cursor.lastrowid
-        conn.close()
 
         return {
             'success': True,
@@ -558,7 +590,6 @@ class SlackActionRouter:
         ''')
 
         posts = [dict(row) for row in cursor.fetchall()]
-        conn.close()
 
         if not posts:
             return {'success': True, 'message': "No scheduled posts. Schedule one with: `Schedule for tomorrow: Hello world`"}
@@ -586,15 +617,16 @@ class SlackActionRouter:
         cursor = conn.cursor()
         cursor.execute('''
             UPDATE scheduled_posts SET status = 'cancelled'
+            WHERE id = %s AND status = 'pending'
+        ''' if self._is_postgres() else '''
+            UPDATE scheduled_posts SET status = 'cancelled'
             WHERE id = ? AND status = 'pending'
         ''', (post_id,))
         conn.commit()
 
         if cursor.rowcount == 0:
-            conn.close()
             return {'success': False, 'message': f"Post #{post_id} not found or already processed"}
 
-        conn.close()
         return {'success': True, 'message': f":no_entry: Cancelled scheduled post #{post_id}"}
 
     # ==================== ANALYTICS HANDLERS ====================
@@ -605,24 +637,35 @@ class SlackActionRouter:
 
         conn = self._get_db_connection()
         cursor = conn.cursor()
+        try:
+            days_int = int(days)
+        except Exception:
+            days_int = 7
+        cutoff = datetime.utcnow() - timedelta(days=days_int)
 
         # Get task stats
         cursor.execute('''
             SELECT status, COUNT(*) as count FROM tasks
-            WHERE created_at >= date('now', ?)
+            WHERE created_at >= %s
             GROUP BY status
-        ''', (f'-{days} days',))
+        ''' if self._is_postgres() else '''
+            SELECT status, COUNT(*) as count FROM tasks
+            WHERE created_at >= ?
+            GROUP BY status
+        ''', (cutoff,))
         task_stats = {row['status']: row['count'] for row in cursor.fetchall()}
 
         # Get post stats
         cursor.execute('''
             SELECT status, COUNT(*) as count FROM scheduled_posts
-            WHERE created_at >= date('now', ?)
+            WHERE created_at >= %s
             GROUP BY status
-        ''', (f'-{days} days',))
+        ''' if self._is_postgres() else '''
+            SELECT status, COUNT(*) as count FROM scheduled_posts
+            WHERE created_at >= ?
+            GROUP BY status
+        ''', (cutoff,))
         post_stats = {row['status']: row['count'] for row in cursor.fetchall()}
-
-        conn.close()
 
         total_tasks = sum(task_stats.values())
         completed_tasks = task_stats.get('completed', 0)
@@ -658,16 +701,14 @@ class SlackActionRouter:
         cursor = conn.cursor()
 
         # Count pending items
-        cursor.execute('SELECT COUNT(*) as c FROM tasks WHERE status = "pending"')
+        cursor.execute("SELECT COUNT(*) as c FROM tasks WHERE status = 'pending'")
         pending_tasks = cursor.fetchone()['c']
 
-        cursor.execute('SELECT COUNT(*) as c FROM scheduled_posts WHERE status = "pending"')
+        cursor.execute("SELECT COUNT(*) as c FROM scheduled_posts WHERE status = 'pending'")
         pending_posts = cursor.fetchone()['c']
 
         config = self._load_config()
         feed_count = len(config.get('rss', {}).get('feeds', []))
-
-        conn.close()
 
         return {
             'success': True,

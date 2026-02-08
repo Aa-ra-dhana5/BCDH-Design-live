@@ -207,7 +207,9 @@ scheduling:
   timezone: Europe/Berlin
 storage:
   cache_duration_hours: 168
-  database_path: ./data/content.db
+  # Use one shared Postgres database for content + tasks + shorts.
+  # The app will resolve env:VAR_NAME at runtime (loaded from .env).
+  database_path: env:DATABASE_URL
   keep_history_days: 90
 x:
   api_key: ${TWITTER_API_KEY}

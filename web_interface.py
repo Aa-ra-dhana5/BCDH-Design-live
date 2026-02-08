@@ -14,6 +14,7 @@ from pathlib import Path
 import threading
 import webbrowser
 import logging
+from google import genai
 
 # Add parent directory to path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -96,7 +97,8 @@ class AutomationManager:
     def setup_components(self):
         """Initialize all components"""
         try:
-            self.database = Database('./data/content.db')
+            db_path = (self.config.get('storage', {}) or {}).get('database_path', 'env:DATABASE_URL')
+            self.database = Database(db_path)
             self.database.initialize()
             
             if self.config['content_sources'].get('use_rss'):
@@ -322,9 +324,8 @@ class AutomationManager:
                 try:
                     shorts_config = self.config.get('shorts', {})
 
-                    # Use separate database for shorts to avoid conflicts
-                    self.shorts_db = Database('./data/bryzant_shorts.db')
-                    self.shorts_db.initialize()
+                    # Use the same database for everything (content + tasks + shorts)
+                    self.shorts_db = self.database
 
                     # Initialize mood calendar if empty
                     if not self.shorts_db.get_all_mood_calendar():
@@ -405,7 +406,8 @@ class AutomationManager:
                 assignee=task_data.get('assignee'),
                 tags=task_data.get('tags', []),
                 source=source,
-                slack_channel_id=slack_channel_id
+                slack_channel_id=slack_channel_id,
+                status=task_data.get('status', 'pending')
             )
 
             return {'success': True, 'task': task}
@@ -443,7 +445,7 @@ class AutomationManager:
 
             # Initialize router with database
             router = SlackActionRouter(
-                db_path=os.path.join('data', 'bryzant.db'),
+                db_path=os.getenv('DATABASE_URL') or 'env:DATABASE_URL',
                 task_parser=self.task_parser,
                 content_processor=self.content_processor,
                 rss_client=getattr(self, 'rss_client', None)
@@ -1547,6 +1549,74 @@ def generate_nano_banana_image(prompt: str, aspect_ratio: str, count: int, model
     })
 
 
+def build_smart_image_query(keywords):
+    """
+    Build a smart image search query from keywords using multiple strategies.
+    Returns a list of query variations ordered by relevance.
+    """
+    if not keywords:
+        return ['business']
+    
+    # Strategy 1: Score keywords by importance
+    # Longer keywords are often more specific and visual
+    # Keywords appearing earlier in the list are typically more important
+    scored_keywords = []
+    for i, keyword in enumerate(keywords):
+        score = 0
+        # Longer keywords get higher score (more specific)
+        score += len(keyword) * 2
+        # Earlier keywords get higher score (more important)
+        score += (len(keywords) - i) * 3
+        # Prefer keywords that look like nouns (common noun endings)
+        if keyword.endswith(('tion', 'sion', 'ment', 'ness', 'ity', 'er', 'or', 'ing')):
+            score += 5
+        scored_keywords.append((keyword, score))
+    
+    # Sort by score (highest first)
+    scored_keywords.sort(key=lambda x: x[1], reverse=True)
+    top_keywords = [kw[0] for kw in scored_keywords]
+    
+    # Strategy 2: Build multiple query variations
+    queries = []
+    
+    # Variation 1: Top 2-3 most important keywords (most specific)
+    if len(top_keywords) >= 2:
+        queries.append(' '.join(top_keywords[:2]))
+    if len(top_keywords) >= 3:
+        queries.append(' '.join(top_keywords[:3]))
+    
+    # Variation 2: Single most important keyword (if it's substantial)
+    if top_keywords and len(top_keywords[0]) >= 5:
+        queries.append(top_keywords[0])
+    
+    # Variation 3: Combine top keyword with second/third (if they complement)
+    if len(top_keywords) >= 3:
+        # Try combining 1st and 3rd (skip 2nd if it's too similar)
+        if len(top_keywords[0]) + len(top_keywords[2]) <= 30:  # Keep query reasonable length
+            queries.append(f"{top_keywords[0]} {top_keywords[2]}")
+    
+    # Variation 4: Use original order if it differs significantly
+    if keywords != top_keywords[:len(keywords)]:
+        if len(keywords) >= 2:
+            queries.append(' '.join(keywords[:2]))
+        if len(keywords) >= 3:
+            queries.append(' '.join(keywords[:3]))
+    
+    # Remove duplicates while preserving order
+    seen = set()
+    unique_queries = []
+    for q in queries:
+        if q not in seen:
+            seen.add(q)
+            unique_queries.append(q)
+    
+    # Ensure we have at least one query
+    if not unique_queries:
+        unique_queries.append(' '.join(keywords[:2]) if len(keywords) >= 2 else keywords[0] if keywords else 'business')
+    
+    return unique_queries
+
+
 @app.route('/api/image-suggestions', methods=['POST'])
 def get_image_suggestions():
     """Get image suggestions from the web based on keywords"""
@@ -1559,14 +1629,19 @@ def get_image_suggestions():
         if not keywords:
             return jsonify({'success': False, 'error': 'No keywords provided'})
 
+        # Build smart query variations
+        query_variations = build_smart_image_query(keywords)
+        primary_query = query_variations[0]  # Use best query as primary
+        logger.info(f"[IMAGE SEARCH] Keywords: {keywords}, Primary query: '{primary_query}', All variations: {query_variations}")
+        
         # Use Unsplash API for free stock images
         unsplash_key = os.getenv('UNSPLASH_ACCESS_KEY')
 
         images = []
 
         if unsplash_key:
-            # Use Unsplash API with pagination
-            query = ' '.join(keywords[:3])
+            # Use Unsplash API with pagination - try primary query first
+            query = primary_query
             response = http_requests.get(
                 'https://api.unsplash.com/search/photos',
                 params={
@@ -1596,7 +1671,7 @@ def get_image_suggestions():
         if not images:
             pexels_key = os.getenv('PEXELS_API_KEY')
             if pexels_key:
-                query = ' '.join(keywords[:3])
+                query = primary_query
                 response = http_requests.get(
                     'https://api.pexels.com/v1/search',
                     params={
@@ -1622,7 +1697,7 @@ def get_image_suggestions():
         if not images:
             pixabay_key = os.getenv('PIXABAY_API_KEY')
             if pixabay_key:
-                query = ' '.join(keywords[:3])
+                query = primary_query
                 response = http_requests.get(
                     'https://pixabay.com/api/',
                     params={
@@ -1648,7 +1723,7 @@ def get_image_suggestions():
 
         # Fallback: Try Wikimedia Commons (free, no API key needed)
         if not images:
-            query = ' '.join(keywords[:3])
+            query = primary_query
             try:
                 response = http_requests.get(
                     'https://commons.wikimedia.org/w/api.php',
@@ -1687,7 +1762,7 @@ def get_image_suggestions():
             logger.info("No image API configured, using placeholder images")
             # Use Lorem Picsum for placeholder images (no API key needed)
             # Include page in seed to get different images on "Load More"
-            query = '_'.join(keywords[:2]) if keywords else 'business'
+            query = primary_query.replace(' ', '_') if keywords else 'business'
             base_offset = page * count
             for i in range(min(count, 6)):
                 # Generate unique seed for each image based on keywords and page
@@ -1704,6 +1779,8 @@ def get_image_suggestions():
             'success': True,
             'images': images,
             'keywords': keywords,
+            'query_used': primary_query,
+            'query_variations': query_variations,
             'source': 'placeholder' if images and images[0].get('source') == 'Placeholder' else 'api'
         })
 
@@ -2807,10 +2884,46 @@ def start_deep_research():
             return jsonify({'success': False, 'error': 'Google API key not configured'})
 
         # Build research query
-        query = f"Research: {topic}"
+        # Build deep research query for content feed generation
+        query = f"""
+        You are a music industry research assistant.
+
+        Research the topic: "{topic}"
+        """
+
         if focus:
-            query += f". Focus on: {focus}"
-        query += ". Provide 3-5 key insights that would make engaging LinkedIn posts. For each insight, include a catchy headline and 2-3 sentences of content."
+            query += f"""
+        Primary focus areas: {focus}
+        """
+
+        query += """
+        Perform detailed, up-to-date research and identify meaningful insights.
+
+        Requirements:
+        - Find 3-5 high-quality insights based on real-world trends, events, or data
+        - Insights should be relevant to professionals, artists, DJs, promoters, or music businesses
+        - Prefer factual, time-sensitive, or location-based information when applicable
+
+        For EACH insight, return:
+        1. A short, catchy headline (max 10 words)
+        2. One strong reference point ONLY:
+        - A notable event, artist, venue, statistic, or industry signal
+        - Written in 1 concise sentence
+        3. (Optional) Mention why this insight matters for the music industry
+
+        Output format (strict):
+        [
+        {
+            "headline": "",
+            "reference": "",
+            "why_it_matters": ""
+        }
+        ]
+
+        Do NOT write marketing fluff.
+        Do NOT speculate.
+        Prioritize accuracy, relevance, and usefulness.
+        """
 
         logger.info(f"[DEEP RESEARCH] Starting research: {topic}")
 
@@ -2931,54 +3044,39 @@ def check_research_status():
 
         google_key = os.getenv('GOOGLE_API_KEY') or os.getenv('GEMINI_API_KEY')
 
-        try:
-            from google import genai
+        client = genai.Client(api_key=google_key)
+        # Retrieve the latest state of the interaction
+        interaction = client.interactions.get(id=interaction_id)
 
-            client = genai.Client(api_key=google_key)
-            interaction = client.interactions.get(id=interaction_id)
+        current_status = interaction.status.lower()
 
-            if interaction.done:
-                # Get results
-                results = []
-                if interaction.output:
-                    text = str(interaction.output)
-                    topic = active_research.get(interaction_id, {}).get('topic', 'Research')
-                    results = parse_research_results(text, topic)
+        if current_status == "completed":
+            results = []
+            # UPDATED: Results are in the 'outputs' list
+            if hasattr(interaction, 'outputs') and interaction.outputs:
+                # The final report is the last output part
+                report_text = interaction.outputs[-1].text
+                topic = active_research.get(interaction_id, {}).get('topic', 'Research')
+                results = parse_research_results(report_text, topic)
 
-                    # Add to content store
-                    for item in results:
-                        if automation.manual_handler:
-                            automation.manual_handler.add_content(
-                                content=item['content'],
-                                source=f"Research: {topic}",
-                                url=None,
-                                image_url=None,
-                                metadata={'type': 'research'}
-                            )
+            # Cleanup local tracking
+            active_research.pop(interaction_id, None)
 
-                # Cleanup
-                if interaction_id in active_research:
-                    del active_research[interaction_id]
-
-                return jsonify({
-                    'success': True,
-                    'done': True,
-                    'results': results
-                })
-            else:
-                return jsonify({
-                    'success': True,
-                    'done': False,
-                    'status': 'researching'
-                })
-
-        except Exception as e:
-            logger.error(f"[DEEP RESEARCH] Status check error: {e}")
-            return jsonify({'success': False, 'done': True, 'error': str(e)})
+            return jsonify({
+                'success': True,
+                'done': True,
+                'results': results
+            })
+        
+        elif current_status == "failed":
+            return jsonify({'success': False, 'done': True, 'error': 'Research agent failed'})
+            
+        else:
+            return jsonify({'success': True, 'done': False, 'status': current_status})
 
     except Exception as e:
+        logger.error(f"Status Error: {e}")
         return jsonify({'success': False, 'error': str(e)})
-
 
 # =====================
 # METRICOOL API ROUTES
@@ -4138,7 +4236,12 @@ def create_task():
                 'source': data.get('source', 'api')
             }
 
-        task = automation.database.create_task(**task_data)
+        # Filter to only include fields accepted by create_task
+        accepted_fields = ['title', 'description', 'priority', 'due_date', 'assignee', 
+                          'tags', 'source', 'slack_message_ts', 'slack_channel_id', 'status']
+        filtered_task_data = {k: v for k, v in task_data.items() if k in accepted_fields}
+
+        task = automation.database.create_task(**filtered_task_data)
 
         # Sync to Focalboard if configured
         if automation.focalboard_client and automation.focalboard_client.is_configured():
@@ -4421,7 +4524,7 @@ def slack_commands():
         channel_id = request.form.get('channel_id')
 
         parser = SlackCommandParser()
-        router = SlackActionRouter(db_path=os.path.join('data', 'bryzant.db'))
+        router = SlackActionRouter(db_path=os.getenv('DATABASE_URL') or 'env:DATABASE_URL')
 
         # Map slash commands to intents
         if command == '/todo':
@@ -4484,7 +4587,7 @@ def slack_interactions():
                 if action_id.startswith('complete_task_'):
                     task_id = action_id.replace('complete_task_', '')
                     from modules.slack_action_router import SlackActionRouter
-                    router = SlackActionRouter(db_path=os.path.join('data', 'bryzant.db'))
+                    router = SlackActionRouter(db_path=os.getenv('DATABASE_URL') or 'env:DATABASE_URL')
                     result = router.route({
                         'intent': 'task',
                         'action': 'complete',
@@ -4682,8 +4785,15 @@ if __name__ == '__main__':
     print("="*70 + "\n")
     logger.info("Web server starting...")
 
-    # Open browser in background
-    threading.Thread(target=open_browser, daemon=True).start()
+    # Start settings (keep these in sync with app.run(...) below)
+    debug_mode = True
+    use_reloader = True
+
+    # Open browser in background (avoid duplicate tabs when Flask reloader forks)
+    # Werkzeug sets WERKZEUG_RUN_MAIN='true' in the reloader child process.
+    # NOTE: app.debug is still False here because debug=True is only applied inside app.run().
+    if (not use_reloader) or (os.environ.get('WERKZEUG_RUN_MAIN') == 'true'):
+        threading.Thread(target=open_browser, daemon=True).start()
 
     # Start Flask server (debug=True for auto-reload of templates)
-    app.run(debug=True, host='0.0.0.0', port=5050, use_reloader=True)
+    app.run(debug=debug_mode, host='0.0.0.0', port=5050, use_reloader=use_reloader)
