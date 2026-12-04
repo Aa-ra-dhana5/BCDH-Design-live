@@ -489,7 +489,7 @@ function homeFaq() {
 function buildHome() {
   const body = [homeHero(), homeStats(), homeBenefits(), homeListeningRoom(), homeHeard(), homeOrigin(), homeEverywhere(), homeFaq(), newsletterBand()].join("\n")
   const extraHead = `<script>window.__RITUALS__ = ${JSON.stringify(rituals)};</script>`
-  return layout({ title: "Best Chill & Deep House Vibes | Melodic & Deep House Music", description: "Best Chill & Deep House Vibes is a hand-curated Spotify playlist of chill, deep and melodic house with more than 24,000 followers. Press play and start listening.", active: "/", body, extraHead, path: "/", ld: schema({ path: "/", faq: faqs }) })
+  return layout({ title: "Best Chill & Deep House Vibes | Melodic & Deep House Music", description: "Best Chill & Deep House Vibes is a hand-curated Spotify playlist of chill, deep and melodic house with 24,000+ followers. Press play and listen.", active: "/", body, extraHead, path: "/", ld: schema({ path: "/", faq: faqs }) })
 }
 
 // ---------------------------------------------------------------------------
@@ -703,7 +703,7 @@ function buildBlog() {
       index: "01", label: "Latest",
       body: `<a href="${lead.url}" target="_blank" rel="noopener noreferrer" class="group grid md:grid-cols-[1.25fr_1fr]">
         <div class="overflow-hidden border-b border-border bg-soft md:border-r md:border-b-0">
-          <img src="${lead.img}" alt="" loading="lazy" class="aspect-[16/9] h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]" />
+          <img src="${lead.img}" alt="${lead.title.replace(/"/g, '&quot;')}" loading="lazy" class="aspect-[16/9] h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]" />
         </div>
         <div class="flex flex-col px-6 py-9 md:px-10 md:py-12">
           ${mono(`${lead.category} <span class="mx-1.5 opacity-50">/</span> ${lead.date}`, "text-muted-foreground")}
@@ -720,7 +720,7 @@ function buildBlog() {
       tone: "soft", index: "02", label: "All articles", aside: `<span>${blogPosts.length} posts</span>`,
       body: `<div class="grid gap-px border-b border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
         ${rest.map((p) => `<a href="${p.url}" target="_blank" rel="noopener noreferrer" class="group flex flex-col bg-soft transition-colors hover:bg-card">
-          <div class="overflow-hidden border-b border-border"><img src="${p.img}" alt="" loading="lazy" class="aspect-[16/9] w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" /></div>
+          <div class="overflow-hidden border-b border-border"><img src="${p.img}" alt="${p.title.replace(/"/g, '&quot;')}" loading="lazy" class="aspect-[16/9] w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" /></div>
           <div class="flex flex-1 flex-col px-6 py-7">
             ${mono(`${p.category} <span class="mx-1.5 opacity-50">/</span> ${p.date}`, "text-muted-foreground")}
             <h3 class="mt-4 text-lg leading-snug font-medium tracking-tight group-hover:text-primary">${p.title}</h3>
@@ -737,7 +737,7 @@ function buildBlog() {
     }),
     newsletterBand("03", "New articles, quietly, in your inbox."),
   ].join("\n")
-  return layout({ title: "Deep House Blog | Guides, Histories & Comparisons | Best Chill Deep House", description: "Guides, histories and comparisons across deep house, chill house and melodic house, from the Best Chill Deep House team.", active: "/blog", body, path: "/blog/", ld: schema({ path: "/blog/", crumb: "Blog" }) })
+  return layout({ title: "Deep House Blog: Guides & Comparisons | Best Chill Deep House", description: "Guides, histories and comparisons across deep house, chill house and melodic house, from the Best Chill Deep House team.", active: "/blog", body, path: "/blog/", ld: schema({ path: "/blog/", crumb: "Blog" }) })
 }
 
 // ---------------------------------------------------------------------------
