@@ -470,49 +470,77 @@ function buildHome() {
 // ---------------------------------------------------------------------------
 // ABOUT
 // ---------------------------------------------------------------------------
+function regionOrbit() {
+  const regions = [
+    { place: "Portugal", note: "Producers on the catalogue", x: 150, y: 30, labelY: 14, anchor: "middle" },
+    { place: "West Africa", note: "Producers on the catalogue", x: 253.9, y: 210, labelY: 234, anchor: "middle" },
+    { place: "Japan", note: "Producers on the catalogue", x: 46.1, y: 210, labelY: 234, anchor: "middle" },
+  ]
+  return { regions, svg: `<svg viewBox="0 0 300 300" class="mx-auto h-auto w-full max-w-[340px]" aria-hidden="true">
+    <circle cx="150" cy="150" r="120" class="stroke-border" stroke-width="1" stroke-dasharray="3 7" fill="none" />
+    ${regions.map((r) => `<line x1="150" y1="150" x2="${r.x}" y2="${r.y}" class="stroke-border" stroke-width="1" />`).join("\n    ")}
+    <circle cx="150" cy="150" r="44" class="fill-card stroke-primary" stroke-width="1.5" />
+    <text x="150" y="146" text-anchor="middle" class="fill-foreground font-mono text-[10px] tracking-[0.14em] uppercase">Leipzig</text>
+    <text x="150" y="160" text-anchor="middle" class="fill-muted-foreground font-mono text-[8px] tracking-[0.1em] uppercase">Est. 1999</text>
+    ${regions.map((r) => `<g>
+      <circle cx="${r.x}" cy="${r.y}" r="5" class="fill-primary" />
+      <circle cx="${r.x}" cy="${r.y}" r="9" class="fill-none stroke-primary/40" stroke-width="1" />
+      <text x="${r.x}" y="${r.labelY}" text-anchor="${r.anchor}" class="fill-foreground font-mono text-[10px] tracking-[0.08em] uppercase">${r.place}</text>
+    </g>`).join("\n    ")}
+  </svg>` }
+}
+
 function buildAbout() {
   const timeline = [
     { y: "1999", t: "A market stall in Leipzig", d: "No office, no distributor. A fold-out table, one crate of twelve-inch records and a hand-painted sign at the weekend market." },
     { y: "Then", t: "Two friends, every record argued over", d: "Bryzant and a friend ran the stall, and argued about pretty much every record that went into the crate. It made them really listen before picking anything." },
     { y: "Today", t: "A respected independent label", d: "The stall became a label, and earned its place among the most respected independent names in Central Europe&rsquo;s underground deep house scene." },
   ]
-  const regions = [
-    { n: "01", place: "Germany", note: "Where the label began, in Leipzig" },
-    { n: "02", place: "Portugal", note: "Producers on the catalogue" },
-    { n: "03", place: "West Africa", note: "Producers on the catalogue" },
-    { n: "04", place: "Japan", note: "Producers on the catalogue" },
-  ]
+  const { regions, svg: orbitSvg } = regionOrbit()
   const work = [
-    { t: "Independent deep house releases", d: "We sign and release deep house and chill house from established and emerging underground artists, selected one track at a time." },
-    { t: "A hand-picked streaming channel", d: "The playlist gathers chill and deep house selections for focused listening, late nights and slow mornings." },
-    { t: "Seasonal live events", d: "Every season we take the sound from the record to the club, with deep house nights in Leipzig, Berlin and Hamburg." },
+    { ic: "Disc3", t: "Independent deep house releases", d: "We sign and release deep house and chill house from established and emerging underground artists, selected one track at a time." },
+    { ic: "Radio", t: "A hand-picked streaming channel", d: "The playlist gathers chill and deep house selections for focused listening, late nights and slow mornings." },
+    { ic: "CalendarDays", t: "Seasonal live events", d: "Every season we take the sound from the record to the club, with deep house nights in Leipzig, Berlin and Hamburg." },
   ]
-  const aside = `<dl class="grid h-full grid-cols-2">
-    ${stats.map((s, i) => `<div class="flex flex-col justify-end px-6 py-8 md:px-8 ${i % 2 === 0 ? "border-r border-border" : ""} ${i < 2 ? "border-b border-border" : ""}">
-      <dt class="order-2 mt-2 font-mono text-[11px] tracking-[0.14em] text-muted-foreground uppercase">${s.l}</dt>
-      <dd class="font-heading text-[34px] leading-none">${s.n}</dd>
-    </div>`).join("\n    ")}
-  </dl>`
   const body = [
-    pageHero({
-      crumb: "About", eyebrow: "Independent deep house label &middot; Leipzig &middot; Since 1999",
-      title: `It started with a crate of records <span class="text-primary">and an argument.</span>`,
-      body: "Best Chill Deep House is an independent deep house record label from Leipzig, Germany. For more than 25 years we have championed underground deep house and chill house: releasing records, curating our own streaming channel and hosting live events in Leipzig, Berlin and Hamburg.",
-      aside,
-    }),
     section({
-      body: `<img src="${ABOUT_HERO_IMAGE}" alt="Best Chill Deep House" class="aspect-[16/9] w-full object-cover md:aspect-[21/9]" />`,
+      body: `<div class="flex h-11 items-center gap-2 border-b border-border px-6 font-mono text-[11px] tracking-[0.14em] text-muted-foreground uppercase md:px-10">
+        <a href="${href("/")}" class="hover:text-foreground">Home</a>
+        <span class="opacity-50">/</span>
+        <span class="text-foreground">About</span>
+      </div>
+      <div class="relative flex min-h-[640px] flex-col justify-end overflow-hidden">
+        <img src="${ABOUT_HERO_IMAGE}" alt="Best Chill Deep House" class="absolute inset-0 h-full w-full object-cover" />
+        <div class="absolute inset-0 bg-gradient-to-t from-ink via-ink/35 to-transparent"></div>
+        <div class="relative px-6 py-9 md:px-10 md:py-12">
+          ${mono("Independent deep house label &middot; Leipzig &middot; Since 1999", "text-glow")}
+          <h1 class="mt-4 max-w-2xl font-heading text-[38px] leading-[1.04] text-balance text-white md:text-[64px]">It started with a crate of records <span class="text-glow">and an argument.</span></h1>
+          <p class="mt-5 max-w-xl text-[16px] leading-relaxed text-white/80 md:text-[17px]">Best Chill Deep House is an independent deep house record label from Leipzig, Germany. For more than 25 years we have championed underground deep house and chill house.</p>
+          <dl class="mt-8 flex flex-wrap gap-x-10 gap-y-4 border-t border-white/15 pt-6">
+            ${stats.map((s) => `<div>
+              <dd class="font-heading text-2xl leading-none text-white md:text-[28px]">${s.n}</dd>
+              <dt class="mt-1.5 font-mono text-[10px] tracking-[0.14em] text-white/55 uppercase">${s.l}</dt>
+            </div>`).join("\n            ")}
+          </dl>
+        </div>
+      </div>`,
     }),
     section({
       index: "01", label: "How it started",
       body: `${sectionIntro("A market stall in Leipzig, 1999.", `<p>Honestly, we&rsquo;re glad they argued. It made us really listen before we picked anything, and that filter never changed.</p>`)}
-      <ol class="grid border-t border-border md:grid-cols-3">
-        ${timeline.map((s, i) => `<li class="px-6 py-9 md:px-10 ${i < 2 ? "border-b border-border md:border-r md:border-b-0" : ""}">
-          <p class="font-heading text-[40px] leading-none text-primary">${s.y}</p>
-          <p class="mt-6 font-medium">${s.t}</p>
-          <p class="mt-2 text-sm leading-relaxed text-muted-foreground">${s.d}</p>
-        </li>`).join("\n        ")}
-      </ol>`,
+      <div class="grid gap-12 border-t border-border px-6 py-14 md:grid-cols-[1.1fr_1fr] md:gap-16 md:px-10 md:py-20">
+        <ol class="space-y-10 border-l-2 border-border pl-8 md:pl-10">
+          ${timeline.map((s) => `<li class="relative">
+            <span class="absolute top-1 -left-[41px] size-3 rounded-full border-2 border-background bg-primary md:-left-[49px]"></span>
+            ${mono(s.y, "text-primary")}
+            <p class="mt-2 text-lg font-medium tracking-tight">${s.t}</p>
+            <p class="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">${s.d}</p>
+          </li>`).join("\n          ")}
+        </ol>
+        <div class="flex md:border-l md:border-border md:pl-16">
+          <blockquote class="self-center font-heading text-[30px] leading-[1.18] text-balance md:text-[42px]">Two friends, one crate, <span class="text-primary">zero plan.</span></blockquote>
+        </div>
+      </div>`,
     }),
     section({
       tone: "ink", index: "02", label: "What we believe",
@@ -526,23 +554,28 @@ function buildAbout() {
     }),
     section({
       tone: "soft", index: "03", label: "Our artists",
-      body: `${sectionIntro("An international deep house family.", `<p>Our artists live a long way from each other, yet their records have a lot in common: nobody&rsquo;s in a hurry, the mixes have room to breathe and the grooves go on for a while. Where an artist lives has never mattered much to us. How they make music does.</p>`)}
-      <div class="grid grid-cols-2 border-t border-border md:grid-cols-4">
-        ${regions.map((r, i) => `<div class="px-6 py-9 md:px-8 ${i % 2 === 0 ? "border-r border-border" : ""} ${i < 2 ? "border-b border-border md:border-b-0" : ""} ${i === 1 ? "md:border-r" : ""}">
-          <span class="font-mono text-xs text-muted-foreground">${r.n}</span>
-          <p class="mt-10 font-heading text-2xl">${r.place}</p>
-          <p class="mt-1 text-sm text-muted-foreground">${r.note}</p>
-        </div>`).join("\n        ")}
+      body: `<div class="grid items-center gap-10 px-6 py-14 md:grid-cols-[1fr_1.1fr] md:px-10 md:py-20">
+        <div>
+          <h2 class="font-heading text-[34px] leading-[1.08] text-balance md:text-[48px]">An international deep house family.</h2>
+          <p class="mt-6 leading-relaxed text-muted-foreground">Our artists live a long way from each other, yet their records have a lot in common: nobody&rsquo;s in a hurry, the mixes have room to breathe and the grooves go on for a while. Where an artist lives has never mattered much to us. How they make music does.</p>
+        </div>
+        ${orbitSvg}
+      </div>
+      <div class="flex flex-wrap items-center gap-x-10 gap-y-3 border-t border-border px-6 py-6 md:px-10">
+        ${regions.map((r) => `<p class="text-sm text-muted-foreground"><span class="font-medium text-foreground">${r.place}</span> &mdash; ${r.note}</p>`).join("\n        ")}
       </div>`,
     }),
     section({
       index: "04", label: "What we do",
       body: `${sectionIntro("Records, a channel, and a room full of people.", `<p>Three ways the same filter reaches you.</p>`)}
       <div class="grid border-t border-border md:grid-cols-3">
-        ${work.map((w, i) => `<div class="px-6 py-9 md:px-10 ${i < 2 ? "border-b border-border md:border-r md:border-b-0" : ""}">
-          <span class="font-mono text-xs text-muted-foreground">0${i + 1}</span>
-          <p class="mt-10 text-lg font-medium tracking-tight">${w.t}</p>
-          <p class="mt-2 text-sm leading-relaxed text-muted-foreground">${w.d}</p>
+        ${work.map(({ ic, t, d }, i) => `<div class="px-6 py-9 md:px-10 ${i < 2 ? "border-b border-border md:border-r md:border-b-0" : ""}">
+          <div class="flex items-center justify-between">
+            ${icon(ic, "size-5 text-primary")}
+            <span class="font-mono text-xs text-muted-foreground">0${i + 1}</span>
+          </div>
+          <p class="mt-10 text-lg font-medium tracking-tight">${t}</p>
+          <p class="mt-2 text-sm leading-relaxed text-muted-foreground">${d}</p>
         </div>`).join("\n        ")}
       </div>
       <div class="flex flex-col gap-4 border-t border-border px-6 py-8 md:flex-row md:items-center md:justify-between md:px-10">

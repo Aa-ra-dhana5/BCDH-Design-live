@@ -18,6 +18,9 @@ const want = {
   ArrowRight: "size-4",
   MapPin: "size-5",
   Mail: "size-5",
+  Disc3: "size-5",
+  Radio: "size-5",
+  CalendarDays: "size-5",
 }
 
 const out = {}

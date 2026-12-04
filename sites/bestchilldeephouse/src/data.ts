@@ -127,6 +127,7 @@ export const feedback: Feedback[] = [
   { quote: "Love the vocal and the great piano and lead!", who: "Rigged Jason", where: "Rigged Sessions", track: "Deep Breath — INSCT, Scarlett Jackson", rating: 5, source: "Inflyte" },
   { quote: "Touch Nothing is the standout for me. Really like the late-night groove and tension.", who: "DJ Paolo Kana", track: "Touch Nothing — INSCT ft. DIONNE", rating: 3, source: "Inflyte" },
   { quote: "Beautiful vocal, pure euphoria.", who: "Kmin", where: "Radio Czech Republic", track: "Deep Breath — INSCT, Scarlett Jackson", rating: 4, source: "Inflyte" },
+  { quote: "Great track for the summer, feel-good vibes coming from the speakers.", who: "Steve Silent", where: "Select Radio", track: "Worlds Apart — INSCT", rating: 4, source: "Inflyte" },
   { quote: "It reminds me of an evening when it’s not too late yet and everything is just beginning, when you feel alive.", who: "@truthface2610", where: "YouTube listener · translated from Russian", track: "I’ll find my way — INSCT, Maywald, Hartmut Kiss, Jordan Whitlock", source: "YouTube" },
 ]
 
