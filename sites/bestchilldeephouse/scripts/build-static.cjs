@@ -188,17 +188,42 @@ function newsletterBand(index = "07", title = "Reclaim your focus. And your even
   })
 }
 
-function layout({ title, description, active, body, extraHead = "" }) {
+const LIVE = "https://www.bestchilldeephouse.com"
+const OG_IMAGE = LIVE + "/wp-content/uploads/2026/04/home_banner_two-1720x580.webp"
+const strip = (t) => String(t).replace(/&mdash;/g, "-").replace(/&amp;/g, "&").replace(/&rsquo;/g, "'").replace(/&middot;/g, "·").replace(/&ldquo;|&rdquo;/g, '"')
+const attr = (t) => String(t).replace(/&(?!amp;|mdash;|rsquo;|middot;|ldquo;|rdquo;)/g, "&amp;").replace(/"/g, "&quot;")
+
+// Structured data. Only facts that already appear on the live site are used.
+function schema({ path, name, crumb, faq }) {
+  const org = { "@type": "Organization", "@id": LIVE + "/#org", name: "Best Chill & Deep House Vibes", url: LIVE + "/", logo: LOGO_URL, sameAs: [SPOTIFY_PLAYLIST, YOUTUBE, SOUNDCLOUD].filter(Boolean) }
+  const graph = [org, { "@type": "WebSite", "@id": LIVE + "/#website", url: LIVE + "/", name: "Best Chill & Deep House Vibes", publisher: { "@id": LIVE + "/#org" } }]
+  if (crumb) graph.push({ "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "Home", item: LIVE + "/" }, { "@type": "ListItem", position: 2, name: crumb, item: LIVE + path }] })
+  if (faq && faq.length) graph.push({ "@type": "FAQPage", mainEntity: faq.map((f) => ({ "@type": "Question", name: strip(f.q), acceptedAnswer: { "@type": "Answer", text: strip(f.a).replace(/<[^>]+>/g, "") } })) })
+  return `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": graph })}</script>`
+}
+
+function layout({ title, description, active, body, extraHead = "", path = "/", robots = "index, follow, max-image-preview:large", ld = "" }) {
+  const t = attr(title), d = attr(description)
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<!-- Dev note for WP integration: keep the page's EXISTING title/meta description/schema from
-     the live site. These tags below are placeholders for local preview only. -->
-<title>${title}</title>
-<meta name="description" content="${description}" />
+<!-- SEO head: canonical URLs, social tags and structured data are included so this export can be checked
+     as it will be indexed. Paths match the live WordPress site; keep them identical when integrating. -->
+<title>${t}</title>
+<meta name="description" content="${d}" />
+<meta name="robots" content="${robots}" />
+<link rel="canonical" href="${LIVE}${path}" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Best Chill &amp; Deep House Vibes" />
+<meta property="og:title" content="${t}" />
+<meta property="og:description" content="${d}" />
+<meta property="og:url" content="${LIVE}${path}" />
+<meta property="og:image" content="${OG_IMAGE}" />
+<meta name="twitter:card" content="summary_large_image" />
 <link rel="stylesheet" href="assets/site.css" />
+${ld}
 ${extraHead}
 </head>
 <body class="min-h-svh bg-background text-foreground antialiased">
@@ -464,7 +489,7 @@ function homeFaq() {
 function buildHome() {
   const body = [homeHero(), homeStats(), homeBenefits(), homeListeningRoom(), homeHeard(), homeOrigin(), homeEverywhere(), homeFaq(), newsletterBand()].join("\n")
   const extraHead = `<script>window.__RITUALS__ = ${JSON.stringify(rituals)};</script>`
-  return layout({ title: "Best Chill Deep House: hand-picked deep & melodic house since 1999", description: "Independent deep house label from Leipzig, est. 1999. A hand-picked playlist for focus, golden hour and late drives.", active: "/", body, extraHead })
+  return layout({ title: "Best Chill & Deep House Vibes | Melodic & Deep House Music", description: "Best Chill & Deep House Vibes is a hand-curated Spotify playlist of chill, deep and melodic house with more than 24,000 followers. Press play and start listening.", active: "/", body, extraHead, path: "/", ld: schema({ path: "/", faq: faqs }) })
 }
 
 // ---------------------------------------------------------------------------
@@ -592,7 +617,7 @@ function buildAbout() {
     }),
     newsletterBand("06", "Hear about releases and events first."),
   ].join("\n")
-  return layout({ title: "About &mdash; Best Chill Deep House", description: "Independent deep house label from Leipzig, started in 1999 as a record stall at the weekend market.", active: "/about", body })
+  return layout({ title: "Best Chill Deep House | Independent Deep House Record Label", description: "Independent deep house record label from Leipzig. Read how it started as a market stall in 1999 and who picks every track on the playlist.", active: "/about", body, path: "/about-us/", ld: schema({ path: "/about-us/", name: "About", crumb: "About", faq: aboutFaqs }) })
 }
 
 // ---------------------------------------------------------------------------
@@ -660,7 +685,7 @@ function buildPlaylist() {
     }),
     newsletterBand("02", "Get the new additions first."),
   ].join("\n")
-  return layout({ title: "Playlist &mdash; Best Chill &amp; Deep House Vibes", description: `${playlist.length} hand-picked deep and chill house tracks, updated weekly.`, active: "/playlist", body })
+  return layout({ title: "Deep & Chill House Playlist | Best Chill & Deep House Vibes", description: `Stream the hand-picked deep, chill and melodic house playlist. Browse ${playlist.length} tracks with artists, preview them and follow on Spotify.`, active: "/playlist", body, path: "/playlist/", ld: schema({ path: "/playlist/", crumb: "Playlist" }) })
 }
 
 // ---------------------------------------------------------------------------
@@ -712,7 +737,7 @@ function buildBlog() {
     }),
     newsletterBand("03", "New articles, quietly, in your inbox."),
   ].join("\n")
-  return layout({ title: "Blog &mdash; Best Chill Deep House", description: "Guides, histories and comparisons across deep house, chill house and melodic house.", active: "/blog", body })
+  return layout({ title: "Deep House Blog | Guides, Histories & Comparisons | Best Chill Deep House", description: "Guides, histories and comparisons across deep house, chill house and melodic house, from the Best Chill Deep House team.", active: "/blog", body, path: "/blog/", ld: schema({ path: "/blog/", crumb: "Blog" }) })
 }
 
 // ---------------------------------------------------------------------------
@@ -774,7 +799,7 @@ function buildContact() {
       </div>`,
     }),
   ].join("\n")
-  return layout({ title: "Contact &mdash; Best Chill Deep House", description: "Demos, bookings, press, or a track for the playlist. Leipzig, Germany.", active: "/contact", body })
+  return layout({ title: "Contact Best Chill Deep House | Demos, Bookings & Press", description: "Send a demo, booking or press enquiry, or suggest a track for the playlist.", active: "/contact", body, path: "/contact/", robots: "noindex, nofollow", ld: schema({ path: "/contact/", crumb: "Contact" }) })
 }
 
 // ---------------------------------------------------------------------------
