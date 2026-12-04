@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- Dev note for WP integration: keep the page's EXISTING title/meta description/schema from
+     the live site. These tags below are placeholders for local preview only. -->
+<title>Best Chill Deep House: hand-picked deep & melodic house since 1999</title>
+<meta name="description" content="Independent deep house label from Leipzig, est. 1999. A hand-picked playlist for focus, golden hour and late drives." />
+<link rel="stylesheet" href="assets/site.css" />
+<script>window.__RITUALS__ = [{"key":"work","label":"Deep Work","when":"For 2 PM sprints when you need zero distraction.","tracks":[{"id":"7aFS9hifCatwcoKTyGPJa1","title":"Furnace Creek","artist":"Tim Green","length":"3:42"},{"id":"5DoK7FVSLoLbRKsViwARSM","title":"Bungalow","artist":"INSCT","length":"6:21"},{"id":"5WiXpDu1pBRjgkOBl0rlD4","title":"Stairway","artist":"Guy Mantzur, Yuvèe","length":"6:48"}]},{"key":"golden","label":"Golden Hour","when":"For closing the laptop, dimming the lamps, and exhaling.","tracks":[{"id":"0ZmWaFfrQUDVYpAE7iHujh","title":"another lifetime","artist":"kalm","length":"3:35"},{"id":"0ytDnkYrIbFCVu7kyE1XRV","title":"Sundown","artist":"H:dn","length":"2:58"},{"id":"29WDbn8QnTxuaXCLB881SO","title":"Aegean Dust","artist":"Birds of Mind","length":"5:05"}]},{"key":"drive","label":"Late-Night Drive","when":"For cracked windows, empty roads, and a clear head.","tracks":[{"id":"1Pejl9VVAC6WBqLFTVb9rS","title":"Only I Know What You Said","artist":"Nick Warren","length":"7:37"},{"id":"2gSa6ONTEXdtm598yJaHBn","title":"Caprice","artist":"Sébastien Léger, Lost Miracle","length":"8:09"},{"id":"4dGI47PyZaGUlIdfgB7qVv","title":"Midnight Tides","artist":"Maone","length":"2:45"}]}];</script>
+</head>
+<body class="min-h-svh bg-background text-foreground antialiased">
+<header class="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md">
+  <div class="relative mx-auto flex h-16 max-w-[1200px] items-center justify-between border-x border-border px-6 md:px-10">
+    <a href="index.html" aria-label="Best Chill & Deep House Vibes, home"><img src="https://www.bestchilldeephouse.com/wp-content/uploads/2026/04/Chill-Deep-House-Vibes-Logo-1.png" alt="Best Chill & Deep House Vibes" width="135" height="30" class="h-[30px] w-auto" /></a>
+    <nav class="hidden items-center gap-8 text-sm text-muted-foreground md:flex">
+      <a href="about.html" class="transition-colors hover:text-foreground ">About</a>
+      <a href="playlist.html" class="transition-colors hover:text-foreground ">Playlist</a>
+      <a href="blog.html" class="transition-colors hover:text-foreground ">Blog</a>
+      <a href="contact.html" class="transition-colors hover:text-foreground ">Contact</a>
+      <a href="https://23038.myspreadshop.de/" target="_blank" rel="noopener noreferrer" class="flex items-center gap-1 transition-colors hover:text-foreground">Shop <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="size-3.5" aria-hidden="true"><path d="M7 7h10v10"></path><path d="M7 17 17 7"></path></svg></a>
+    </nav>
+    <div class="flex items-center gap-2">
+      <button type="button" class="group/button inline-flex shrink-0 items-center justify-center border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-all outline-none select-none [&_svg]:pointer-events-none [&_svg]:shrink-0 bg-primary text-primary-foreground hover:bg-primary/80 gap-1 text-[0.8rem] [&_svg:not([class*='size-'])]:size-3.5 h-9 rounded-lg px-4" data-play data-id="7aFS9hifCatwcoKTyGPJa1" data-title="Furnace Creek" data-artist="Tim Green" data-length="3:42"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="fill-current" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg> Listen</button>
+      <button type="button" class="grid size-9 place-items-center rounded-lg border border-border md:hidden" aria-label="Menu" id="menu-btn" aria-expanded="false">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="size-4 menu-icon-open" aria-hidden="true"><path d="M4 5h16"></path><path d="M4 12h16"></path><path d="M4 19h16"></path></svg>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="size-4 menu-icon-close hidden" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+      </button>
+    </div>
+  </div>
+  <nav id="mobile-nav" class="hidden border-t border-border bg-background md:hidden">
+    <a href="about.html" class="block border-b border-border px-6 py-3.5 text-sm ">About</a>
+    <a href="playlist.html" class="block border-b border-border px-6 py-3.5 text-sm ">Playlist</a>
+    <a href="blog.html" class="block border-b border-border px-6 py-3.5 text-sm ">Blog</a>
+    <a href="contact.html" class="block border-b border-border px-6 py-3.5 text-sm ">Contact</a>
+    <a href="https://23038.myspreadshop.de/" target="_blank" rel="noopener noreferrer" class="block px-6 py-3.5 text-sm">Shop &#8599;</a>
+  </nav>
+</header>
+<main>
+<section id="top" class="scroll-mt-14 border-b border-border bg-background">
+  <div class="relative mx-auto max-w-[1200px] border-x border-border">
+    <span class="cross -bottom-[6px] -left-[6px] z-10"></span>
+    <span class="cross -right-[6px] -bottom-[6px] z-10"></span>
+    
+    <div class=""><div class="grid md:grid-cols-[1.15fr_1fr]">
+      <div class="px-6 py-16 md:border-r md:border-border md:px-10 md:py-24">
+        <p class="font-mono text-[11px] tracking-[0.14em] uppercase text-primary">Independent deep house label &middot; Leipzig &middot; Est. 1999</p>
+        <h1 class="mt-6 font-heading text-[44px] leading-[1.02] text-balance md:text-[68px]">Close the forty tabs <span class="text-primary">in your head.</span></h1>
+        <p class="mt-7 max-w-lg text-[17px] leading-relaxed text-muted-foreground">Stop burning fifteen minutes skipping through sterile lo-fi to find one good track. Warm, slow-burning deep and melodic house, hand-picked by a real DJ, so your shoulders drop and your evenings feel like yours again.</p>
+        <div class="mt-9 flex flex-wrap gap-3">
+          <button type="button" class="group/button inline-flex shrink-0 items-center justify-center border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 bg-primary text-primary-foreground hover:bg-primary/80 gap-1.5 h-11 rounded-lg px-5" data-play data-id="7aFS9hifCatwcoKTyGPJa1" data-title="Furnace Creek" data-artist="Tim Green" data-length="3:42"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="fill-current" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg> Play &ldquo;Furnace Creek&rdquo;</button>
+          <a href="https://open.spotify.com/playlist/026Akmk8xEivwrMzBvCwtI" target="_blank" rel="noopener noreferrer" class="group/button inline-flex shrink-0 items-center justify-center border bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border-border hover:bg-muted hover:text-foreground dark:border-input dark:bg-input/30 gap-1.5 h-11 rounded-lg bg-card px-5">Listen free on Spotify <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="" aria-hidden="true"><path d="M7 7h10v10"></path><path d="M7 17 17 7"></path></svg></a>
+        </div>
+        <p class="mt-4 text-sm text-muted-foreground">Free on Spotify, YouTube and SoundCloud. Nothing to sign up for.</p>
+      </div>
+      <div class="flex flex-col border-t border-border bg-soft md:border-t-0">
+        <div class="grid flex-1 place-items-center px-8 py-10"><svg viewBox="0 0 420 330" class="h-auto w-full max-w-[440px]" fill="none" aria-hidden="true">
+  <rect x="10" y="10" width="400" height="310" rx="14" class="stroke-foreground/25" stroke-width="1.25" />
+  <rect x="22" y="22" width="376" height="286" rx="9" class="stroke-foreground/10" />
+  <circle cx="176" cy="165" r="128" class="stroke-foreground/30" stroke-width="1.25" />
+  <g class="spin-slow">
+    <circle cx="176" cy="165" r="118" class="stroke-foreground/45" stroke-width="1.25" />
+    <circle cx="176" cy="165" r="108" stroke="var(--glow)" stroke-opacity="0.350" stroke-width="0.9" />
+    <circle cx="176" cy="165" r="101" stroke="var(--glow)" stroke-opacity="0.382" stroke-width="0.9" />
+    <circle cx="176" cy="165" r="94" stroke="var(--glow)" stroke-opacity="0.414" stroke-width="0.9" />
+    <circle cx="176" cy="165" r="87" stroke="var(--glow)" stroke-opacity="0.445" stroke-width="0.9" />
+    <circle cx="176" cy="165" r="80" stroke="var(--glow)" stroke-opacity="0.477" stroke-width="0.9" />
+    <circle cx="176" cy="165" r="73" stroke="var(--glow)" stroke-opacity="0.509" stroke-width="0.9" />
+    <circle cx="176" cy="165" r="66" stroke="var(--glow)" stroke-opacity="0.541" stroke-width="0.9" />
+    <circle cx="176" cy="165" r="59" stroke="var(--glow)" stroke-opacity="0.573" stroke-width="0.9" />
+    <circle cx="176" cy="165" r="52" stroke="var(--glow)" stroke-opacity="0.605" stroke-width="0.9" />
+    <circle cx="176" cy="165" r="45" stroke="var(--glow)" stroke-opacity="0.636" stroke-width="0.9" />
+    <circle cx="176" cy="165" r="34" fill="var(--accent)" stroke="var(--glow)" stroke-width="1.25" />
+    <path d="M176 140 a25 25 0 0 1 22 13" stroke="var(--primary)" stroke-width="1.25" stroke-linecap="round" />
+  </g>
+  <circle cx="176" cy="165" r="3.5" class="fill-foreground/60" />
+  <circle cx="352" cy="62" r="18" class="stroke-foreground/40" stroke-width="1.25" />
+  <circle cx="352" cy="62" r="6" class="stroke-foreground/40" stroke-width="1.25" />
+  <path d="M352 62 L340 218 L282 254" class="stroke-foreground/60" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+  <rect x="266" y="248" width="26" height="12" rx="2" transform="rotate(-30 279 254)" class="stroke-foreground/60" stroke-width="1.5" />
+  <circle cx="352" cy="280" r="10" class="stroke-foreground/30" stroke-width="1.25" />
+  <circle cx="320" cy="280" r="10" class="stroke-foreground/30" stroke-width="1.25" />
+  <text x="40" y="298" class="fill-foreground/40 font-mono text-[10px] tracking-widest">33&#8531; RPM</text>
+</svg></div>
+        <div class="flex items-center gap-4 border-t border-border bg-card px-6 py-4 md:px-8">
+          <button type="button" class="grid size-9 shrink-0 place-items-center rounded-lg border transition-colors border-border bg-card text-primary hover:border-primary" aria-label="Play Furnace Creek by Tim Green" data-play data-id="7aFS9hifCatwcoKTyGPJa1" data-title="Furnace Creek" data-artist="Tim Green" data-length="3:42"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="ml-0.5 size-3.5 fill-current" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg></button>
+          <div class="min-w-0 flex-1">
+            <p class="font-mono text-[11px] tracking-[0.14em] uppercase text-muted-foreground">Start here</p>
+            <p class="mt-0.5 truncate font-medium">Furnace Creek <span class="font-normal text-muted-foreground">&middot; Tim Green</span></p>
+          </div>
+          <span class="font-mono text-xs text-muted-foreground tabular-nums">3:42</span>
+        </div>
+      </div>
+    </div>
+    <div class="grid grid-cols-2 border-t border-border md:grid-cols-[auto_repeat(4,1fr)_1.4fr]">
+      <div class="col-span-2 flex items-center border-b border-border px-6 py-4 md:col-span-1 md:border-r md:border-b-0 md:px-10">
+        <p class="font-mono text-[11px] tracking-[0.14em] uppercase text-muted-foreground">INSCT support from</p>
+      </div>
+      <div class="flex items-center px-6 py-4 text-[15px] font-medium md:border-r md:border-border border-r border-border border-b border-border md:border-b-0">Richie Hawtin</div>
+      <div class="flex items-center px-6 py-4 text-[15px] font-medium md:border-r md:border-border  border-b border-border md:border-b-0">Joris Voorn</div>
+      <div class="flex items-center px-6 py-4 text-[15px] font-medium md:border-r md:border-border border-r border-border ">Ceballos</div>
+      <div class="flex items-center px-6 py-4 text-[15px] font-medium md:border-r md:border-border  ">Ilario Alicante</div>
+      <div class="col-span-2 flex items-center gap-2 border-t border-border px-6 py-4 text-[15px] md:col-span-1 md:border-t-0">
+        <span class="size-1.5 rounded-full bg-glow"></span>
+        <span class="font-medium">In rotation on Pure FM Berlin</span>
+      </div>
+    </div></div>
+  </div>
+</section>
+<section  class="scroll-mt-14 border-b border-border bg-soft">
+  <div class="relative mx-auto max-w-[1200px] border-x border-border">
+    <span class="cross -bottom-[6px] -left-[6px] z-10"></span>
+    <span class="cross -right-[6px] -bottom-[6px] z-10"></span>
+    
+    <div class=""><div class="grid grid-cols-2 md:grid-cols-4">
+      <div class="px-6 py-9 md:px-10 border-r border-border border-b border-border md:border-b-0 ">
+        <p class="font-heading text-[40px] leading-none text-foreground">24,440</p>
+        <p class="font-mono text-[11px] tracking-[0.14em] uppercase mt-3 text-muted-foreground">Spotify saves</p>
+      </div>
+      <div class="px-6 py-9 md:px-10  border-b border-border md:border-b-0 md:border-r">
+        <p class="font-heading text-[40px] leading-none text-foreground">32.6K</p>
+        <p class="font-mono text-[11px] tracking-[0.14em] uppercase mt-3 text-muted-foreground">YouTube subscribers</p>
+      </div>
+      <div class="px-6 py-9 md:px-10 border-r border-border  ">
+        <p class="font-heading text-[40px] leading-none text-foreground">541K</p>
+        <p class="font-mono text-[11px] tracking-[0.14em] uppercase mt-3 text-muted-foreground">views on “I’ll find my way”</p>
+      </div>
+      <div class="px-6 py-9 md:px-10   ">
+        <p class="font-heading text-[40px] leading-none text-foreground">1999</p>
+        <p class="font-mono text-[11px] tracking-[0.14em] uppercase mt-3 text-muted-foreground">first record stall, Leipzig</p>
+      </div>
+    </div></div>
+  </div>
+</section>
+<section  class="scroll-mt-14 border-b border-border bg-background">
+  <div class="relative mx-auto max-w-[1200px] border-x border-border">
+    <span class="cross -bottom-[6px] -left-[6px] z-10"></span>
+    <span class="cross -right-[6px] -bottom-[6px] z-10"></span>
+    <div class="flex h-11 items-center justify-between border-b px-6 font-mono text-[11px] tracking-[0.14em] uppercase md:px-10 border-border text-muted-foreground">
+      <span>01 <span class="mx-1.5 opacity-50">/</span> What changes</span>
+      
+    </div>
+    <div class=""><div class="grid gap-6 px-6 py-14 md:grid-cols-2 md:px-10 md:py-20">
+  <h2 class="font-heading text-[34px] leading-[1.08] text-balance md:text-[48px] ">What changes when you stop skipping.</h2>
+  <div class="self-end md:max-w-md md:justify-self-end text-muted-foreground"><p class="self-end text-muted-foreground md:max-w-md md:justify-self-end">Built for people who notice the lighting in a room, the warmth of a bassline, and the exact second a bad transition breaks their focus.</p></div>
+</div>
+    <div class="grid border-t border-border sm:grid-cols-2 lg:grid-cols-4">
+      <div class="border-border px-6 py-9 md:px-8 border-b lg:border-b-0 sm:border-r  ">
+        <div class="flex items-center justify-between">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="size-5 text-primary" aria-hidden="true"><path d="M21 4v16"></path><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"></path></svg>
+          <span class="font-mono text-xs text-muted-foreground">01</span>
+        </div>
+        <p class="mt-10 text-lg font-medium tracking-tight">End the skip spiral</p>
+        <p class="mt-2 text-sm leading-relaxed text-muted-foreground">Press play once and leave your phone alone. Long, smooth transitions mean nothing yanks you out of the zone.</p>
+      </div>
+      <div class="border-border px-6 py-9 md:px-8 border-b lg:border-b-0  lg:border-r ">
+        <div class="flex items-center justify-between">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="size-5 text-primary" aria-hidden="true"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"></path></svg>
+          <span class="font-mono text-xs text-muted-foreground">02</span>
+        </div>
+        <p class="mt-10 text-lg font-medium tracking-tight">Three hours, unbroken</p>
+        <p class="mt-2 text-sm leading-relaxed text-muted-foreground">Warm, hypnotic basslines hold the room steady while you design, write or build, without ear fatigue.</p>
+      </div>
+      <div class="border-border px-6 py-9 md:px-8 border-b lg:border-b-0 sm:border-r  sm:border-b-0">
+        <div class="flex items-center justify-between">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="size-5 text-primary" aria-hidden="true"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"></path><path d="M20 2v4"></path><path d="M22 4h-4"></path><circle cx="4" cy="20" r="2"></circle></svg>
+          <span class="font-mono text-xs text-muted-foreground">03</span>
+        </div>
+        <p class="mt-10 text-lg font-medium tracking-tight">100% human taste</p>
+        <p class="mt-2 text-sm leading-relaxed text-muted-foreground">Algorithms optimise for average. Every track is chosen by Bryzant, who has been digging since 1999.</p>
+      </div>
+      <div class="border-border px-6 py-9 md:px-8    ">
+        <div class="flex items-center justify-between">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="size-5 text-primary" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"></path></svg>
+          <span class="font-mono text-xs text-muted-foreground">04</span>
+        </div>
+        <p class="mt-10 text-lg font-medium tracking-tight">Your evenings, back</p>
+        <p class="mt-2 text-sm leading-relaxed text-muted-foreground">Shift from high-alert work mode into golden-hour cooking, late drives, and nights that feel like yours.</p>
+      </div>
+    </div></div>
+  </div>
+</section>
+<section id="listen" class="scroll-mt-14 border-b border-ink-2 bg-ink text-on-ink">
+  <div class="relative mx-auto max-w-[1200px] border-x border-ink-2">
+    <span class="cross -bottom-[6px] -left-[6px] z-10"></span>
+    <span class="cross -right-[6px] -bottom-[6px] z-10"></span>
+    <div class="flex h-11 items-center justify-between border-b px-6 font-mono text-[11px] tracking-[0.14em] uppercase md:px-10 border-ink-2 text-on-ink-muted">
+      <span>02 <span class="mx-1.5 opacity-50">/</span> The listening room</span>
+      <span class="hidden sm:inline">Hand-picked &middot; Spotify</span>
+    </div>
+    <div class=""><div class="px-6 py-14 md:px-10 md:py-20">
+      <div class="grid gap-6 md:grid-cols-2">
+        <h2 class="font-heading text-[34px] leading-[1.08] text-balance md:text-[48px] ">Test-drive your next headspace.</h2>
+        <p class="self-end text-on-ink-muted md:max-w-md md:justify-self-end">Don&rsquo;t take our word for it. Pick your moment, hit play, and notice the difference in the first fifteen seconds.</p>
+      </div>
+      <div class="mt-12 overflow-hidden rounded-xl border border-ink-2 bg-ink-2/40">
+        <div class="grid md:grid-cols-[240px_1fr]">
+          <div class="flex border-b border-ink-2 md:flex-col md:border-r md:border-b-0" role="tablist" id="ritual-tabs">
+            <button type="button" role="tab" data-ritual="work" aria-selected="true" class="ritual-tab relative flex-1 px-4 py-3.5 text-left text-sm transition-colors md:flex-none md:px-5 md:py-4 bg-ink-2 text-on-ink">
+              <span class="absolute inset-x-0 bottom-0 h-0.5 bg-glow md:inset-y-0 md:right-auto md:h-auto md:w-0.5"></span>
+              <span class="font-medium">Deep Work</span>
+              <span class="mt-0.5 hidden font-mono text-[11px] text-on-ink-muted md:block">3 tracks</span>
+            </button>
+            <button type="button" role="tab" data-ritual="golden" aria-selected="false" class="ritual-tab relative flex-1 px-4 py-3.5 text-left text-sm transition-colors md:flex-none md:px-5 md:py-4 text-on-ink-muted hover:text-on-ink">
+              
+              <span class="font-medium">Golden Hour</span>
+              <span class="mt-0.5 hidden font-mono text-[11px] text-on-ink-muted md:block">3 tracks</span>
+            </button>
+            <button type="button" role="tab" data-ritual="drive" aria-selected="false" class="ritual-tab relative flex-1 px-4 py-3.5 text-left text-sm transition-colors md:flex-none md:px-5 md:py-4 text-on-ink-muted hover:text-on-ink">
+              
+              <span class="font-medium">Late-Night Drive</span>
+              <span class="mt-0.5 hidden font-mono text-[11px] text-on-ink-muted md:block">3 tracks</span>
+            </button>
+          </div>
+          <div role="tabpanel" id="ritual-panel"><p class="border-b border-ink-2 px-5 py-4 text-on-ink md:px-6">For 2 PM sprints when you need zero distraction.</p>
+  <div class="grid grid-cols-[2.5rem_1fr_auto] gap-4 border-b border-ink-2 px-5 py-2.5 font-mono text-[11px] tracking-[0.14em] text-on-ink-muted uppercase md:grid-cols-[2.5rem_1.2fr_1fr_auto] md:px-6">
+    <span>#</span><span>Title</span><span class="hidden md:block">Artist</span><span>Time</span>
+  </div>
+  <ul>
+    <li class="grid grid-cols-[2.5rem_1fr_auto] items-center gap-4 border-b border-ink-2/70 px-5 py-3 last:border-b-0 hover:bg-ink-2/50 md:grid-cols-[2.5rem_1.2fr_1fr_auto] md:px-6">
+      <button type="button" class="grid size-9 shrink-0 place-items-center rounded-lg border transition-colors border-on-ink/20 text-on-ink hover:border-glow hover:text-glow" aria-label="Play Furnace Creek by Tim Green" data-play data-id="7aFS9hifCatwcoKTyGPJa1" data-title="Furnace Creek" data-artist="Tim Green" data-length="3:42"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="ml-0.5 size-3.5 fill-current" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg></button>
+      <span class="min-w-0"><span class="block truncate text-on-ink">Furnace Creek</span><span class="block truncate text-sm text-on-ink-muted md:hidden">Tim Green</span></span>
+      <span class="hidden truncate text-sm text-on-ink-muted md:block">Tim Green</span>
+      <span class="font-mono text-xs text-on-ink-muted tabular-nums">3:42</span>
+    </li>
+    <li class="grid grid-cols-[2.5rem_1fr_auto] items-center gap-4 border-b border-ink-2/70 px-5 py-3 last:border-b-0 hover:bg-ink-2/50 md:grid-cols-[2.5rem_1.2fr_1fr_auto] md:px-6">
+      <button type="button" class="grid size-9 shrink-0 place-items-center rounded-lg border transition-colors border-on-ink/20 text-on-ink hover:border-glow hover:text-glow" aria-label="Play Bungalow by INSCT" data-play data-id="5DoK7FVSLoLbRKsViwARSM" data-title="Bungalow" data-artist="INSCT" data-length="6:21"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="ml-0.5 size-3.5 fill-current" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg></button>
+      <span class="min-w-0"><span class="block truncate text-on-ink">Bungalow</span><span class="block truncate text-sm text-on-ink-muted md:hidden">INSCT</span></span>
+      <span class="hidden truncate text-sm text-on-ink-muted md:block">INSCT</span>
+      <span class="font-mono text-xs text-on-ink-muted tabular-nums">6:21</span>
+    </li>
+    <li class="grid grid-cols-[2.5rem_1fr_auto] items-center gap-4 border-b border-ink-2/70 px-5 py-3 last:border-b-0 hover:bg-ink-2/50 md:grid-cols-[2.5rem_1.2fr_1fr_auto] md:px-6">
+      <button type="button" class="grid size-9 shrink-0 place-items-center rounded-lg border transition-colors border-on-ink/20 text-on-ink hover:border-glow hover:text-glow" aria-label="Play Stairway by Guy Mantzur, Yuvèe" data-play data-id="5WiXpDu1pBRjgkOBl0rlD4" data-title="Stairway" data-artist="Guy Mantzur, Yuvèe" data-length="6:48"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="ml-0.5 size-3.5 fill-current" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg></button>
+      <span class="min-w-0"><span class="block truncate text-on-ink">Stairway</span><span class="block truncate text-sm text-on-ink-muted md:hidden">Guy Mantzur, Yuvèe</span></span>
+      <span class="hidden truncate text-sm text-on-ink-muted md:block">Guy Mantzur, Yuvèe</span>
+      <span class="font-mono text-xs text-on-ink-muted tabular-nums">6:48</span>
+    </li>
+  </ul></div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+</section>
+<section  class="scroll-mt-14 border-b border-border bg-soft">
+  <div class="relative mx-auto max-w-[1200px] border-x border-border">
+    <span class="cross -bottom-[6px] -left-[6px] z-10"></span>
+    <span class="cross -right-[6px] -bottom-[6px] z-10"></span>
+    <div class="flex h-11 items-center justify-between border-b px-6 font-mono text-[11px] tracking-[0.14em] uppercase md:px-10 border-border text-muted-foreground">
+      <span>03 <span class="mx-1.5 opacity-50">/</span> Heard by the right people</span>
+      
+    </div>
+    <div class=""><div class="grid md:grid-cols-[1fr_1.55fr]">
+      <div class="border-b border-border px-6 py-14 md:border-r md:border-b-0 md:px-10 md:py-20">
+        <div class="md:sticky md:top-24">
+          <h2 class="font-heading text-[34px] leading-[1.08] text-balance md:text-[48px] ">We make some of it. <span class="text-primary">The DJs noticed.</span></h2>
+          <p class="mt-6 leading-relaxed text-muted-foreground">INSCT is Bryzant&rsquo;s own deep house project. Its releases sit on the playlist next to the artists we rate, and go out to DJs and radio stations across Europe before release day.</p>
+          <ul class="mt-8 divide-y divide-border border-y border-border">
+            <li class="flex items-center gap-4 py-3">
+              <button type="button" class="grid size-9 shrink-0 place-items-center rounded-lg border transition-colors border-border bg-card text-primary hover:border-primary" aria-label="Play Silence Of The Night by Roxy Tones, INSCT" data-play data-id="60MlGwP1aeLiBgYbzvSdgb" data-title="Silence Of The Night" data-artist="Roxy Tones, INSCT" data-length="2:58"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="ml-0.5 size-3.5 fill-current" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg></button>
+              <div class="min-w-0 flex-1"><p class="truncate">Silence Of The Night</p><p class="truncate text-sm text-muted-foreground">Roxy Tones, INSCT</p></div>
+              <span class="font-mono text-xs text-muted-foreground tabular-nums">2:58</span>
+            </li>
+            <li class="flex items-center gap-4 py-3">
+              <button type="button" class="grid size-9 shrink-0 place-items-center rounded-lg border transition-colors border-border bg-card text-primary hover:border-primary" aria-label="Play Medicine by INSCT, Jules" data-play data-id="6bJ6dLUTwsihzFh6Sl61xy" data-title="Medicine" data-artist="INSCT, Jules" data-length="3:36"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="ml-0.5 size-3.5 fill-current" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg></button>
+              <div class="min-w-0 flex-1"><p class="truncate">Medicine</p><p class="truncate text-sm text-muted-foreground">INSCT, Jules</p></div>
+              <span class="font-mono text-xs text-muted-foreground tabular-nums">3:36</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+      <div class="px-6 py-14 md:px-10 md:py-20">
+        <div class="grid gap-4 sm:grid-cols-2"><figure class="flex h-full flex-col rounded-xl border border-border bg-card p-6">
+    <div class="flex items-center justify-between">
+      <p class="font-mono text-[11px] tracking-[0.14em] uppercase text-muted-foreground">DJ &amp; radio feedback</p>
+      <span class="flex items-center gap-1" aria-label="Rated 4 of 5"><span class="size-1.5 rounded-[1px] bg-primary"></span><span class="size-1.5 rounded-[1px] bg-primary"></span><span class="size-1.5 rounded-[1px] bg-primary"></span><span class="size-1.5 rounded-[1px] bg-primary"></span><span class="size-1.5 rounded-[1px] bg-input"></span></span>
+    </div>
+    <blockquote class="mt-5 flex-1 text-[17px] leading-snug tracking-tight">&ldquo;Strong musicality and groove. More of a listening track for me, but sounds great.&rdquo;</blockquote>
+    <figcaption class="mt-6 border-t border-border pt-4">
+      <p class="text-sm font-medium">Cam James</p>
+      <p class="mt-1 truncate font-mono text-[11px] text-muted-foreground">Only You — Roxy Tones & INSCT</p>
+    </figcaption>
+  </figure>
+        <figure class="flex h-full flex-col rounded-xl border border-border bg-card p-6">
+    <div class="flex items-center justify-between">
+      <p class="font-mono text-[11px] tracking-[0.14em] uppercase text-muted-foreground">DJ &amp; radio feedback</p>
+      <span class="flex items-center gap-1" aria-label="Rated 4 of 5"><span class="size-1.5 rounded-[1px] bg-primary"></span><span class="size-1.5 rounded-[1px] bg-primary"></span><span class="size-1.5 rounded-[1px] bg-primary"></span><span class="size-1.5 rounded-[1px] bg-primary"></span><span class="size-1.5 rounded-[1px] bg-input"></span></span>
+    </div>
+    <blockquote class="mt-5 flex-1 text-[17px] leading-snug tracking-tight">&ldquo;It’s in rotation on Pure FM. Thanks for the music.&rdquo;</blockquote>
+    <figcaption class="mt-6 border-t border-border pt-4">
+      <p class="text-sm font-medium">Steve<span class="font-normal text-muted-foreground"> &middot; Pure FM, 106.8 Berlin</span></p>
+      <p class="mt-1 truncate font-mono text-[11px] text-muted-foreground">Like I Do — INSCT, Johnny Chicago</p>
+    </figcaption>
+  </figure>
+        <figure class="flex h-full flex-col rounded-xl border border-border bg-card p-6">
+    <div class="flex items-center justify-between">
+      <p class="font-mono text-[11px] tracking-[0.14em] uppercase text-muted-foreground">DJ &amp; radio feedback</p>
+      <span class="flex items-center gap-1" aria-label="Rated 5 of 5"><span class="size-1.5 rounded-[1px] bg-primary"></span><span class="size-1.5 rounded-[1px] bg-primary"></span><span class="size-1.5 rounded-[1px] bg-primary"></span><span class="size-1.5 rounded-[1px] bg-primary"></span><span class="size-1.5 rounded-[1px] bg-primary"></span></span>
+    </div>
+    <blockquote class="mt-5 flex-1 text-[17px] leading-snug tracking-tight">&ldquo;Such a solid and well-produced track.&rdquo;</blockquote>
+    <figcaption class="mt-6 border-t border-border pt-4">
+      <p class="text-sm font-medium">Nick Fiorucci</p>
+      <p class="mt-1 truncate font-mono text-[11px] text-muted-foreground">Like I Do — INSCT, Johnny Chicago</p>
+    </figcaption>
+  </figure>
+        <figure class="flex h-full flex-col rounded-xl border border-border bg-card p-6">
+    <div class="flex items-center justify-between">
+      <p class="font-mono text-[11px] tracking-[0.14em] uppercase text-muted-foreground">DJ &amp; radio feedback</p>
+      <span class="flex items-center gap-1" aria-label="Rated 5 of 5"><span class="size-1.5 rounded-[1px] bg-primary"></span><span class="size-1.5 rounded-[1px] bg-primary"></span><span class="size-1.5 rounded-[1px] bg-primary"></span><span class="size-1.5 rounded-[1px] bg-primary"></span><span class="size-1.5 rounded-[1px] bg-primary"></span></span>
+    </div>
+    <blockquote class="mt-5 flex-1 text-[17px] leading-snug tracking-tight">&ldquo;Love the vocal and the great piano and lead!&rdquo;</blockquote>
+    <figcaption class="mt-6 border-t border-border pt-4">
+      <p class="text-sm font-medium">Rigged Jason<span class="font-normal text-muted-foreground"> &middot; Rigged Sessions</span></p>
+      <p class="mt-1 truncate font-mono text-[11px] text-muted-foreground">Deep Breath — INSCT, Scarlett Jackson</p>
+    </figcaption>
+  </figure>
+        <figure class="flex h-full flex-col rounded-xl border border-border bg-card p-6">
+    <div class="flex items-center justify-between">
+      <p class="font-mono text-[11px] tracking-[0.14em] uppercase text-muted-foreground">DJ &amp; radio feedback</p>
+      <span class="flex items-center gap-1" aria-label="Rated 3 of 5"><span class="size-1.5 rounded-[1px] bg-primary"></span><span class="size-1.5 rounded-[1px] bg-primary"></span><span class="size-1.5 rounded-[1px] bg-primary"></span><span class="size-1.5 rounded-[1px] bg-input"></span><span class="size-1.5 rounded-[1px] bg-input"></span></span>
+    </div>
+    <blockquote class="mt-5 flex-1 text-[17px] leading-snug tracking-tight">&ldquo;Touch Nothing is the standout for me. Really like the late-night groove and tension.&rdquo;</blockquote>
+    <figcaption class="mt-6 border-t border-border pt-4">
+      <p class="text-sm font-medium">DJ Paolo Kana</p>
+      <p class="mt-1 truncate font-mono text-[11px] text-muted-foreground">Touch Nothing — INSCT ft. DIONNE</p>
+    </figcaption>
+  </figure>
+        <figure class="flex h-full flex-col rounded-xl border border-border bg-card p-6">
+    <div class="flex items-center justify-between">
+      <p class="font-mono text-[11px] tracking-[0.14em] uppercase text-muted-foreground">DJ &amp; radio feedback</p>
+      <span class="flex items-center gap-1" aria-label="Rated 4 of 5"><span class="size-1.5 rounded-[1px] bg-primary"></span><span class="size-1.5 rounded-[1px] bg-primary"></span><span class="size-1.5 rounded-[1px] bg-primary"></span><span class="size-1.5 rounded-[1px] bg-primary"></span><span class="size-1.5 rounded-[1px] bg-input"></span></span>
+    </div>
+    <blockquote class="mt-5 flex-1 text-[17px] leading-snug tracking-tight">&ldquo;Beautiful vocal, pure euphoria.&rdquo;</blockquote>
+    <figcaption class="mt-6 border-t border-border pt-4">
+      <p class="text-sm font-medium">Kmin<span class="font-normal text-muted-foreground"> &middot; Radio Czech Republic</span></p>
+      <p class="mt-1 truncate font-mono text-[11px] text-muted-foreground">Deep Breath — INSCT, Scarlett Jackson</p>
+    </figcaption>
+  </figure>
+        <figure class="flex h-full flex-col rounded-xl border border-border bg-card p-6">
+    <div class="flex items-center justify-between">
+      <p class="font-mono text-[11px] tracking-[0.14em] uppercase text-muted-foreground">Listener</p>
+      
+    </div>
+    <blockquote class="mt-5 flex-1 text-[17px] leading-snug tracking-tight">&ldquo;It reminds me of an evening when it’s not too late yet and everything is just beginning, when you feel alive.&rdquo;</blockquote>
+    <figcaption class="mt-6 border-t border-border pt-4">
+      <p class="text-sm font-medium">@truthface2610<span class="font-normal text-muted-foreground"> &middot; YouTube listener · translated from Russian</span></p>
+      <p class="mt-1 truncate font-mono text-[11px] text-muted-foreground">I’ll find my way — INSCT, Maywald, Hartmut Kiss, Jordan Whitlock</p>
+    </figcaption>
+  </figure></div>
+        <p class="mt-6 text-xs leading-relaxed text-muted-foreground">DJ and radio comments from Inflyte promo campaigns for INSCT releases, 2025&ndash;2026, quoted as written. &ldquo;Support from&rdquo; means the DJ or their team rated or downloaded the promo.</p>
+      </div>
+    </div></div>
+  </div>
+</section>
+<section  class="scroll-mt-14 border-b border-border bg-background">
+  <div class="relative mx-auto max-w-[1200px] border-x border-border">
+    <span class="cross -bottom-[6px] -left-[6px] z-10"></span>
+    <span class="cross -right-[6px] -bottom-[6px] z-10"></span>
+    <div class="flex h-11 items-center justify-between border-b px-6 font-mono text-[11px] tracking-[0.14em] uppercase md:px-10 border-border text-muted-foreground">
+      <span>04 <span class="mx-1.5 opacity-50">/</span> Since 1999</span>
+      
+    </div>
+    <div class=""><div class="grid gap-8 px-6 py-14 md:grid-cols-2 md:px-10 md:py-20">
+      <h2 class="font-heading text-[34px] leading-[1.08] text-balance md:text-[48px] ">Algorithms optimise for average. <span class="text-primary">Humans curate for soul.</span></h2>
+      <div class="self-end md:max-w-md md:justify-self-end">
+        <p class="leading-relaxed text-muted-foreground">No office, no distributor. Just two friends who couldn&rsquo;t agree on which records deserved a place in the crate. More than 25 years later, Bryzant still uses the same filter.</p>
+        <p class="mt-6 border-l-2 border-primary pl-4 text-lg font-medium tracking-tight">If it doesn&rsquo;t make your shoulders drop and your pulse slow down, it doesn&rsquo;t make the cut.</p>
+      </div>
+    </div>
+    <ol class="grid border-t border-border md:grid-cols-3">
+      <li class="px-6 py-9 md:px-10 border-b border-border md:border-r md:border-b-0">
+        <p class="font-heading text-[40px] leading-none text-primary">1999</p>
+        <p class="mt-6 font-medium">A fold-out table at the Leipzig weekend market</p>
+        <p class="mt-2 text-sm leading-relaxed text-muted-foreground">One crate of twelve-inches, a hand-painted sign, and two friends, Bryzant one of them, arguing about every record that went in.</p>
+      </li>
+      <li class="px-6 py-9 md:px-10 border-b border-border md:border-r md:border-b-0">
+        <p class="font-heading text-[40px] leading-none text-primary">Then</p>
+        <p class="mt-6 font-medium">The stall became a label</p>
+        <p class="mt-2 text-sm leading-relaxed text-muted-foreground">And earned its place among the most respected independent names in Central Europe&rsquo;s underground deep house scene.</p>
+      </li>
+      <li class="px-6 py-9 md:px-10 ">
+        <p class="font-heading text-[40px] leading-none text-primary">Today</p>
+        <p class="mt-6 font-medium">Same filter, every track</p>
+        <p class="mt-2 text-sm leading-relaxed text-muted-foreground">Releases from Germany, Portugal, West Africa and Japan, seasonal nights in Leipzig, Berlin and Hamburg, and a playlist picked by hand.</p>
+      </li>
+    </ol></div>
+  </div>
+</section>
+<section  class="scroll-mt-14 border-b border-border bg-soft">
+  <div class="relative mx-auto max-w-[1200px] border-x border-border">
+    <span class="cross -bottom-[6px] -left-[6px] z-10"></span>
+    <span class="cross -right-[6px] -bottom-[6px] z-10"></span>
+    <div class="flex h-11 items-center justify-between border-b px-6 font-mono text-[11px] tracking-[0.14em] uppercase md:px-10 border-border text-muted-foreground">
+      <span>05 <span class="mx-1.5 opacity-50">/</span> Listen everywhere</span>
+      
+    </div>
+    <div class=""><div class="grid gap-6 px-6 py-14 md:grid-cols-2 md:px-10 md:py-20">
+  <h2 class="font-heading text-[34px] leading-[1.08] text-balance md:text-[48px] ">Tired of digging through noise for one real track?</h2>
+  <div class="self-end md:max-w-md md:justify-self-end text-muted-foreground"><p class="self-end text-muted-foreground md:max-w-md md:justify-self-end">Join the 24,000+ people who saved the playlist, and bring the same warmth to whichever app you already use.</p></div>
+</div>
+    <div class="grid grid-cols-2 border-t border-border md:grid-cols-4">
+      <a href="https://open.spotify.com/playlist/026Akmk8xEivwrMzBvCwtI" target="_blank" rel="noopener noreferrer" class="group relative px-6 py-9 transition-colors hover:bg-card md:px-8 border-r border-border border-b border-border md:border-b-0 ">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="absolute top-6 right-6 size-4 text-muted-foreground transition-colors group-hover:text-primary" aria-hidden="true"><path d="M7 7h10v10"></path><path d="M7 17 17 7"></path></svg>
+        <span class="font-mono text-xs text-muted-foreground">01</span>
+        <p class="mt-10 font-heading text-2xl">Spotify</p>
+        <p class="mt-1 text-sm text-muted-foreground">The hand-picked playlist</p>
+      </a>
+      <a href="https://www.youtube.com/playlist?list=PLYoF3Ukjzpwfq7T1TslHBTkALFA3jWAep" target="_blank" rel="noopener noreferrer" class="group relative px-6 py-9 transition-colors hover:bg-card md:px-8  border-b border-border md:border-b-0 md:border-r">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="absolute top-6 right-6 size-4 text-muted-foreground transition-colors group-hover:text-primary" aria-hidden="true"><path d="M7 7h10v10"></path><path d="M7 17 17 7"></path></svg>
+        <span class="font-mono text-xs text-muted-foreground">02</span>
+        <p class="mt-10 font-heading text-2xl">YouTube</p>
+        <p class="mt-1 text-sm text-muted-foreground">Long-form mixes</p>
+      </a>
+      <a href="https://soundcloud.com/bryzant" target="_blank" rel="noopener noreferrer" class="group relative px-6 py-9 transition-colors hover:bg-card md:px-8 border-r border-border  ">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="absolute top-6 right-6 size-4 text-muted-foreground transition-colors group-hover:text-primary" aria-hidden="true"><path d="M7 7h10v10"></path><path d="M7 17 17 7"></path></svg>
+        <span class="font-mono text-xs text-muted-foreground">03</span>
+        <p class="mt-10 font-heading text-2xl">SoundCloud</p>
+        <p class="mt-1 text-sm text-muted-foreground">Bryzant's own sets</p>
+      </a>
+      <a href="https://www.instagram.com/bestchillanddeephousevibes" target="_blank" rel="noopener noreferrer" class="group relative px-6 py-9 transition-colors hover:bg-card md:px-8   ">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="absolute top-6 right-6 size-4 text-muted-foreground transition-colors group-hover:text-primary" aria-hidden="true"><path d="M7 7h10v10"></path><path d="M7 17 17 7"></path></svg>
+        <span class="font-mono text-xs text-muted-foreground">04</span>
+        <p class="mt-10 font-heading text-2xl">Instagram</p>
+        <p class="mt-1 text-sm text-muted-foreground">Daily moods</p>
+      </a>
+    </div>
+    <div class="flex flex-col gap-5 border-t border-border px-6 py-8 md:flex-row md:items-center md:justify-between md:px-10">
+      <div class="flex gap-4">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"></path></svg>
+        <p class="max-w-2xl text-muted-foreground"><span class="font-medium text-foreground">Tonight, try one thing.</span> At 11 PM, put this on, turn your phone face down, and don&rsquo;t touch skip until the first track ends. If your shoulders don&rsquo;t drop, you&rsquo;ve lost four minutes.</p>
+      </div>
+      <button type="button" class="group/button inline-flex items-center justify-center border bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border-border hover:bg-muted hover:text-foreground dark:border-input dark:bg-input/30 gap-1.5 h-10 shrink-0 rounded-lg bg-card px-4" data-play data-id="0ZmWaFfrQUDVYpAE7iHujh" data-title="another lifetime" data-artist="kalm" data-length="3:35">Try it tonight</button>
+    </div></div>
+  </div>
+</section>
+<section  class="scroll-mt-14 border-b border-border bg-background">
+  <div class="relative mx-auto max-w-[1200px] border-x border-border">
+    <span class="cross -bottom-[6px] -left-[6px] z-10"></span>
+    <span class="cross -right-[6px] -bottom-[6px] z-10"></span>
+    <div class="flex h-11 items-center justify-between border-b px-6 font-mono text-[11px] tracking-[0.14em] uppercase md:px-10 border-border text-muted-foreground">
+      <span>06 <span class="mx-1.5 opacity-50">/</span> Quick answers</span>
+      
+    </div>
+    <div class=""><div class="grid gap-10 px-6 py-14 md:grid-cols-[1fr_1.4fr] md:px-10 md:py-20">
+      <h2 class="font-heading text-[34px] leading-[1.08] text-balance md:text-[48px] ">Before you press play.</h2>
+      <div class="border-t border-border">
+    <details class="group border-b border-border" open>
+      <summary class="flex cursor-pointer list-none items-start justify-between gap-4 py-5 text-base font-medium marker:content-none">How is this different from Spotify's “Deep Focus” or lo-fi channels?<svg class="ml-auto size-4 shrink-0 text-muted-foreground transition-transform details-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <div class="pb-5 leading-relaxed text-muted-foreground">Those are assembled by algorithms to fill hours of background. This playlist is picked by one person, DJ and producer Bryzant, for warmth, depth and flow. Some of it comes from his own deep house project, INSCT, which DJs and radio stations across Europe already support.</div>
+    </details>
+    <details class="group border-b border-border" >
+      <summary class="flex cursor-pointer list-none items-start justify-between gap-4 py-5 text-base font-medium marker:content-none">Does it cost anything?<svg class="ml-auto size-4 shrink-0 text-muted-foreground transition-transform details-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <div class="pb-5 leading-relaxed text-muted-foreground">No. The playlist is free on Spotify, full mixes are free on YouTube, and Bryzant's sets are free on SoundCloud. Use whichever app you already have open.</div>
+    </details>
+    <details class="group border-b border-border" >
+      <summary class="flex cursor-pointer list-none items-start justify-between gap-4 py-5 text-base font-medium marker:content-none">Is any of this AI-generated?<svg class="ml-auto size-4 shrink-0 text-muted-foreground transition-transform details-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <div class="pb-5 leading-relaxed text-muted-foreground">No. Every track is made by real artists and chosen by ear. No generated filler to pad out the runtime.</div>
+    </details>
+    <details class="group border-b border-border" >
+      <summary class="flex cursor-pointer list-none items-start justify-between gap-4 py-5 text-base font-medium marker:content-none">What does it actually sound like?<svg class="ml-auto size-4 shrink-0 text-muted-foreground transition-transform details-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <div class="pb-5 leading-relaxed text-muted-foreground">Chill, deep and melodic house: warm basslines, unhurried grooves, long transitions. Nothing designed to jolt you out of the zone.</div>
+    </details>
+    <details class="group border-b border-border" >
+      <summary class="flex cursor-pointer list-none items-start justify-between gap-4 py-5 text-base font-medium marker:content-none">Who is behind this?<svg class="ml-auto size-4 shrink-0 text-muted-foreground transition-transform details-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <div class="pb-5 leading-relaxed text-muted-foreground">An independent deep house label from Leipzig. It began in 1999 as a record stall at the weekend market, run by two friends. One of them, DJ and producer Bryzant, still picks every track on the playlist by hand.</div>
+    </details>
+    <details class="group border-b border-border" >
+      <summary class="flex cursor-pointer list-none items-start justify-between gap-4 py-5 text-base font-medium marker:content-none">Can I hear it live?<svg class="ml-auto size-4 shrink-0 text-muted-foreground transition-transform details-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <div class="pb-5 leading-relaxed text-muted-foreground">Yes. Every season we host deep house nights in Leipzig, Berlin and Hamburg. Join the newsletter to hear about dates first.</div>
+    </details>
+    <details class="group border-b border-border" >
+      <summary class="flex cursor-pointer list-none items-start justify-between gap-4 py-5 text-base font-medium marker:content-none">Will the newsletter flood my inbox?<svg class="ml-auto size-4 shrink-0 text-muted-foreground transition-transform details-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <div class="pb-5 leading-relaxed text-muted-foreground">Never. We only write when something genuinely worth hearing lands, and every email has a one-click unsubscribe.</div>
+    </details>
+  </div>
+    </div></div>
+  </div>
+</section>
+<section id="newsletter" class="scroll-mt-14 border-b border-white/20 bg-primary text-primary-foreground">
+  <div class="relative mx-auto max-w-[1200px] border-x border-white/20">
+    <span class="cross -bottom-[6px] -left-[6px] z-10"></span>
+    <span class="cross -right-[6px] -bottom-[6px] z-10"></span>
+    <div class="flex h-11 items-center justify-between border-b px-6 font-mono text-[11px] tracking-[0.14em] uppercase md:px-10 border-white/20 text-white/70">
+      <span>07 <span class="mx-1.5 opacity-50">/</span> The list</span>
+      
+    </div>
+    <div class=""><div class="grid gap-12 px-6 py-14 md:grid-cols-2 md:px-10 md:py-20">
+      <div>
+        <h2 class="font-heading text-[34px] leading-[1.08] text-balance md:text-[48px] ">Reclaim your focus. And your evenings.</h2>
+        <p class="mt-6 max-w-md leading-relaxed text-white/80">New hand-picked tracks, mixes and seasonal event dates, sent quietly and only when something genuinely worth hearing lands.</p>
+        <button type="button" class="group/button inline-flex shrink-0 items-center justify-center border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 gap-1.5 mt-8 h-11 rounded-lg bg-white px-5 text-primary hover:bg-white/90" data-play data-id="7aFS9hifCatwcoKTyGPJa1" data-title="Furnace Creek" data-artist="Tim Green" data-length="3:42"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="fill-current" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg> Press play now</button>
+      </div>
+      <form class="newsletter-form flex flex-col gap-4 self-center rounded-xl bg-white/10 p-6 ring-1 ring-white/20" data-newsletter-form>
+        <div class="form-fields flex flex-col gap-4">
+          <label for="nl-email-07" class="font-medium text-sm">Let the good ones come to you</label>
+          <input id="nl-email-07" type="email" required placeholder="Enter your email address" class="w-full min-w-0 border border-input px-2.5 py-1 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30 h-11 rounded-lg bg-card border-0" />
+          <div class="flex items-start gap-3">
+            <input id="nl-consent-07" type="checkbox" required class="mt-1 size-4 shrink-0 rounded-[4px] border border-white/70 accent-white" />
+            <label for="nl-consent-07" class="text-sm leading-snug font-normal text-white/85">I agree to receive occasional emails and can unsubscribe anytime.</label>
+          </div>
+          <button type="submit" class="group/button inline-flex shrink-0 items-center justify-center border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 gap-1.5 h-11 rounded-lg bg-ink text-on-ink hover:bg-ink-2 disabled:opacity-60 disabled:pointer-events-none">Send me the music</button>
+          <p class="text-center text-xs text-white/70">Occasional drops only. Zero spam. Unsubscribe in one click.</p>
+        </div>
+        <div class="form-done hidden flex-col justify-center gap-3">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="size-7" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+          <p class="font-heading text-2xl">You&rsquo;re on the list.</p>
+          <p class="text-white/80">Check your inbox to confirm. Then go press play.</p>
+        </div>
+      </form>
+    </div></div>
+  </div>
+</section>
+</main>
+<footer class="bg-soft pb-24 md:pb-0">
+  <div class="mx-auto grid max-w-[1200px] gap-10 border-x border-border px-6 py-14 md:grid-cols-[1.5fr_1fr_1fr] md:px-10">
+    <div>
+      <img src="https://www.bestchilldeephouse.com/wp-content/uploads/2026/04/Chill-Deep-House-Vibes-Logo-1.png" alt="Best Chill & Deep House Vibes" width="135" height="30" class="h-[30px] w-auto" />
+      <p class="mt-4 max-w-xs text-sm text-muted-foreground">Independent deep house label from Leipzig. Hand-picked since 1999.</p>
+    </div>
+    <div>
+      <p class="font-mono text-[11px] tracking-[0.14em] uppercase text-muted-foreground">Listen</p>
+      <ul class="mt-4 space-y-2 text-sm">
+        <li><a href="https://open.spotify.com/playlist/026Akmk8xEivwrMzBvCwtI" target="_blank" rel="noopener noreferrer" class="hover:text-primary">Spotify</a></li>
+        <li><a href="https://www.youtube.com/playlist?list=PLYoF3Ukjzpwfq7T1TslHBTkALFA3jWAep" target="_blank" rel="noopener noreferrer" class="hover:text-primary">YouTube</a></li>
+        <li><a href="https://soundcloud.com/bryzant" target="_blank" rel="noopener noreferrer" class="hover:text-primary">SoundCloud</a></li>
+        <li><a href="https://www.instagram.com/bestchillanddeephousevibes" target="_blank" rel="noopener noreferrer" class="hover:text-primary">Instagram</a></li>
+        <li><a href="https://23038.myspreadshop.de/" target="_blank" rel="noopener noreferrer" class="hover:text-primary">Shop</a></li>
+      </ul>
+    </div>
+    <div>
+      <p class="font-mono text-[11px] tracking-[0.14em] uppercase text-muted-foreground">Label</p>
+      <ul class="mt-4 space-y-2 text-sm">
+        <li><a href="about.html" class="hover:text-primary">About</a></li>
+        <li><a href="playlist.html" class="hover:text-primary">Playlist</a></li>
+        <li><a href="blog.html" class="hover:text-primary">Blog</a></li>
+        <li><a href="contact.html" class="hover:text-primary">Contact</a></li>
+        <li><a href="https://www.bestchilldeephouse.com/impressum/" class="hover:text-primary">Impressum</a></li>
+        <li><a href="https://www.bestchilldeephouse.com/privacy-policy/" class="hover:text-primary">Datenschutzerkl&auml;rung</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="border-t border-border">
+    <p class="mx-auto max-w-[1200px] border-x border-border px-6 py-4 font-mono text-[11px] tracking-[0.14em] text-muted-foreground uppercase md:px-10">&copy; Best Chill Deep House &middot; Leipzig &middot; Since 1999</p>
+  </div>
+</footer>
+<div id="player-bar"></div>
+<div id="mobile-listen-bar"></div>
+<script src="assets/site.js"></script>
+</body>
+</html>

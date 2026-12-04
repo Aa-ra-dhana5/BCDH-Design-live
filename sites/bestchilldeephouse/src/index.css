@@ -1,0 +1,136 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+    --font-heading: "Inter Variable", system-ui, sans-serif;
+    --color-glow: var(--glow);
+    --color-ink: var(--ink);
+    --color-ink-2: var(--ink-2);
+    --color-on-ink: var(--on-ink);
+    --color-on-ink-muted: var(--on-ink-muted);
+    --color-soft: var(--soft);
+    --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+    --font-sans: "Inter Variable", system-ui, sans-serif;
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+    /* Cyan system, built the Claude-design way: tinted canvas, one accent, one deep band */
+    --background: #F3F7F7;         /* canvas, never pure white */
+    --foreground: #0E2A2F;         /* ink */
+    --card: #FAFCFC;
+    --card-foreground: #0E2A2F;
+    --popover: #FAFCFC;
+    --popover-foreground: #0E2A2F;
+    --primary: #00838F;            /* the only action colour */
+    --primary-foreground: #FFFFFF;
+    --secondary: #E8F0F1;
+    --secondary-foreground: #0E2A2F;
+    --muted: #E8F0F1;
+    --muted-foreground: #5B7276;
+    --accent: #DDF3F6;
+    --accent-foreground: #0E2A2F;
+    --destructive: #C64545;
+    --border: #D3E1E3;             /* hairline */
+    --input: #C3D6D9;
+    --ring: #00BCD4;
+    --glow: #00BCD4;               /* brand cyan: line art + active states only */
+    --soft: #E8F0F1;               /* alternate band */
+    --ink: #0B3036;                /* deep teal band, replaces black */
+    --ink-2: #134049;
+    --on-ink: #E6F3F4;
+    --on-ink-muted: #93B7BC;
+    --chart-1: #00BCD4;
+    --chart-2: #00838F;
+    --chart-3: #4DD0E1;
+    --chart-4: #80DEEA;
+    --chart-5: #B2EBF2;
+    --radius: 0.5rem;
+    --sidebar: #FAFCFC;
+    --sidebar-foreground: #0E2A2F;
+    --sidebar-primary: #00838F;
+    --sidebar-primary-foreground: #FFFFFF;
+    --sidebar-accent: #DDF3F6;
+    --sidebar-accent-foreground: #0E2A2F;
+    --sidebar-border: #D3E1E3;
+    --sidebar-ring: #00BCD4;
+}
+
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    }
+  body {
+    @apply bg-background text-foreground;
+    }
+  button:not(:disabled), [role="button"]:not(:disabled) {
+    cursor: pointer;
+    }
+  html {
+    @apply font-sans;
+    }
+}
+@layer base {
+  html { scroll-behavior: smooth; color-scheme: light; }
+  /* Brand font Inter (as on the live site); display set at medium weight, tight tracking */
+  .font-heading { font-weight: 500; letter-spacing: -0.035em; }
+  .font-heading em { font-style: normal; }
+  ::selection { background: var(--primary); color: var(--primary-foreground); }
+}
+
+
+/* Framed-grid crosshair at section corners (shadcn.io style) */
+.cross { position: absolute; width: 11px; height: 11px; pointer-events: none; color: var(--input); }
+.cross::before, .cross::after { content: ""; position: absolute; background: currentColor; }
+.cross::before { left: 5px; top: 0; width: 1px; height: 11px; }
+.cross::after { top: 5px; left: 0; height: 1px; width: 11px; }
+
+.spin-slow { animation: spin 24s linear infinite; transform-origin: center; transform-box: fill-box; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .spin-slow { animation: none; }
+  html { scroll-behavior: auto; }
+}
