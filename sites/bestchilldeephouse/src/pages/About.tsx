@@ -5,7 +5,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Button } from "@/components/ui/button"
 import { Mono, NewsletterBand, PageHero, Section, SectionIntro } from "@/components/site"
 import { cn } from "@/lib/utils"
-import { aboutFaqs, stats } from "@/data"
+import { ABOUT_HERO_IMAGE, aboutFaqs, stats } from "@/data"
 
 // Copy follows the live /about-us/ page; nothing here is new fact.
 const timeline = [
@@ -53,6 +53,10 @@ export default function About() {
         have championed underground deep house and chill house: releasing records, curating our own streaming channel and
         hosting live events in Leipzig, Berlin and Hamburg.
       </PageHero>
+
+      <Section>
+        <img src={ABOUT_HERO_IMAGE} alt="Best Chill Deep House" className="aspect-[16/9] w-full object-cover md:aspect-[21/9]" />
+      </Section>
 
       <Section index="01" label="How it started">
         <SectionIntro title="A market stall in Leipzig, 1999.">

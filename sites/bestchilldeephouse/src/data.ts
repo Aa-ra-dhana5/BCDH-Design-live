@@ -11,6 +11,9 @@ export const SHOP_URL = "https://23038.myspreadshop.de/"
 // Original logo, served from the live site (bundle it into the theme on WordPress).
 export const LOGO_URL = "https://www.bestchilldeephouse.com/wp-content/uploads/2026/04/Chill-Deep-House-Vibes-Logo-1.png"
 
+// Original About page hero image, from the live /about-us/ page.
+export const ABOUT_HERO_IMAGE = "https://www.bestchilldeephouse.com/wp-content/uploads/2026/04/Frame-88-1.png"
+
 export const nav = [
   { label: "About", to: "/about" },
   { label: "Playlist", to: "/playlist" },

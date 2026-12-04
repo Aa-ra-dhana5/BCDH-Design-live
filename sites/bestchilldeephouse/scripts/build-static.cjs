@@ -17,7 +17,7 @@ fs.unlinkSync(tmpData)
 const playlist = require(path.join(ROOT, "src/playlist.json"))
 const icons = require("./icons.json")
 
-const { nav, LOGO_URL, SHOP_URL, SPOTIFY_PLAYLIST, YOUTUBE, SOUNDCLOUD, heroTrack, rituals, ownTracks, platforms, faqs, stats, supporters, feedback, blogPosts, contact, aboutFaqs } = data
+const { nav, LOGO_URL, ABOUT_HERO_IMAGE, SHOP_URL, SPOTIFY_PLAYLIST, YOUTUBE, SOUNDCLOUD, heroTrack, rituals, ownTracks, platforms, faqs, stats, supporters, feedback, blogPosts, contact, aboutFaqs } = data
 
 function cx(...xs) { return xs.filter(Boolean).join(" ") }
 // On WordPress these become real permalinks (/about/, /playlist/, ...). For this flat
@@ -499,6 +499,9 @@ function buildAbout() {
       title: `It started with a crate of records <span class="text-primary">and an argument.</span>`,
       body: "Best Chill Deep House is an independent deep house record label from Leipzig, Germany. For more than 25 years we have championed underground deep house and chill house: releasing records, curating our own streaming channel and hosting live events in Leipzig, Berlin and Hamburg.",
       aside,
+    }),
+    section({
+      body: `<img src="${ABOUT_HERO_IMAGE}" alt="Best Chill Deep House" class="aspect-[16/9] w-full object-cover md:aspect-[21/9]" />`,
     }),
     section({
       index: "01", label: "How it started",
